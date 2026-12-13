@@ -1,5 +1,7 @@
 package io.github.mangi.eta.ui.screens.backup
 
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.content.Context
 import android.net.Uri
 import android.widget.Toast
@@ -20,6 +22,9 @@ import io.github.mangi.eta.core.AndroidAgentLogger
 import io.github.mangi.eta.core.safeLogType
 import io.github.mangi.eta.core.safeStackTrace
 import io.github.mangi.eta.data.repository.backup.EtaBackupSummary
+import io.github.mangi.eta.data.repository.backup.ProviderConfigException
+import io.github.mangi.eta.data.repository.OriginalEtaDataSync
+import io.github.mangi.eta.data.repository.backup.ProviderConfigTransfer
 import io.github.mangi.eta.ui.components.DialogActions
 import io.github.mangi.eta.ui.components.ScaffoldPage
 import io.github.mangi.eta.ui.components.currentGlassOverlayBackdrop
@@ -48,6 +53,8 @@ internal fun DataBackupScreen(
     var busy by remember { mutableStateOf(false) }
     var pendingImportUri by remember { mutableStateOf<Uri?>(null) }
     var showImportDialog by remember { mutableStateOf(false) }
+    var pendingPasteConfig by remember { mutableStateOf<String?>(null) }
+    var showPasteImportDialog by remember { mutableStateOf(false) }
 
     fun showFailure(throwable: Throwable) {
         if (throwable is CancellationException) throw throwable
@@ -93,6 +100,41 @@ internal fun DataBackupScreen(
             pendingImportUri = uri
             showImportDialog = true
         }
+    }
+
+    fun copyConfigToClipboard() {
+        scope.launch {
+            busy = true
+            try {
+                val payload = ProviderConfigTransfer.export(context)
+                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                clipboard.setPrimaryClip(ClipData.newPlainText("Eta2 provider config", payload))
+                Toast.makeText(
+                    context,
+                    context.getString(R.string.data_backup_config_copied),
+                    Toast.LENGTH_SHORT,
+                ).show()
+            } catch (throwable: Throwable) {
+                showFailure(throwable)
+            } finally {
+                busy = false
+            }
+        }
+    }
+
+    fun readClipboardConfig() {
+        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+        val text = clipboard.primaryClip?.getItemAt(0)?.coerceToText(context)?.toString()
+        if (text.isNullOrBlank()) {
+            Toast.makeText(
+                context,
+                context.getString(R.string.data_backup_config_invalid),
+                Toast.LENGTH_SHORT,
+            ).show()
+            return
+        }
+        pendingPasteConfig = text
+        showPasteImportDialog = true
     }
 
     val confirmImportText = if (busy) {
@@ -155,6 +197,61 @@ internal fun DataBackupScreen(
                     onConfirm = onConfirmImport,
                 )
             }
+            GlassDialog(
+                show = showPasteImportDialog,
+                backdrop = currentGlassOverlayBackdrop(),
+                title = stringResource(R.string.data_backup_paste_confirm_title),
+                summary = stringResource(R.string.data_backup_paste_confirm_summary),
+                onDismissRequest = {
+                    if (!busy) {
+                        showPasteImportDialog = false
+                        pendingPasteConfig = null
+                    }
+                },
+            ) {
+                DialogActions(
+                    confirmText = confirmImportText,
+                    destructive = true,
+                    cancelEnabled = !busy,
+                    confirmEnabled = !busy,
+                    onCancel = {
+                        if (!busy) {
+                            showPasteImportDialog = false
+                            pendingPasteConfig = null
+                        }
+                    },
+                    onConfirm = {
+                        val text = pendingPasteConfig ?: return@DialogActions
+                        showPasteImportDialog = false
+                        scope.launch {
+                            busy = true
+                            try {
+                                val summary = ProviderConfigTransfer.import(context, text)
+                                Toast.makeText(
+                                    context,
+                                    context.getString(
+                                        R.string.data_backup_config_imported,
+                                        summary.providerCount,
+                                        summary.modelCount,
+                                    ),
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                            } catch (throwable: ProviderConfigException) {
+                                Toast.makeText(
+                                    context,
+                                    context.getString(R.string.data_backup_config_invalid),
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                            } catch (throwable: Throwable) {
+                                showFailure(throwable)
+                            } finally {
+                                pendingPasteConfig = null
+                                busy = false
+                            }
+                        }
+                    },
+                )
+            }
         },
     ) {
         item(key = "warning") {
@@ -194,6 +291,44 @@ internal fun DataBackupScreen(
                     enabled = !busy,
                     onClick = {
                         importLauncher.launch(arrayOf("application/json", "text/plain"))
+                    },
+                )
+                ArrowPreference(
+                    title = stringResource(R.string.data_backup_copy_config),
+                    summary = stringResource(R.string.data_backup_copy_config_summary),
+                    enabled = !busy,
+                    onClick = ::copyConfigToClipboard,
+                )
+                ArrowPreference(
+                    title = stringResource(R.string.data_backup_paste_config),
+                    summary = stringResource(R.string.data_backup_paste_config_summary),
+                    enabled = !busy,
+                    onClick = ::readClipboardConfig,
+                )
+                ArrowPreference(
+                    title = stringResource(R.string.data_backup_sync_original),
+                    summary = stringResource(R.string.data_backup_sync_original_summary),
+                    enabled = !busy,
+                    onClick = {
+                        scope.launch {
+                            busy = true
+                            try {
+                                val summary = OriginalEtaDataSync.sync(context)
+                                Toast.makeText(
+                                    context,
+                                    context.getString(
+                                        R.string.data_backup_config_imported,
+                                        summary.providerCount,
+                                        summary.modelCount,
+                                    ),
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                            } catch (throwable: Throwable) {
+                                showFailure(throwable)
+                            } finally {
+                                busy = false
+                            }
+                        }
                     },
                 )
             }

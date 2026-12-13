@@ -177,6 +177,7 @@ internal fun AgentChatBody(
     onModelSelected: (String) -> Unit,
     onSubmit: (String) -> Unit,
     onInterruptAndSubmit: (String) -> Unit = onSubmit,
+    onContinueLastTurn: (() -> Unit)? = null,
     onSteerQueuedMessage: (String) -> Unit = {},
     onRecallQueuedMessage: (String, String) -> Unit = { _, _ -> },
     onRemoveQueuedMessage: (String) -> Unit = {},
@@ -207,6 +208,8 @@ internal fun AgentChatBody(
     inputPlaceholderOverride: String? = null,
     modifier: Modifier = Modifier,
 ) {
+    val canContinueLastTurn = input.isBlank() && !isStreaming && !isCompacting &&
+        messages.any { it is UserMessageUi }
     val visibleMessages = remember(messages, messageEdit?.targetMessageId, messageEdit?.preserveFollowingMessages) {
         AgentConversationRevisionReducer.visibleMessagesForEdit(
             messages = messages,
@@ -299,6 +302,8 @@ internal fun AgentChatBody(
                 keepBottomAnchored = true
                 onInterruptAndSubmit(text)
             },
+            canContinueLastTurn = canContinueLastTurn,
+            onContinueLastTurn = onContinueLastTurn,
             onSteerQueuedMessage = { id ->
                 keepBottomAnchored = true
                 onSteerQueuedMessage(id)
@@ -365,6 +370,8 @@ private fun AgentChatScaffold(
     onBottomAnchorChanged: (Boolean) -> Unit,
     onSubmit: (String) -> Unit,
     onInterruptAndSubmit: (String) -> Unit,
+    canContinueLastTurn: Boolean = false,
+    onContinueLastTurn: (() -> Unit)? = null,
     onSteerQueuedMessage: (String) -> Unit,
     onRecallQueuedMessage: (String, String) -> Unit,
     onRemoveQueuedMessage: (String) -> Unit,
@@ -429,6 +436,8 @@ private fun AgentChatScaffold(
                 glassBackdrop = chatBackdrop,
                 onSubmit = onSubmit,
                 onInterruptAndSubmit = onInterruptAndSubmit,
+                canContinueLastTurn = canContinueLastTurn,
+                onContinueLastTurn = onContinueLastTurn,
                 onSteerQueuedMessage = onSteerQueuedMessage,
                 onRecallQueuedMessage = onRecallQueuedMessage,
                 onRemoveQueuedMessage = onRemoveQueuedMessage,
@@ -1128,6 +1137,8 @@ internal fun AgentChatBottomBar(
     glassBackdrop: Backdrop?,
     onSubmit: (String) -> Unit,
     onInterruptAndSubmit: (String) -> Unit,
+    canContinueLastTurn: Boolean = false,
+    onContinueLastTurn: (() -> Unit)? = null,
     onSteerQueuedMessage: (String) -> Unit,
     onRecallQueuedMessage: (String, String) -> Unit,
     onRemoveQueuedMessage: (String) -> Unit,
@@ -1199,6 +1210,8 @@ internal fun AgentChatBottomBar(
                     preserveFollowingMessages = messageEdit?.preserveFollowingMessages == true,
                     onSubmit = onSubmit,
                     onInterruptAndSubmit = onInterruptAndSubmit,
+                    canContinueLastTurn = canContinueLastTurn,
+                    onContinueLastTurn = onContinueLastTurn,
                     onSteerQueuedMessage = onSteerQueuedMessage,
                     onRecallQueuedMessage = onRecallQueuedMessage,
                     onRemoveQueuedMessage = onRemoveQueuedMessage,

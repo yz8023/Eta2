@@ -78,9 +78,11 @@ internal class AgentContextSession(
             }
             return
         }
-        if (!force && (!config.autoCompactionEnabled || contextWindow == null || before == null ||
-                before < contextWindow * TRIGGER_RATIO)
-        ) {
+        val roundLimit = config.autoCompactionRoundLimit
+        val roundTriggered = roundLimit > 0 && consumedUserTurns >= roundLimit
+        val tokenTriggered = contextWindow != null && before != null &&
+            before >= contextWindow * TRIGGER_RATIO
+        if (!force && (!config.autoCompactionEnabled || (!roundTriggered && !tokenTriggered))) {
             try {
                 publishSnapshot()
             } catch (failure: Exception) {

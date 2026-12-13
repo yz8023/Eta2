@@ -18,6 +18,7 @@ import androidx.compose.ui.unit.dp
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.model.provider.ProviderUrls
 import io.github.mangi.eta.data.model.ApiProtocol
+import io.github.mangi.eta.data.model.CustomHeader
 import io.github.mangi.eta.data.model.ProviderAuthModes
 import io.github.mangi.eta.data.model.ProviderSetting
 import io.github.mangi.eta.data.provider.allowedProtocols
@@ -190,6 +191,36 @@ internal fun ProviderConnectionFields(
                 )
             }
         }
+    }
+    if (!oauth && draft.protocol.isOpenAi) {
+        val codexCompat = draft.headers.any {
+            it.header.name.trim().equals("originator", ignoreCase = true) &&
+                it.header.value.trim() == "codex_cli_rs"
+        }
+        SwitchPreference(
+            title = stringResource(R.string.provider_codex_compat_mode),
+            summary = stringResource(R.string.provider_codex_compat_summary),
+            checked = codexCompat,
+            enabled = enabled,
+            onCheckedChange = { checked ->
+                val withoutOrigin = draft.headers.filterNot {
+                    it.header.name.trim().equals("originator", ignoreCase = true)
+                }
+                val headers = if (checked) {
+                    withoutOrigin + ProviderHeaderDraft(
+                        header = CustomHeader("originator", "codex_cli_rs"),
+                    )
+                } else {
+                    withoutOrigin
+                }
+                val protocol = if (checked && draft.protocol == ApiProtocol.OPENAI_CHAT_COMPLETIONS) {
+                    ApiProtocol.OPENAI_RESPONSES
+                } else {
+                    draft.protocol
+                }
+                onDraftChange(draft.copy(headers = headers, protocol = protocol))
+            },
+        )
     }
     if (draft.protocol.supportsHostedWebSearch) {
         SwitchPreference(

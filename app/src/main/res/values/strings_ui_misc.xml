@@ -116,6 +116,8 @@
   <string name="provider_i18n_no_browser">No available browser found</string>
   <string name="provider_i18n_cannot_open_browser">Could not open browser. Check system settings</string>
   <string name="provider_i18n_custom_headers">Custom headers</string>
+  <string name="provider_codex_compat_mode">Codex compatibility mode</string>
+  <string name="provider_codex_compat_summary">Adds originator: codex_cli_rs for relays that only accept Codex clients. Use the Responses API.</string>
   <string name="provider_i18n_headers_unset">Not set</string>
   <plurals name="provider_i18n_headers_count">
     <item quantity="one">%d header set</item>

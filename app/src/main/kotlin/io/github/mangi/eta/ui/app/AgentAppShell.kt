@@ -75,6 +75,7 @@ import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
 import io.github.mangi.eta.ui.components.rememberSymbolVector
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Computer
+import top.yukonga.miuix.kmp.icon.symbol.Copy
 import top.yukonga.miuix.kmp.icon.symbol.Edit
 import top.yukonga.miuix.kmp.icon.symbol.GlobalVpn
 import top.yukonga.miuix.kmp.icon.symbol.More
@@ -142,6 +143,7 @@ internal fun AgentAppShell(
     onEditCurrentProject: (() -> Unit)? = null,
     isDockedPaneExpanded: Boolean = true,
     onToggleDockedPane: (() -> Unit)? = null,
+    onCopyConversationId: (String) -> Unit = {},
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val isDockedMode = conversationPaneState != null &&
@@ -187,6 +189,8 @@ internal fun AgentAppShell(
                         onHomeModelSelected = onHomeModelSelected,
                         onOpenCharacter = onOpenCharacter,
                         onEditCurrentProject = onEditCurrentProject,
+                        selectedConversationId = conversationPaneState?.selectedConversationId,
+                        onCopyConversationId = onCopyConversationId,
                     )
                 }
             },
@@ -281,6 +285,8 @@ private fun AgentTopBar(
     onHomeModelSelected: (String) -> Unit,
     onOpenCharacter: () -> Unit,
     onEditCurrentProject: (() -> Unit)? = null,
+    selectedConversationId: String? = null,
+    onCopyConversationId: (String) -> Unit = {},
 ) {
     val isHome = route is AppRoute.Home
     if (isHome && homeModelPickerState != null) {
@@ -293,6 +299,8 @@ private fun AgentTopBar(
             onOpenTerminal = onOpenTerminal,
             onOpenBrowser = onOpenBrowser,
             onEditCurrentProject = onEditCurrentProject,
+            selectedConversationId = selectedConversationId,
+            onCopyConversationId = onCopyConversationId,
         ) {
             AgentTopBarChatHeader(
                 conversationTitle = homeTitle,
@@ -326,6 +334,8 @@ private fun HomeTopBar(
     onOpenTerminal: () -> Unit,
     onOpenBrowser: () -> Unit,
     onEditCurrentProject: (() -> Unit)? = null,
+    selectedConversationId: String? = null,
+    onCopyConversationId: (String) -> Unit = {},
     centerContent: @Composable () -> Unit,
 ) {
     val surfaceColor = MiuixTheme.colorScheme.surface
@@ -406,6 +416,8 @@ private fun HomeTopBar(
                 onOpenTerminal = onOpenTerminal,
                 onOpenBrowser = onOpenBrowser,
                 onEditCurrentProject = onEditCurrentProject,
+                selectedConversationId = selectedConversationId,
+                onCopyConversationId = onCopyConversationId,
             )
         }
     }
@@ -419,6 +431,8 @@ private fun TopBarOverflowMenu(
     onOpenTerminal: () -> Unit,
     onOpenBrowser: () -> Unit,
     onEditCurrentProject: (() -> Unit)? = null,
+    selectedConversationId: String? = null,
+    onCopyConversationId: (String) -> Unit = {},
 ) {
     var showMenu by remember { mutableStateOf(false) }
     LaunchedEffect(isCurrentRoute) {
@@ -480,6 +494,16 @@ private fun TopBarOverflowMenu(
                         onNewConversation()
                     },
                 )
+                if (selectedConversationId != null) {
+                    GlassPopupItem(
+                        text = stringResource(R.string.action_copy_conversation_id),
+                        icon = rememberSymbolVector(MiuixIcons.Symbol.Copy),
+                        onClick = {
+                            showMenu = false
+                            onCopyConversationId(selectedConversationId)
+                        },
+                    )
+                }
                 if (onEditCurrentProject != null) {
                     GlassPopupItem(
                         text = stringResource(R.string.project_edit),

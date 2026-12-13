@@ -155,6 +155,8 @@ internal fun AgentChatInputBar(
     canCompactContext: Boolean,
     onSubmit: (String) -> Unit,
     onInterruptAndSubmit: (String) -> Unit = onSubmit,
+    canContinueLastTurn: Boolean = false,
+    onContinueLastTurn: (() -> Unit)? = null,
     onSteerQueuedMessage: (String) -> Unit = {},
     onRecallQueuedMessage: (String, String) -> Unit = { _, _ -> },
     onRemoveQueuedMessage: (String) -> Unit = {},
@@ -566,7 +568,7 @@ internal fun AgentChatInputBar(
                                 .size(36.dp)
                                 .clip(CircleShape)
                                 .combinedClickable(
-                                    enabled = isStreaming || canSend,
+                                    enabled = isStreaming || canSend || canContinueLastTurn,
                                     onClick = {
                                         if (showPrimaryStop) {
                                             onStop()
@@ -574,13 +576,20 @@ internal fun AgentChatInputBar(
                                             submitCurrentDraft(false)
                                         }
                                     },
-                                    onLongClick = if (showStreamingSend) {
-                                        {
-                                            hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
-                                            submitCurrentDraft(true)
+                                    onLongClick = when {
+                                        showStreamingSend -> {
+                                            {
+                                                hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                submitCurrentDraft(true)
+                                            }
                                         }
-                                    } else {
-                                        null
+                                        canContinueLastTurn -> {
+                                            {
+                                                hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
+                                                onContinueLastTurn?.invoke()
+                                            }
+                                        }
+                                        else -> null
                                     },
                                 ),
                             contentAlignment = Alignment.Center,

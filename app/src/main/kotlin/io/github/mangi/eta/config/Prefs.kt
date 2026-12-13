@@ -46,6 +46,8 @@ internal object Prefs {
         const val AGENT_DEVICE_SENSITIVE_ACTION_TOOLS = "agent_device_sensitive_action_tools"
         const val AGENT_DEFAULT_REASONING_EFFORT = "agent_default_reasoning_effort"
         const val AGENT_AUTO_COMPACTION_ENABLED = "agent_auto_compaction_enabled"
+        const val AGENT_AUTO_COMPACTION_ROUND_LIMIT = "agent_auto_compaction_round_limit"
+        const val DEFAULT_AUTO_COMPACTION_ROUND_LIMIT = 100
         const val AGENT_SUBAGENT_ENABLED = "agent_subagent_enabled"
         const val AGENT_VIRTUAL_DISPLAY_ENABLED = "agent_virtual_display_enabled"
         const val AGENT_KEEP_SCREEN_ON_ENABLED = "agent_keep_screen_on_enabled"
@@ -128,6 +130,12 @@ internal object Prefs {
         val preferences = if (key in Keys.LOCAL_AGENT_KEYS) localAgent ?: remote else remote
         return preferences?.getBoolean(key, default) ?: default
     }
+
+    /** 按用户轮数触发自动压缩；0 表示关闭，仅按上下文窗口压缩。 */
+    fun autoCompactionRoundLimit(preferences: SharedPreferences? = localAgent): Int =
+        runCatching {
+            preferences?.getInt(Keys.AGENT_AUTO_COMPACTION_ROUND_LIMIT, Keys.DEFAULT_AUTO_COMPACTION_ROUND_LIMIT)
+        }.getOrNull() ?: Keys.DEFAULT_AUTO_COMPACTION_ROUND_LIMIT
 
     fun getString(key: String): String {
         return remote?.getString(key, "") ?: ""

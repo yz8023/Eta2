@@ -10,6 +10,8 @@ import android.content.pm.PackageManager
 import android.net.Uri
 import android.os.Build
 import android.provider.Settings
+import android.content.ClipData
+import android.content.ClipboardManager
 import android.widget.Toast
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
@@ -68,6 +70,7 @@ import io.github.mangi.eta.ui.screens.scheduled.ScheduledTaskEditorScreen
 import io.github.mangi.eta.ui.screens.scheduled.ScheduledTasksScreen
 import io.github.mangi.eta.core.AndroidAgentLogger
 import io.github.mangi.eta.data.model.Project
+import io.github.mangi.eta.data.repository.OriginalEtaDataSync
 import io.github.mangi.eta.data.repository.RuntimeConfigRepository
 import io.github.mangi.eta.ui.screens.settings.AppearanceSettingsScreen
 import io.github.mangi.eta.ui.IncomingShareRequest
@@ -379,6 +382,7 @@ fun AgentAppRoot(
 
     LaunchedEffect(Unit) {
         RuntimeConfigRepository.ensureDefaults(EtaApp.serviceInstance)
+        OriginalEtaDataSync.syncIfNeeded(context)
     }
 
     LaunchedEffect(requestedArchivedConversation) {
@@ -613,6 +617,17 @@ fun AgentAppRoot(
             },
             isDockedPaneExpanded = dockedPaneExpanded,
             onToggleDockedPane = { dockedPaneExpanded = !dockedPaneExpanded },
+            onCopyConversationId = { conversationId ->
+                val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                clipboard.setPrimaryClip(
+                    ClipData.newPlainText("Eta2 conversation id", "@$conversationId"),
+                )
+                Toast.makeText(
+                    context,
+                    resources.getString(R.string.conversation_id_copied),
+                    Toast.LENGTH_SHORT,
+                ).show()
+            },
         ) { padding ->
             Box(
                 modifier = Modifier
@@ -1138,6 +1153,7 @@ fun AgentAppRoot(
                             is AgentHomeAction.ModelSelected -> agentState.selectModel(action.modelId)
                             is AgentHomeAction.SubmitMessage -> { requestExecutionNotifications(); agentState.sendCurrentMessage(action.text) }
                             is AgentHomeAction.InterruptAndSubmitMessage -> { requestExecutionNotifications(); agentState.interruptAndSendCurrentMessage(action.text) }
+                            AgentHomeAction.ContinueLastTurn -> { requestExecutionNotifications(); agentState.continueLastTurn() }
                             is AgentHomeAction.SteerQueuedMessage -> { requestExecutionNotifications(); agentState.steerQueuedMessage(action.id) }
                             is AgentHomeAction.RecallQueuedMessage -> agentState.recallQueuedMessage(action.id, action.currentDraftText)
                             is AgentHomeAction.RemoveQueuedMessage -> agentState.removeQueuedMessage(action.id)

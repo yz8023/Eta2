@@ -26,7 +26,7 @@
   <string name="permission_local_network_settings_unavailable">无法打开设置，请在系统设置中找到 Eta 的应用权限，允许“附近的设备”。</string>
   <string name="settings_language">语言</string>
   <string name="settings_language_system">跟随系统</string>
-  <string name="app_name">Eta</string>
+  <string name="app_name">Eta2</string>
   <string name="xposed_description">系统级 AI Agent，解锁 Gemini 与一圈即搜，集成浏览器、终端与设备工具</string>
   <string name="agent_accessibility_label">Eta Agent</string>
   <string name="agent_accessibility_description">读取屏幕内容并执行点击、滑动、文字输入等操作，协助 Agent 完成任务。</string>
@@ -1109,6 +1109,7 @@
   <string name="context_compaction">上下文压缩</string>
   <string name="context_compact_action">压缩上下文</string>
   <string name="settings_auto_compaction">自动压缩上下文</string>
+  <string name="settings_auto_compaction_rounds">按对话轮数自动压缩</string>
   <string name="context_usage_description">上下文用量：%1$s</string>
   <string name="memory_budget_summary">每次对话自动携带最多 %1$s 字，其余按需读取</string>
   <string name="memory_over_limit">已超过 1 MiB 上限，请删减</string>
@@ -1200,6 +1201,20 @@
   <string name="data_backup_imported">已导入 %1$d 个对话和 %2$d 个模型提供商</string>
   <string name="data_backup_failed">备份操作失败</string>
   <string name="data_backup_file_open_failed">无法打开所选文件</string>
+  <string name="data_backup_copy_config">复制服务商配置</string>
+  <string name="data_backup_copy_config_summary">将服务商、模型与 API Key 复制为可直接粘贴的字符串</string>
+  <string name="data_backup_paste_config">粘贴导入服务商配置</string>
+  <string name="data_backup_paste_config_summary">从复制的配置字符串导入服务商与模型</string>
+  <string name="data_backup_paste_confirm_title">导入服务商配置？</string>
+  <string name="data_backup_paste_confirm_summary">将从剪贴板导入服务商与模型，同 ID 的已有服务商会被覆盖。</string>
+  <string name="data_backup_config_copied">服务商配置已复制到剪贴板</string>
+  <string name="data_backup_config_imported">已导入 %1$d 个服务商和 %2$d 个模型</string>
+  <string name="data_backup_config_invalid">剪贴板中没有有效的服务商配置</string>
+  <string name="data_backup_sync_original">从原版 Eta 同步（Root）</string>
+  <string name="action_copy_conversation_id">复制对话 ID</string>
+  <string name="conversation_id_copied">对话 ID 已复制</string>
+  <string name="conversation_id_not_found">未找到该对话</string>
+  <string name="data_backup_sync_original_summary">通过 Root 读取原版 Eta 的服务商与模型配置</string>
   <string name="voice_audio_permission">请在 Eta 应用权限中允许麦克风，然后重新唤醒；点击麦克风可打开设置</string>
   <string name="voice_use_keyboard">切换键盘输入</string>
   <string name="voice_finish_speech">结束录音并发送</string>

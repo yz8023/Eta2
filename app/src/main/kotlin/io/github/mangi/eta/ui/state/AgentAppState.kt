@@ -133,6 +133,7 @@ internal class AgentAppState(
     private val conversationContentPins = mutableMapOf<String, Int>()
     private var conversationSelectionJob: Job? = null
     private var conversationSelectionVersion = 0L
+    private var pendingMentionPrompt: String? = null
     private var historyPageJob: Job? = null
     private var historyPageVersion = 0L
     private var historyPageReleasesEarlier = false
@@ -1152,9 +1153,17 @@ internal class AgentAppState(
                     }
                 }
                 persistConversations()
+                pendingMentionPrompt?.let { continuation ->
+                    pendingMentionPrompt = null
+                    if (continuation.isNotBlank() && homeState.isConversationLoaded && !homeState.isStreaming) {
+                        homeState = homeState.copy(input = continuation)
+                        sendCurrentMessage()
+                    }
+                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
+                pendingMentionPrompt = null
                 AndroidAgentLogger.error("Agent conversation load failed: type=${failure.safeLogType()}")
                 if (conversationSelectionVersion == selectionVersion) conversationLoadFailed = true
             } finally {
@@ -1741,6 +1750,17 @@ internal class AgentAppState(
         submitOrQueueCurrentMessage(submittedText = submittedText, immediateInterrupt = true)
     }
 
+    /** 长按发送键：输入为空时重新发送上一条用户消息，开启新一轮对话。 */
+    fun continueLastTurn() {
+        if (!homeState.isConversationLoaded || homeState.isStreaming || homeState.isCompacting) return
+        if (homeState.input.isNotBlank() || homeState.messageEdit != null) return
+        val lastUserMessage = homeState.messages.lastOrNull { it is UserMessageUi } as? UserMessageUi ?: return
+        val prompt = lastUserMessage.content.trim()
+        if (prompt.isBlank()) return
+        homeState = homeState.copy(input = prompt)
+        sendCurrentMessage()
+    }
+
     fun steerQueuedMessage(id: String) {
         if (!homeState.isConversationLoaded) return
         val target = homeState.queuedMessages.firstOrNull { it.id == id } ?: return
@@ -1811,6 +1831,35 @@ internal class AgentAppState(
         val prompt = (submittedText ?: homeState.input).trim()
         val pendingImages = homeState.pendingImages
         val pendingFileReferences = homeState.pendingFileReferences
+        ConversationIdMention.parse(prompt)?.let { mention ->
+            val targetId = mention.conversationId
+            if (conversationsById[targetId] == null) {
+                Toast.makeText(
+                    appContext,
+                    appContext.getString(R.string.conversation_id_not_found),
+                    Toast.LENGTH_SHORT,
+                ).show()
+                return
+            }
+            if (selectedConversationId == targetId && homeState.isConversationLoaded) {
+                if (mention.remainingText.isNotBlank()) {
+                    homeState = homeState.copy(input = mention.remainingText)
+                    sendCurrentMessage()
+                }
+                return
+            }
+            updateCurrentConversation(
+                homeState.copy(
+                    input = "",
+                    pendingImages = emptyList(),
+                    pendingFileReferences = emptyList(),
+                ),
+                updateTimestamp = false,
+            )
+            pendingMentionPrompt = mention.remainingText
+            selectConversation(targetId)
+            return
+        }
         if (prompt.isBlank() && pendingImages.isEmpty() && pendingFileReferences.isEmpty()) {
             return
         }

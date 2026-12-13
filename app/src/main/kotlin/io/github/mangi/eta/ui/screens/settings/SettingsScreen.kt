@@ -70,6 +70,8 @@ private fun SettingsGroupCard(content: @Composable () -> Unit) {
     }
 }
 
+private val autoCompactionRoundOptions = listOf(0, 50, 80, 100, 120, 150, 200)
+
 private data class SettingsSystemStatus(
     val accessibilityGranted: Boolean = false,
     val accessibilityProtectionEnabled: Boolean = false,
@@ -222,6 +224,9 @@ private fun SettingsPageContent(
     }
     var savedDefaultEffort by remember(agentPrefs) {
         mutableStateOf(Prefs.defaultReasoningEffort(agentPrefs))
+    }
+    var autoCompactionRoundLimit by remember(agentPrefs) {
+        mutableStateOf(Prefs.autoCompactionRoundLimit(agentPrefs))
     }
     DisposableEffect(agentPrefs) {
         val targetPrefs = agentPrefs ?: return@DisposableEffect onDispose {}
@@ -464,6 +469,21 @@ private fun SettingsPageContent(
                     summary = stringResource(R.string.settings_auto_compaction_summary),
                     key = Prefs.Keys.AGENT_AUTO_COMPACTION_ENABLED,
                     history = enhancementHistory,
+                )
+                GlassDropdownPreference(
+                    title = stringResource(R.string.settings_auto_compaction_rounds),
+                    items = autoCompactionRoundOptions.map(Int::toString),
+                    selectedIndex = autoCompactionRoundOptions.indexOf(autoCompactionRoundLimit).coerceAtLeast(0),
+                    backdrop = currentGlassOverlayBackdrop(),
+                    enabled = agentPrefs != null,
+                    onSelectedIndexChange = { index ->
+                        val value = autoCompactionRoundOptions[index]
+                        autoCompactionRoundLimit = value
+                        agentPrefs?.edit()?.putInt(
+                            Prefs.Keys.AGENT_AUTO_COMPACTION_ROUND_LIMIT,
+                            value,
+                        )?.apply()
+                    },
                 )
                 ArrowPreference(
                     title = stringResource(R.string.conversation_title_settings_title),

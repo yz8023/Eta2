@@ -114,6 +114,8 @@
   <string name="provider_i18n_no_browser">未找到可用浏览器</string>
   <string name="provider_i18n_cannot_open_browser">无法打开浏览器，请检查系统设置</string>
   <string name="provider_i18n_custom_headers">自定义请求头</string>
+  <string name="provider_codex_compat_mode">Codex 兼容模式</string>
+  <string name="provider_codex_compat_summary">自动添加 originator: codex_cli_rs，用于只允许 Codex 客户端的中转站；接口类型请选择 Responses API。</string>
   <string name="provider_i18n_headers_unset">未设置</string>
   <plurals name="provider_i18n_headers_count">
     <item quantity="other">已设置 %d 项</item>
