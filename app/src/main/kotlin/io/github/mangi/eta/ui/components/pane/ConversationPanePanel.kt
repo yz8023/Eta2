@@ -36,6 +36,7 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
@@ -83,6 +84,7 @@ import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import io.github.mangi.eta.R
 import io.github.mangi.eta.ui.model.ConversationPaneUiState
+import io.github.mangi.eta.ui.model.ExternalHistorySourceUi
 import io.github.mangi.eta.ui.model.ConversationSummaryUi
 import io.github.mangi.eta.ui.model.ProjectSummaryUi
 import top.yukonga.miuix.kmp.basic.Checkbox
@@ -188,6 +190,12 @@ internal fun ConversationPanePanel(
     onOpenScheduledTasks: () -> Unit = {},
     onOpenCharacters: () -> Unit,
     onOpenPermissions: () -> Unit,
+    externalHistorySources: List<io.github.mangi.eta.ui.model.ExternalHistorySourceUi> = emptyList(),
+    selectedExternalHistorySource: io.github.mangi.eta.ui.model.ExternalHistorySourceUi? = null,
+    externalConversations: List<ConversationSummaryUi> = emptyList(),
+    externalHistoryLoading: Boolean = false,
+    onSelectExternalHistorySource: (io.github.mangi.eta.ui.model.ExternalHistorySourceUi?) -> Unit = {},
+    onOpenExternalConversation: (io.github.mangi.eta.ui.model.ExternalHistorySourceUi, String) -> Unit = { _, _ -> },
     showEdgeBorder: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
@@ -197,21 +205,26 @@ internal fun ConversationPanePanel(
     // state.conversations 已由 AgentAppState 按标题、预览与消息内容过滤。
     val query = state.searchQuery.trim()
     val isSearching = query.isNotBlank()
-    val pinnedConversations = remember(state.conversations) {
-        state.conversations.filter { it.isPinned }
+    val externalHistoryMode = selectedExternalHistorySource != null
+    val displayConversations = if (externalHistoryMode) externalConversations else state.conversations
+    val pinnedConversations = remember(displayConversations, externalHistoryMode) {
+        if (externalHistoryMode) emptyList() else displayConversations.filter { it.isPinned }
     }
-    val historyConversations = remember(state.conversations, isSearching) {
-        if (isSearching) {
-            state.conversations.filterNot { it.isPinned }
-        } else {
-            // 非搜索模式下，项目内对话直接收纳在对应可折叠项目文件夹下，历史对话只展示独立对话。
-            state.conversations.filter { !it.isPinned && it.projectId == null }
+    val historyConversations = remember(displayConversations, isSearching, externalHistoryMode) {
+        when {
+            externalHistoryMode -> displayConversations
+            isSearching -> displayConversations.filterNot { it.isPinned }
+            else -> displayConversations.filter { !it.isPinned && it.projectId == null }
         }
     }
-    val conversationsByProjectId = remember(state.conversations) {
-        state.conversations
-            .filter { it.projectId != null }
-            .groupBy { requireNotNull(it.projectId) }
+    val conversationsByProjectId = remember(displayConversations, externalHistoryMode) {
+        if (externalHistoryMode) {
+            emptyMap()
+        } else {
+            displayConversations
+                .filter { it.projectId != null }
+                .groupBy { requireNotNull(it.projectId) }
+        }
     }
     val containerColor = conversationPaneContainerColor()
     val paneBackdrop = rememberGlassBackdrop(containerColor)
@@ -385,6 +398,14 @@ internal fun ConversationPanePanel(
                                         onOpenScheduledTasks = onOpenScheduledTasks,
                                     )
                                 }
+                                item(key = "pane_history_sources") {
+                                    HistorySourceRow(
+                                        sources = externalHistorySources,
+                                        selectedSource = selectedExternalHistorySource,
+                                        enabled = !selectionMode,
+                                        onSelect = onSelectExternalHistorySource,
+                                    )
+                                }
                             }
 
                             if (pinnedConversations.isNotEmpty()) {
@@ -420,6 +441,10 @@ internal fun ConversationPanePanel(
                                                         selectedIds - conversation.id
                                                     } else {
                                                         selectedIds + conversation.id
+                                                    }
+                                                } else if (externalHistoryMode) {
+                                                    selectedExternalHistorySource?.let { source ->
+                                                        onOpenExternalConversation(source, conversation.id)
                                                     }
                                                 } else {
                                                     onConversationSelected(conversation.id)
@@ -564,7 +589,13 @@ internal fun ConversationPanePanel(
                                                                         selectedIds + conversation.id
                                                                     }
                                                                 } else {
-                                                                    onConversationSelected(conversation.id)
+                                                                    if (externalHistoryMode) {
+                                                                        selectedExternalHistorySource?.let { source ->
+                                                                            onOpenExternalConversation(source, conversation.id)
+                                                                        }
+                                                                    } else {
+                                                                        onConversationSelected(conversation.id)
+                                                                    }
                                                                 }
                                                             },
                                                             onTogglePin = { onConversationTogglePin(conversation) },
@@ -604,6 +635,19 @@ internal fun ConversationPanePanel(
                                 }
                             }
 
+                            if (externalHistoryMode && externalHistoryLoading) {
+                                item(key = "external-history-loading") {
+                                    Text(
+                                        text = stringResource(R.string.conversation_history_loading),
+                                        modifier = Modifier.padding(
+                                            horizontal = ConversationPanelMetrics.RowHorizontalPadding,
+                                            vertical = 12.dp,
+                                        ),
+                                        style = MiuixTheme.textStyles.body2,
+                                        color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.62f),
+                                    )
+                                }
+                            }
                             if (historyConversations.isNotEmpty()) {
                                 item(key = "section-history") {
                                     PaneSectionHeader(
@@ -725,6 +769,70 @@ private data class PaneShortcutEntry(
     val title: String,
     val onClick: () -> Unit,
 )
+
+@Composable
+private fun HistorySourceRow(
+    sources: List<ExternalHistorySourceUi>,
+    selectedSource: ExternalHistorySourceUi?,
+    enabled: Boolean,
+    onSelect: (ExternalHistorySourceUi?) -> Unit,
+) {
+    val colors = MiuixTheme.colorScheme
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(
+                horizontal = ConversationPanelMetrics.PaneHorizontalPadding,
+                vertical = 4.dp,
+            ),
+    ) {
+        Text(
+            text = stringResource(R.string.conversation_history_sources),
+            style = MiuixTheme.textStyles.body2,
+            color = colors.onSurface.copy(alpha = 0.58f),
+        )
+        Spacer(modifier = Modifier.height(6.dp))
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+            item(key = "history-source-local") {
+                HistorySourceChip(
+                    label = "Eta2",
+                    selected = selectedSource == null,
+                    enabled = enabled,
+                    onClick = { onSelect(null) },
+                )
+            }
+            items(sources, key = { it.id }) { source ->
+                HistorySourceChip(
+                    label = source.label,
+                    selected = selectedSource?.id == source.id,
+                    enabled = enabled,
+                    onClick = { onSelect(if (selectedSource?.id == source.id) null else source) },
+                )
+            }
+        }
+    }
+}
+
+@Composable
+private fun HistorySourceChip(
+    label: String,
+    selected: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val colors = MiuixTheme.colorScheme
+    val background = if (selected) colors.primary.copy(alpha = 0.16f) else colors.surfaceContainerHigh
+    Text(
+        text = label,
+        style = MiuixTheme.textStyles.body2,
+        color = if (selected) colors.primary else colors.onSurface.copy(alpha = 0.82f),
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(background)
+            .clickable(enabled = enabled, onClick = onClick)
+            .padding(horizontal = 12.dp, vertical = 7.dp),
+    )
+}
 
 @Composable
 private fun PaneShortcutsSection(

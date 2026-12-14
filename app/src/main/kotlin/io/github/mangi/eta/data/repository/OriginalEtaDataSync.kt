@@ -119,7 +119,7 @@ internal object OriginalEtaDataSync {
         }
     }
 
-    private fun copyRootFile(source: String, target: File): Boolean {
+    internal fun copyRootFile(source: String, target: File): Boolean {
         target.parentFile?.mkdirs()
         val process = runCatching {
             ProcessBuilder("su", "-c", "cat '$source'")

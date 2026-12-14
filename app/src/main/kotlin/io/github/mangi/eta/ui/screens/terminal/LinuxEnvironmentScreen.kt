@@ -6,6 +6,7 @@ import androidx.annotation.StringRes
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -34,6 +35,9 @@ import io.github.mangi.eta.agent.terminal.LinuxDistribution
 import io.github.mangi.eta.agent.terminal.LinuxExecutionBackend
 import io.github.mangi.eta.agent.terminal.linux.LinuxPackageProfile
 import io.github.mangi.eta.agent.terminal.linux.LinuxPackageProfileInstaller
+import io.github.mangi.eta.agent.terminal.linux.LinuxEnvironmentImporter
+import io.github.mangi.eta.agent.terminal.linux.LinuxEnvironmentPaths
+import io.github.mangi.eta.agent.terminal.linux.ExternalLinuxEnvironment
 import io.github.mangi.eta.agent.terminal.linux.LinuxPackageProfiles
 import io.github.mangi.eta.agent.terminal.linux.PackageProfileInstallProgress
 import io.github.mangi.eta.agent.terminal.linux.PackageProfileInstallResult
@@ -60,6 +64,7 @@ private enum class InstallTarget {
     PYTHON,
     NODE,
     SSH,
+    IMPORT,
 }
 
 private data class PackageProfileUi(
@@ -147,6 +152,11 @@ internal fun LinuxEnvironmentScreen(
         mutableStateOf(apkAnalysisInstaller.isReady())
     }
     var apkAnalysisProgress by remember { mutableStateOf<ApkAnalysisInstallProgress?>(null) }
+    var importCandidates by remember { mutableStateOf<List<ExternalLinuxEnvironment>>(emptyList()) }
+    var importingPackage by remember { mutableStateOf<String?>(null) }
+    LaunchedEffect(capabilities.root.isGranted) {
+        importCandidates = LinuxEnvironmentImporter.scan(appContext)
+    }
     val selectedBaseReady = when (selectedDistribution) {
         LinuxDistribution.ALPINE -> status.state != AlpineEnvironmentState.NOT_INSTALLED
         LinuxDistribution.DEBIAN -> debianStatus.state != DebianEnvironmentState.NOT_INSTALLED
@@ -244,6 +254,7 @@ internal fun LinuxEnvironmentScreen(
                     LinuxDistribution.DEBIAN -> debianProgress?.summary(context)
                 }
                 InstallTarget.APK_ANALYSIS -> apkAnalysisProgress?.summary(context)
+                InstallTarget.IMPORT -> stringResource(R.string.linux_importing)
                 else -> profileProgressSummary
             }
             LinuxEnvironmentStatusCard(
@@ -331,6 +342,84 @@ internal fun LinuxEnvironmentScreen(
                         summary = stringResource(R.string.linux_files_entry_summary),
                         onClick = { onNavigate(AppRoute.LinuxFiles(selectedDistribution.wireName)) },
                     )
+                }
+            }
+        }
+
+        item(key = "import-title") {
+            SmallTitle(stringResource(R.string.linux_import_title), modifier = Modifier.animateItem())
+        }
+        item(key = "import-card") {
+            Card(
+                modifier = Modifier
+                    .animateItem()
+                    .padding(horizontal = 12.dp)
+                    .padding(bottom = 12.dp),
+            ) {
+                if (!capabilities.root.isGranted) {
+                    BasicComponent(
+                        title = stringResource(R.string.linux_import_title),
+                        summary = stringResource(R.string.linux_import_root_required),
+                    )
+                } else if (importCandidates.isEmpty()) {
+                    BasicComponent(
+                        title = stringResource(R.string.linux_import_title),
+                        summary = stringResource(R.string.linux_import_empty),
+                    )
+                } else {
+                    importCandidates.forEach { candidate ->
+                        val importing = importingPackage == candidate.packageName
+                        BasicComponent(
+                            title = "${candidate.appLabel} · ${candidate.distribution.displayName()}",
+                            summary = candidate.rootfsPath,
+                            endActions = {
+                                TextButton(
+                                    text = stringResource(
+                                        if (importing) R.string.linux_importing else R.string.linux_import_action,
+                                    ),
+                                    enabled = busyTarget == null && !importing,
+                                    minWidth = 0.dp,
+                                    minHeight = 32.dp,
+                                    insideMargin = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                                    onClick = {
+                                        if (busyTarget == null) {
+                                            busyTarget = InstallTarget.IMPORT
+                                            importingPackage = candidate.packageName
+                                            resultMessage = null
+                                            launchInstallation {
+                                                val destination = LinuxEnvironmentPaths.rootfsDir(
+                                                    appContext,
+                                                    selectedDistribution,
+                                                    backend,
+                                                )
+                                                val outcome = LinuxEnvironmentImporter.import(
+                                                    appContext,
+                                                    candidate,
+                                                    destination,
+                                                )
+                                                status = installer.status()
+                                                debianStatus = debianInstaller.status()
+                                                profileReady = packageProfileUis.associate {
+                                                    it.target to profileInstallers.getValue(it.target).isReady()
+                                                }
+                                                apkAnalysisReady = apkAnalysisInstaller.isReady()
+                                                importingPackage = null
+                                                resultMessage = outcome.fold(
+                                                    onSuccess = { context.getString(R.string.linux_import_success) },
+                                                    onFailure = {
+                                                        context.getString(
+                                                            R.string.linux_import_failed,
+                                                            it.message ?: it.javaClass.simpleName,
+                                                        )
+                                                    },
+                                                )
+                                            }
+                                        }
+                                    },
+                                )
+                            },
+                        )
+                    }
                 }
             }
         }

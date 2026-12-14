@@ -59,6 +59,7 @@ import io.github.mangi.eta.ui.app.LocalTopLayer
 import io.github.mangi.eta.ui.layout.DockedConversationPaneMinWidth
 import io.github.mangi.eta.ui.model.ConversationPaneUiState
 import io.github.mangi.eta.ui.model.ConversationSummaryUi
+import io.github.mangi.eta.ui.model.ExternalHistorySourceUi
 import kotlinx.coroutines.flow.collectLatest
 import kotlinx.coroutines.launch
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -115,6 +116,12 @@ fun ConversationSidePaneScaffold(
     onOpenScheduledTasks: () -> Unit = {},
     onOpenCharacters: () -> Unit,
     onOpenPermissions: () -> Unit,
+    externalHistorySources: List<ExternalHistorySourceUi> = emptyList(),
+    selectedExternalHistorySource: ExternalHistorySourceUi? = null,
+    externalConversations: List<ConversationSummaryUi> = emptyList(),
+    externalHistoryLoading: Boolean = false,
+    onSelectExternalHistorySource: (ExternalHistorySourceUi?) -> Unit = {},
+    onOpenExternalConversation: (ExternalHistorySourceUi, String) -> Unit = { _, _ -> },
     modifier: Modifier = Modifier,
     activeModelLabel: String? = null,
     hasPermissionAttention: Boolean = false,
@@ -327,6 +334,12 @@ fun ConversationSidePaneScaffold(
                         onOpenScheduledTasks = onOpenScheduledTasks,
                         onOpenCharacters = onOpenCharacters,
                         onOpenPermissions = onOpenPermissions,
+                        externalHistorySources = externalHistorySources,
+                        selectedExternalHistorySource = selectedExternalHistorySource,
+                        externalConversations = externalConversations,
+                        externalHistoryLoading = externalHistoryLoading,
+                        onSelectExternalHistorySource = onSelectExternalHistorySource,
+                        onOpenExternalConversation = onOpenExternalConversation,
                         showEdgeBorder = !isDocked,
                         modifier = Modifier
                             .focusProperties { onEnter = { if (!isPanelRevealed) cancelFocusChange() } }

@@ -56,6 +56,8 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastRoundToInt
+import androidx.compose.ui.window.Dialog
+import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -65,6 +67,7 @@ import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.device.BoundedRootCommandExecutor
 import io.github.mangi.eta.agent.device.DeviceLocationProvider
 import io.github.mangi.eta.agent.device.RootAccess
+import io.github.mangi.eta.ui.screens.history.ExternalConversationViewerScreen
 import io.github.mangi.eta.ui.screens.scheduled.ScheduledTaskDetailScreen
 import io.github.mangi.eta.ui.screens.scheduled.ScheduledTaskEditorScreen
 import io.github.mangi.eta.ui.screens.scheduled.ScheduledTasksScreen
@@ -345,6 +348,12 @@ fun AgentAppRoot(
     var projectEditorRequest by remember { mutableStateOf<ProjectEditorRequest?>(null) }
     var moveToProjectRequest by remember { mutableStateOf<MoveToProjectRequest?>(null) }
     var projectDeleteTarget by remember { mutableStateOf<Project?>(null) }
+    LaunchedEffect(Unit) {
+        agentState.refreshExternalHistorySources()
+    }
+    LaunchedEffect(conversationPaneOpen) {
+        if (conversationPaneOpen) agentState.refreshExternalHistorySources()
+    }
     var messageDeleteTarget by remember { mutableStateOf<MessageMutationTarget?>(null) }
     var messageRegenerateTarget by remember { mutableStateOf<MessageMutationTarget?>(null) }
     val conversationExportLauncher = rememberLauncherForActivityResult(
@@ -630,6 +639,12 @@ fun AgentAppRoot(
                     Toast.LENGTH_SHORT,
                 ).show()
             },
+            externalHistorySources = agentState.externalHistorySources,
+            selectedExternalHistorySource = agentState.selectedExternalHistorySource,
+            externalConversations = agentState.externalConversations,
+            externalHistoryLoading = agentState.externalHistoryLoading,
+            onSelectExternalHistorySource = agentState::selectExternalHistorySource,
+            onOpenExternalConversation = agentState::openExternalConversation,
         ) { padding ->
             Box(
                 modifier = Modifier
@@ -1747,6 +1762,27 @@ fun AgentAppRoot(
             )
         },
     )
+
+    agentState.externalConversationViewer?.let { viewer ->
+        Dialog(
+            onDismissRequest = agentState::closeExternalConversationViewer,
+            properties = DialogProperties(
+                usePlatformDefaultWidth = false,
+                decorFitsSystemWindows = false,
+            ),
+        ) {
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .background(MiuixTheme.colorScheme.surface),
+            ) {
+                ExternalConversationViewerScreen(
+                    state = viewer,
+                    onBack = agentState::closeExternalConversationViewer,
+                )
+            }
+        }
+    }
 
     var retainedProjectDelete by remember { mutableStateOf<Project?>(null) }
     projectDeleteTarget?.let { retainedProjectDelete = it }

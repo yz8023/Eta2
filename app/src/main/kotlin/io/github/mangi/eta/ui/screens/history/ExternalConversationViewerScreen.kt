@@ -1,0 +1,105 @@
+package io.github.mangi.eta.ui.screens.history
+
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.runtime.Composable
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.unit.dp
+import io.github.mangi.eta.R
+import io.github.mangi.eta.ui.components.ScaffoldPage
+import io.github.mangi.eta.ui.model.ExternalConversationMessageUi
+import io.github.mangi.eta.ui.model.ExternalConversationViewerState
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
+
+/** 只读查看其他 Eta 系应用中的历史对话。 */
+@Composable
+fun ExternalConversationViewerScreen(
+    state: ExternalConversationViewerState,
+    onBack: () -> Unit,
+) {
+    ScaffoldPage(
+        title = state.title.ifBlank { state.source.label },
+        onBack = onBack,
+    ) {
+        if (state.loading) {
+            item(key = "external_history_loading") {
+                Box(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(vertical = 32.dp),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    CircularProgressIndicator()
+                }
+            }
+        } else if (state.messages.isEmpty()) {
+            item(key = "external_history_empty") {
+                Text(
+                    text = stringResource(R.string.conversation_history_empty),
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 24.dp, vertical = 32.dp),
+                    style = MiuixTheme.textStyles.body2,
+                    color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.6f),
+                )
+            }
+        } else {
+            items(
+                items = state.messages,
+                key = { it.id.ifBlank { it.role + it.content.hashCode().toString() } },
+            ) { message ->
+                ExternalMessageBubble(message = message)
+            }
+        }
+    }
+}
+
+@Composable
+private fun ExternalMessageBubble(message: ExternalConversationMessageUi) {
+    val role = message.role.lowercase()
+    val isUser = role == "user"
+    val isTool = role == "tool" || role == "tool_result" || role == "function"
+    val background = when {
+        isUser -> MiuixTheme.colorScheme.primary.copy(alpha = 0.12f)
+        isTool -> MiuixTheme.colorScheme.secondary.copy(alpha = 0.10f)
+        else -> MiuixTheme.colorScheme.surfaceContainerHigh
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 20.dp, vertical = 6.dp),
+        horizontalAlignment = if (isUser) Alignment.End else Alignment.Start,
+    ) {
+        Text(
+            text = when {
+                isUser -> stringResource(R.string.conversation_role_user)
+                isTool -> message.toolName?.takeIf { it.isNotBlank() }
+                    ?: stringResource(R.string.conversation_role_tool)
+                else -> stringResource(R.string.conversation_role_assistant)
+            },
+            style = MiuixTheme.textStyles.footnote2,
+            fontWeight = FontWeight.Medium,
+            color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.55f),
+        )
+        Text(
+            text = message.content,
+            modifier = Modifier
+                .clip(RoundedCornerShape(16.dp))
+                .background(background)
+                .padding(horizontal = 14.dp, vertical = 10.dp),
+            style = MiuixTheme.textStyles.body2,
+            color = MiuixTheme.colorScheme.onSurface,
+        )
+    }
+}

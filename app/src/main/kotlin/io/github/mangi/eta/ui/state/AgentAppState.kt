@@ -24,6 +24,8 @@ import io.github.mangi.eta.agent.roleplay.RoleplayBinding
 import io.github.mangi.eta.agent.roleplay.RoleplayMessageLink
 import io.github.mangi.eta.agent.roleplay.RoleplayMessageState
 import io.github.mangi.eta.data.repository.ConversationBranchUnavailable
+import io.github.mangi.eta.data.repository.ExternalConversationRepository
+import io.github.mangi.eta.data.repository.ExternalHistorySource
 import io.github.mangi.eta.data.repository.CharacterRepository
 import io.github.mangi.eta.agent.runtime.ipc.AgentEvent
 import io.github.mangi.eta.agent.runtime.AgentConversationIdentity
@@ -58,8 +60,13 @@ import io.github.mangi.eta.ui.model.AgentChatMessageUi
 import io.github.mangi.eta.ui.model.AgentMessageUi
 import io.github.mangi.eta.ui.model.AgentModelPickerProjector
 import io.github.mangi.eta.ui.model.AgentModelPickerUiState
+import io.github.mangi.eta.ui.model.ConversationModeUi
 import io.github.mangi.eta.ui.model.ConversationPaneUiState
 import io.github.mangi.eta.ui.model.ConversationHistoryLoadState
+import io.github.mangi.eta.ui.model.ConversationSummaryUi
+import io.github.mangi.eta.ui.model.ExternalConversationMessageUi
+import io.github.mangi.eta.ui.model.ExternalConversationViewerState
+import io.github.mangi.eta.ui.model.ExternalHistorySourceUi
 import io.github.mangi.eta.ui.model.MessageEditUiState
 import io.github.mangi.eta.ui.model.PendingFileReferenceUi
 import io.github.mangi.eta.ui.model.PendingImageUi
@@ -181,6 +188,17 @@ internal class AgentAppState(
         private set
 
     var modelPickerState by mutableStateOf(AgentModelPickerUiState())
+        private set
+
+    var externalHistorySources by mutableStateOf<List<ExternalHistorySourceUi>>(emptyList())
+        private set
+    var selectedExternalHistorySource by mutableStateOf<ExternalHistorySourceUi?>(null)
+        private set
+    var externalConversations by mutableStateOf<List<ConversationSummaryUi>>(emptyList())
+        private set
+    var externalHistoryLoading by mutableStateOf(false)
+        private set
+    var externalConversationViewer by mutableStateOf<ExternalConversationViewerState?>(null)
         private set
 
     var conversationPaneState by mutableStateOf(
@@ -1172,6 +1190,103 @@ internal class AgentAppState(
         reloadConversationsAfterBackup()
     }
 
+    fun refreshExternalHistorySources() {
+        scope.launch(Dispatchers.IO) {
+            val sources = ExternalConversationRepository.sources(appContext).map { it.toUi() }
+            withContext(Dispatchers.Main.immediate) { externalHistorySources = sources }
+        }
+    }
+
+    fun selectExternalHistorySource(source: ExternalHistorySourceUi?) {
+        selectedExternalHistorySource = source
+        if (source == null) {
+            externalConversations = emptyList()
+            externalHistoryLoading = false
+            return
+        }
+        externalHistoryLoading = true
+        externalConversations = emptyList()
+        scope.launch(Dispatchers.IO) {
+            val rows = ExternalConversationRepository.conversations(
+                appContext,
+                ExternalHistorySource(
+                    id = source.id,
+                    label = source.label,
+                    packageName = source.packageName,
+                    databasePath = "/data/data/${source.packageName}/databases/eta.db",
+                ),
+            )
+            val summaries = rows.map { it.toSummaryUi() }
+            withContext(Dispatchers.Main.immediate) {
+                if (selectedExternalHistorySource?.id == source.id) {
+                    externalConversations = summaries
+                    externalHistoryLoading = false
+                }
+            }
+        }
+    }
+
+    fun openExternalConversation(source: ExternalHistorySourceUi, conversationId: String) {
+        val title = externalConversations.firstOrNull { it.id == conversationId }?.title.orEmpty()
+        externalConversationViewer = ExternalConversationViewerState(
+            source = source,
+            conversationId = conversationId,
+            title = title,
+        )
+        scope.launch(Dispatchers.IO) {
+            val rows = ExternalConversationRepository.messages(
+                appContext,
+                ExternalHistorySource(
+                    id = source.id,
+                    label = source.label,
+                    packageName = source.packageName,
+                    databasePath = "/data/data/${source.packageName}/databases/eta.db",
+                ),
+                conversationId,
+            )
+            val messages = rows.map { row ->
+                ExternalConversationMessageUi(
+                    id = row.id,
+                    role = row.role,
+                    content = row.content,
+                    toolName = row.toolName,
+                )
+            }
+            withContext(Dispatchers.Main.immediate) {
+                val current = externalConversationViewer ?: return@withContext
+                if (current.source.id == source.id && current.conversationId == conversationId) {
+                    externalConversationViewer = current.copy(loading = false, messages = messages)
+                }
+            }
+        }
+    }
+
+    fun closeExternalConversationViewer() {
+        externalConversationViewer = null
+    }
+
+    private fun ExternalHistorySource.toUi() = ExternalHistorySourceUi(
+        id = id,
+        label = label,
+        packageName = packageName,
+    )
+
+    private fun io.github.mangi.eta.data.repository.ExternalConversationRow.toSummaryUi() =
+        ConversationSummaryUi(
+            id = id,
+            title = title.ifBlank { appContext.getString(R.string.conversation_unnamed) },
+            preview = preview,
+            timeLabel = ConversationTimeLabels.label(
+                timestampMillis = updatedAt,
+                locale = appContext.resources.configuration.locales[0],
+                use24HourClock = android.text.format.DateFormat.is24HourFormat(appContext),
+                yesterdayLabel = appContext.getString(R.string.time_yesterday),
+                recentLabel = appContext.getString(R.string.time_recent),
+            ),
+            updatedAtMillis = updatedAt,
+            mode = ConversationModeUi.Chat,
+        )
+
     private suspend fun ensureConversationLoaded(conversationId: String): Boolean =
         withContext(Dispatchers.Main.immediate) {
             conversationLoadMutex.withLock {
@@ -1828,8 +1943,9 @@ internal class AgentAppState(
         val pendingImages = homeState.pendingImages
         val pendingFileReferences = homeState.pendingFileReferences
         ConversationIdMention.parse(prompt)?.let { mention ->
-            val targetId = mention.conversationId
-            if (conversationsById[targetId] == null) {
+            val targetId = ConversationIdMention.candidateIds(mention.conversationId)
+                .firstOrNull { conversationsById[it] != null }
+            if (targetId == null) {
                 Toast.makeText(
                     appContext,
                     appContext.getString(R.string.conversation_id_not_found),

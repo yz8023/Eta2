@@ -243,6 +243,7 @@ internal data class ProjectRunContext(
                 appendLine("该 Android 目录尚未挂载到 Linux 环境中；如需在 Linux 下操作此目录，请引导用户在设置中配置共享文件夹。")
             }
         }
+        appendLine("除上述项目目录外，如需在其他位置创建、解压或修改文件，必须先说明原因并征得用户同意。")
         if (project.instructions.isNotBlank()) {
             appendLine()
             appendLine("<project_instructions>")

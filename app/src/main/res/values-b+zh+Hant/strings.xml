@@ -56,6 +56,12 @@
   <string name="action_settings">設定</string>
   <string name="action_new_conversation">新增對話</string>
   <string name="action_conversation_history">對話記錄</string>
+  <string name="conversation_history_sources">歷史記錄來源</string>
+  <string name="conversation_history_loading">正在讀取外部歷史記錄…</string>
+  <string name="conversation_history_empty">找不到外部歷史記錄</string>
+  <string name="conversation_role_user">使用者</string>
+  <string name="conversation_role_assistant">助理</string>
+  <string name="conversation_role_tool">工具</string>
   <string name="action_more">更多選項</string>
   <string name="action_open_terminal">開啟終端機</string>
   <string name="action_open_browser">開啟瀏覽器</string>
@@ -1624,4 +1630,12 @@
   <string name="compaction_sheet_summary_tokens">摘要 %1$s tok</string>
   <string name="compaction_sheet_empty_legacy">此筆歷史壓縮記錄未儲存摘要正文。</string>
   <string name="compaction_sheet_footer_note">此摘要已替代較早對話繼續傳送給模型；原始歷史仍儲存在本機，可按需檢索。</string>
+  <string name="linux_import_title">從其他應用程式匯入環境</string>
+  <string name="linux_import_summary">直接複用其他 Eta 系應用程式已設定好的 Alpine/Debian 環境，無需重新下載。</string>
+  <string name="linux_import_empty">未發現可匯入的環境</string>
+  <string name="linux_import_action">匯入</string>
+  <string name="linux_importing">正在匯入…</string>
+  <string name="linux_import_success">環境匯入成功</string>
+  <string name="linux_import_failed">環境匯入失敗：%1$s</string>
+  <string name="linux_import_root_required">讀取其他應用程式的環境需要 Root 權限</string>
 </resources>

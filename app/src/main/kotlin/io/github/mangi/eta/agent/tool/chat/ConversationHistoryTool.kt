@@ -7,8 +7,8 @@ import org.json.JSONObject
 
 /** loader 由 Runtime 绑定当前会话；分页与检索只限制返回内容，不修改持久历史。 */
 internal class ConversationHistoryTool(
-    private val loader: () -> List<AgentModelClient.ConversationMessage>,
     private val externalLoader: (String) -> List<AgentModelClient.ConversationMessage>? = { null },
+    private val loader: () -> List<AgentModelClient.ConversationMessage>,
 ) : AgentModelClient.ToolExecutor {
     private var readSnapshot: List<AgentModelClient.ConversationMessage>? = null
     private var snapshotKey: String? = null

@@ -122,6 +122,7 @@ internal data class TerminalExecutionContext(
                 },
             )
         }
+        appendLine("file_policy: generated files (including build output, caches and extracted packages) must stay inside the conversation or project working directory shown above. Before creating or modifying files anywhere else, explain why and ask the user for explicit approval.")
         if (linuxBackend == LinuxExecutionBackend.CHROOT) {
             appendLine("host_storage_in_linux: \"/storage/emulated/0\" (symlink \"/sdcard\") and \"/data/local/tmp\" mounted at same paths")
         } else {

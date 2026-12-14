@@ -23,6 +23,7 @@ import io.github.mangi.eta.agent.roleplay.CharacterMemoryTools
 import io.github.mangi.eta.agent.project.ProjectRunContext
 import io.github.mangi.eta.agent.roleplay.RoleplayRunContext
 import io.github.mangi.eta.agent.terminal.TerminalExecutionContext
+import io.github.mangi.eta.agent.terminal.ConversationWorkspace
 import io.github.mangi.eta.agent.scheduler.ScheduledTaskRunContext
 import io.github.mangi.eta.agent.scheduler.ScheduledTaskToolCatalog
 import io.github.mangi.eta.agent.scheduler.ScheduledTaskToolExecutor
@@ -150,7 +151,21 @@ internal class AgentRuntimeRunExecutor(
             val projectContext = conversationId?.let { id ->
                 runBlocking { ProjectRunContext.resolve(appContext, id, baseTerminalContext) }
             }
-            val effectiveTerminalContext = projectContext?.applyTo(baseTerminalContext) ?: baseTerminalContext
+            val workspaceOwnerId = conversationId
+                ?: scheduledRunContext?.let { "task-${it.taskId}" }
+            val conversationWorkspace = if (projectContext == null && workspaceOwnerId != null) {
+                ConversationWorkspace.resolve(baseTerminalContext, workspaceOwnerId)
+            } else {
+                null
+            }
+            val effectiveTerminalContext = projectContext?.applyTo(baseTerminalContext)
+                ?: conversationWorkspace?.let { workspace ->
+                    baseTerminalContext.copy(
+                        projectAndroidCwd = workspace.androidCwd,
+                        projectLinuxCwd = workspace.linuxCwd,
+                    )
+                }
+                ?: baseTerminalContext
             if (request.operation == AgentRuntimeWire.OP_REWRITE_REPLY) {
                 require(roleplayContext != null) {
                     AppStrings.get(R.string.runtime_err_rewrite_roleplay_only, "只有角色会话可以改写角色回复")
@@ -308,13 +323,15 @@ internal class AgentRuntimeRunExecutor(
             toolsBinding = runController.register(routingExecutor::close)
             timing.preparationFinished(skillContext.installedSkills.size)
             // 手动压缩复用主会话工具目录以保持 Provider 前缀缓存，必须暴露与 OP_CHAT 一致的 conversation_history。
-            val externalHistoryLoader: (String) -> List<AgentModelClient.ConversationMessage>? = { targetId ->
-                val checkpoint = runBlocking {
-                    EtaDatabase.get(appContext).conversationDao().contextCheckpoint(targetId)
+            val externalHistoryLoader: (String) -> List<AgentModelClient.ConversationMessage>? = { requestedId ->
+                ConversationIdMention.candidateIds(requestedId).firstNotNullOfOrNull { targetId ->
+                    val checkpoint = runBlocking {
+                        EtaDatabase.get(appContext).conversationDao().contextCheckpoint(targetId)
+                    }
+                    AgentConversationCodec.decodeTranscript(checkpoint?.journalJson)
+                        .ifEmpty { AgentConversationCodec.decodeTranscript(checkpoint?.historyJson) }
+                        .ifEmpty { null }
                 }
-                val journal = AgentConversationCodec.decodeTranscript(checkpoint?.journalJson)
-                    .ifEmpty { AgentConversationCodec.decodeTranscript(checkpoint?.historyJson) }
-                journal.ifEmpty { null }
             }
             val historyTool = if (supportsHistoryTool(request.operation)) {
                 val id = conversationId
