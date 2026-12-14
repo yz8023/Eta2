@@ -36,21 +36,27 @@ internal object ExternalSkillImporter {
     private const val SCAN_TIMEOUT_MILLIS = 20_000L
     private const val IMPORT_TIMEOUT_SECONDS = 180L
     private val PACKAGE_PATTERN = Regex("^[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)+$")
-    private val SKILL_DIR_NAME_PATTERN = Regex("^[A-Za-z0-9._-]+$")
 
     suspend fun scan(
         context: Context,
         packageName: String? = null,
     ): ExternalSkillScanOutcome = withContext(Dispatchers.IO) {
+        RootAccess.awaitOrRetryIfPreviouslyGranted(context)
         if (!RootAccess.isGranted) return@withContext ExternalSkillScanOutcome.RootRequired
         val targetPackage = packageName?.trim()?.takeIf(String::isNotBlank)
         if (targetPackage != null && !PACKAGE_PATTERN.matches(targetPackage)) {
             return@withContext ExternalSkillScanOutcome.Failed("invalid package name")
         }
+        // 不同 AI 应用把 Skills 放在不同层级：
+        // - Rikkahub: files/skills/<name>/SKILL.md
+        // - AiCode/AiVerse: files/aicode/skills 或 files/AiVerse/skills
+        // - dsh-Go: files/runtime/rootfs/root/.dsh/skills
+        // - Eta: files/skills
+        // 统一从 files 向下扫描，避免只支持某一种目录结构。
         val command = if (targetPackage == null) {
-            "find /data/data/*/files -maxdepth 6 -type f -name SKILL.md 2>/dev/null || true"
+            "find /data/data/*/files -maxdepth 9 -type f -name SKILL.md 2>/dev/null || true"
         } else {
-            "find '/data/data/$targetPackage/files' -maxdepth 6 -type f -name SKILL.md 2>/dev/null || true"
+            "find '/data/data/$targetPackage/files' -maxdepth 9 -type f -name SKILL.md 2>/dev/null || true"
         }
         val output = runCatching {
             BoundedRootCommandExecutor(AndroidAgentLogger).use { executor ->
@@ -109,7 +115,7 @@ internal object ExternalSkillImporter {
         val skipped = mutableListOf<String>()
         app.skillDirectories.forEach { sourceDirectory ->
             val directoryName = File(sourceDirectory).name
-            if (!SKILL_DIR_NAME_PATTERN.matches(directoryName)) {
+            if (!isSafeSkillDirectoryName(directoryName)) {
                 skipped += directoryName
                 return@forEach
             }
@@ -174,6 +180,10 @@ internal object ExternalSkillImporter {
         val info = context.packageManager.getApplicationInfo(packageName, 0)
         context.packageManager.getApplicationLabel(info).toString()
     }.getOrNull()?.takeIf(String::isNotBlank) ?: packageName
+
+    private fun isSafeSkillDirectoryName(name: String): Boolean =
+        name.isNotBlank() && name != "." && name != ".." &&
+            '/' !in name && '\\' !in name && name.none(Char::isISOControl)
 
     private fun escape(value: String): String = value.replace("'", "'\\''")
 }

@@ -10,6 +10,7 @@ sealed interface AgentHomeAction {
     data class ReasoningEffortChanged(val effort: ReasoningEffort) : AgentHomeAction
     data class ModelSelected(val modelId: String) : AgentHomeAction
     data class SubmitMessage(val text: String) : AgentHomeAction
+    data class InjectSkill(val skillId: String) : AgentHomeAction
     data object ContinueLastTurn : AgentHomeAction
     data class InterruptAndSubmitMessage(val text: String) : AgentHomeAction
     data class SteerQueuedMessage(val id: String) : AgentHomeAction
@@ -59,7 +60,10 @@ sealed interface AgentSkillsAction {
     data object DismissNotice : AgentSkillsAction
     data class ToggleSkill(val skillId: String, val enabled: Boolean) : AgentSkillsAction
     data class DeleteSkill(val skillId: String) : AgentSkillsAction
+    data class SetAllSkillsEnabled(val enabled: Boolean) : AgentSkillsAction
+    data object DeleteAllUserSkills : AgentSkillsAction
     data class ReinstallBuiltin(val skillId: String) : AgentSkillsAction
+    data object RequestRootAndScanExternalSkills : AgentSkillsAction
     data class ScanExternalSkills(val packageName: String?) : AgentSkillsAction
     data class ImportExternalSkills(val packageName: String) : AgentSkillsAction
 }

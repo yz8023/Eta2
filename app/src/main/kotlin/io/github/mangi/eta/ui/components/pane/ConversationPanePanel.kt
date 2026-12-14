@@ -8,7 +8,10 @@ import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import android.graphics.Bitmap
+import android.graphics.Canvas
 import androidx.compose.foundation.ExperimentalFoundationApi
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -52,6 +55,7 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
@@ -804,6 +808,7 @@ private fun HistorySourceRow(
             item(key = "history-source-local") {
                 HistorySourceChip(
                     label = "Eta2",
+                    packageName = null,
                     selected = selectedSource == null,
                     enabled = enabled,
                     onClick = { onSelect(null) },
@@ -812,6 +817,7 @@ private fun HistorySourceRow(
             items(sources, key = { it.id }) { source ->
                 HistorySourceChip(
                     label = source.label,
+                    packageName = source.packageName,
                     selected = selectedSource?.id == source.id,
                     enabled = enabled,
                     onClick = { onSelect(if (selectedSource?.id == source.id) null else source) },
@@ -824,22 +830,56 @@ private fun HistorySourceRow(
 @Composable
 private fun HistorySourceChip(
     label: String,
+    packageName: String?,
     selected: Boolean,
     enabled: Boolean,
     onClick: () -> Unit,
 ) {
     val colors = MiuixTheme.colorScheme
     val background = if (selected) colors.primary.copy(alpha = 0.16f) else colors.surfaceContainerHigh
-    Text(
-        text = label,
-        style = MiuixTheme.textStyles.body2,
-        color = if (selected) colors.primary else colors.onSurface.copy(alpha = 0.82f),
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
             .clip(CircleShape)
             .background(background)
             .clickable(enabled = enabled, onClick = onClick)
             .padding(horizontal = 12.dp, vertical = 7.dp),
-    )
+    ) {
+        if (packageName != null) {
+            HistorySourceIcon(packageName = packageName)
+            Spacer(Modifier.width(6.dp))
+        }
+        Text(
+            text = label,
+            style = MiuixTheme.textStyles.body2,
+            color = if (selected) colors.primary else colors.onSurface.copy(alpha = 0.82f),
+        )
+    }
+}
+
+@Composable
+private fun HistorySourceIcon(packageName: String) {
+    val context = LocalContext.current
+    val icon = remember(packageName) {
+        runCatching {
+            val drawable = context.packageManager.getApplicationIcon(packageName)
+            val size = 64
+            val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+            val canvas = Canvas(bitmap)
+            drawable.setBounds(0, 0, size, size)
+            drawable.draw(canvas)
+            bitmap.asImageBitmap()
+        }.getOrNull()
+    }
+    if (icon != null) {
+        Image(
+            bitmap = icon,
+            contentDescription = null,
+            modifier = Modifier
+                .size(18.dp)
+                .clip(CircleShape),
+        )
+    }
 }
 
 @Composable

@@ -7,6 +7,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.mangi.eta.R
+import io.github.mangi.eta.agent.device.RootAccess
 import io.github.mangi.eta.agent.skill.ExternalSkillImporter
 import io.github.mangi.eta.agent.skill.ExternalSkillScanOutcome
 import io.github.mangi.eta.agent.skill.SkillRuntime
@@ -18,6 +19,7 @@ import io.github.mangi.eta.ui.model.SkillReplacementUi
 import io.github.mangi.eta.ui.model.canDeleteUserSkill
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -124,10 +126,74 @@ internal class AgentSkillsStore(
         }
     }
 
+    fun setAllSkillsEnabled(enabled: Boolean) {
+        if (skillsState.isImporting || skillsState.busySkillId != null) return
+        val targets = skillsState.skills.filter { it.installed }
+        if (targets.isEmpty()) return
+        skillsState = skillsState.copy(
+            skills = skillsState.skills.map { item ->
+                if (item.installed) item.copy(enabled = enabled) else item
+            },
+            notice = null,
+        )
+        scope.launch(Dispatchers.IO) {
+            val index = SkillRuntime.createIndexService(appContext)
+            val failed = targets.count { skill ->
+                runCatching { index.setSkillEnabled(skill.id, enabled) }.isFailure
+            }
+            withContext(Dispatchers.Main) {
+                refreshSkills()
+                if (failed > 0) {
+                    skillsState = skillsState.copy(
+                        notice = newSkillNotice(
+                            title = appContext.getString(R.string.state_unable_to_update_skills_04e56c),
+                            message = appContext.getString(R.string.skills_toggle_all_failed_summary, failed),
+                            isError = true,
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    fun deleteAllUserSkills() {
+        if (skillsState.isImporting || skillsState.busySkillId != null) return
+        val targets = skillsState.skills.filter { it.canDeleteUserSkill }
+        if (targets.isEmpty()) return
+        skillsState = skillsState.copy(busySkillId = targets.first().id, notice = null)
+        scope.launch(Dispatchers.IO) {
+            val index = SkillRuntime.createIndexService(appContext)
+            val failed = targets.count { skill ->
+                runCatching { index.deleteSkill(skill.id) }.getOrDefault(false).not()
+            }
+            withContext(Dispatchers.Main) {
+                skillsState = skillsState.copy(busySkillId = null)
+                refreshSkills()
+                if (failed > 0) {
+                    skillsState = skillsState.copy(
+                        notice = newSkillNotice(
+                            title = appContext.getString(R.string.state_unable_to_delete_skill_1583c9),
+                            message = appContext.getString(R.string.skills_delete_all_failed_summary, failed),
+                            isError = true,
+                        ),
+                    )
+                } else {
+                    skillsState = skillsState.copy(
+                        notice = newSkillNotice(
+                            title = appContext.getString(R.string.state_skill_has_been_deleted_34c29b),
+                            message = appContext.getString(R.string.skills_delete_all_success_summary, targets.size),
+                            isError = false,
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
     fun deleteSkill(skillId: String) {
         if (skillsState.isImporting || skillsState.busySkillId != null) return
         val skill = skillsState.skills.firstOrNull { it.id == skillId }
-            ?.takeIf { it.canDeleteUserSkill }
+            ?.takeIf { it.installed }
             ?: return
         val skillName = skill.name.safeSkillDisplayName()
         skillsState = skillsState.copy(busySkillId = skillId, notice = null)
@@ -179,6 +245,14 @@ internal class AgentSkillsStore(
             expectedReplacementId = null,
             expectedArchiveSha256 = null,
         )
+    }
+
+    fun requestRootAndRescan() {
+        RootAccess.request(appContext)
+        scope.launch {
+            delay(1_200L)
+            scanExternalSkills(null)
+        }
     }
 
     fun scanExternalSkills(packageName: String?) {

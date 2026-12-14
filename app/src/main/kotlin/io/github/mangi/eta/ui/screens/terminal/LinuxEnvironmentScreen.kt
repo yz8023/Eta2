@@ -31,6 +31,7 @@ import io.github.mangi.eta.agent.terminal.linux.DebianInstallProgress
 import io.github.mangi.eta.agent.terminal.linux.DebianInstallResult
 import io.github.mangi.eta.agent.terminal.linux.DebianInstallStage
 import io.github.mangi.eta.agent.terminal.linux.LinuxApkAnalysisInstaller
+import io.github.mangi.eta.agent.device.RootAccess
 import io.github.mangi.eta.agent.terminal.LinuxDistribution
 import io.github.mangi.eta.agent.terminal.LinuxExecutionBackend
 import io.github.mangi.eta.agent.terminal.linux.LinuxPackageProfile
@@ -360,6 +361,12 @@ internal fun LinuxEnvironmentScreen(
                     BasicComponent(
                         title = stringResource(R.string.linux_import_title),
                         summary = stringResource(R.string.linux_import_root_required),
+                        endActions = {
+                            TextButton(
+                                text = stringResource(R.string.skills_request_root),
+                                onClick = { RootAccess.request(appContext) },
+                            )
+                        },
                     )
                 } else if (importCandidates.isEmpty()) {
                     BasicComponent(
@@ -389,8 +396,8 @@ internal fun LinuxEnvironmentScreen(
                                             launchInstallation {
                                                 val destination = LinuxEnvironmentPaths.rootfsDir(
                                                     appContext,
-                                                    selectedDistribution,
-                                                    backend,
+                                                    candidate.distribution,
+                                                    candidate.backend,
                                                 )
                                                 val outcome = LinuxEnvironmentImporter.import(
                                                     appContext,

@@ -104,6 +104,7 @@ import top.yukonga.miuix.kmp.glass.glassPress
 import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Close1
+import top.yukonga.miuix.kmp.icon.symbol.Compress
 import top.yukonga.miuix.kmp.icon.symbol.Send
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.material.GlassDefaults
@@ -118,6 +119,7 @@ import top.yukonga.miuix.kmp.theme.MiuixTheme
 import io.github.mangi.eta.ui.components.LocalChatImagePreviewer
 import io.github.mangi.eta.ui.components.LocalRoleplayChat
 import io.github.mangi.eta.ui.components.StatusError
+import io.github.mangi.eta.ui.model.SkillItemUi
 import io.github.mangi.eta.ui.components.TopLayer
 import io.github.mangi.eta.ui.components.color
 import io.github.mangi.eta.ui.components.currentGlassOverlayBackdrop
@@ -151,6 +153,8 @@ internal fun AgentChatInputBar(
     editHasLaterTurns: Boolean,
     preserveFollowingMessages: Boolean,
     onReasoningEffortChange: (ReasoningEffort) -> Unit,
+    availableSkills: List<SkillItemUi> = emptyList(),
+    onInjectSkill: (String) -> Unit = {},
     onCompactContext: () -> Unit,
     canCompactContext: Boolean,
     onSubmit: (String) -> Unit,
@@ -486,6 +490,17 @@ internal fun AgentChatInputBar(
                                     onEffortChange = onReasoningEffortChange,
                                 )
                             }
+
+                            if (availableSkills.isNotEmpty()) {
+                                Spacer(modifier = Modifier.width(2.dp))
+                                SkillPickerChip(
+                                    skills = availableSkills,
+                                    enabled = !isStreaming && !isEditingMessage,
+                                    glassBackdrop = glassBackdrop,
+                                    inputContainerTopPx = inputContainerTopPx,
+                                    onInject = onInjectSkill,
+                                )
+                            }
                         }
 
                         Spacer(modifier = Modifier.weight(1f))
@@ -640,6 +655,121 @@ internal fun AgentChatInputBar(
         }
     }
 
+}
+
+/**
+ * Skill 选择胶囊：在对话中途选择一个已启用 Skill，把「先读取 SKILL.md 再执行」的指令插入输入框。
+ */
+@Composable
+private fun SkillPickerChip(
+    skills: List<SkillItemUi>,
+    enabled: Boolean,
+    glassBackdrop: Backdrop?,
+    inputContainerTopPx: Float,
+    onInject: (String) -> Unit,
+) {
+    var showPopup by remember { mutableStateOf(false) }
+    var chipTopPx by remember { mutableFloatStateOf(0f) }
+    var chipBottomPx by remember { mutableFloatStateOf(0f) }
+    var measuredPopupHeightPx by remember { mutableFloatStateOf(0f) }
+    val popupAnchor = rememberGlassPopupAnchor()
+    val popupLayout = rememberInputBarPopupLayout(
+        inputContainerTopPx = inputContainerTopPx,
+        anchorTopPx = chipTopPx,
+        anchorBottomPx = chipBottomPx,
+        measuredHeightPx = measuredPopupHeightPx,
+    )
+    val colors = MiuixTheme.colorScheme
+    val isDark = colors.surface.luminance() < 0.5f
+    val ink = colors.onSurface
+    val contentColor = ink.copy(alpha = if (isDark) 0.58f else 0.54f)
+    val bgColor = ink.copy(alpha = if (isDark) 0.06f else 0.038f)
+    val borderColor = ink.copy(alpha = if (isDark) 0.10f else 0.065f)
+    val chipContent: @Composable () -> Unit = {
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Icon(
+                painter = rememberSymbolPainter(MiuixIcons.Symbol.Compress),
+                contentDescription = null,
+                modifier = Modifier.size(14.dp),
+                tint = contentColor,
+            )
+            Spacer(modifier = Modifier.width(5.dp))
+            Text(
+                text = stringResource(R.string.chat_skills_button),
+                style = MiuixTheme.textStyles.footnote1.copy(
+                    fontSize = 12.5.sp,
+                    lineHeight = 16.sp,
+                    fontWeight = FontWeight.Medium,
+                ),
+                color = contentColor,
+                maxLines = 1,
+            )
+        }
+    }
+    LaunchedEffect(enabled) {
+        if (!enabled) showPopup = false
+    }
+    Box {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .glassPopupAnchor(anchor = popupAnchor, cornerRadius = 15.dp)
+                .onGloballyPositioned {
+                    val bounds = it.boundsInWindow()
+                    chipTopPx = bounds.top
+                    chipBottomPx = bounds.bottom
+                }
+                .heightIn(min = 30.dp)
+                .clip(CircleShape)
+                .background(bgColor, CircleShape)
+                .border(0.5.dp, borderColor, CircleShape)
+                .clickable(enabled = enabled, role = Role.Button) { showPopup = true }
+                .padding(horizontal = 10.dp, vertical = 5.dp),
+        ) {
+            chipContent()
+        }
+        val overlayBackdrop = currentGlassOverlayBackdrop() ?: glassBackdrop
+        TopLayer {
+            GlassTransformPopup(
+                show = showPopup && enabled,
+                onDismissRequest = { showPopup = false },
+                anchor = popupAnchor,
+                backdrop = overlayBackdrop,
+                gap = popupLayout.gap,
+                sizing = GlassPopupSizing(maxHeight = popupLayout.maxHeight),
+                onMeasured = { measuredPopupHeightPx = it.height },
+                anchorContent = {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .heightIn(min = 30.dp)
+                            .clip(CircleShape)
+                            .background(bgColor, CircleShape)
+                            .border(0.5.dp, borderColor, CircleShape)
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                    ) {
+                        chipContent()
+                    }
+                },
+            ) {
+                GlassPopupItem(
+                    text = stringResource(R.string.chat_skills_picker_title),
+                    selected = false,
+                    onClick = { },
+                )
+                skills.forEach { skill ->
+                    GlassPopupItem(
+                        text = skill.name,
+                        selected = false,
+                        onClick = {
+                            showPopup = false
+                            onInject(skill.id)
+                        },
+                    )
+                }
+            }
+        }
+    }
 }
 
 /**

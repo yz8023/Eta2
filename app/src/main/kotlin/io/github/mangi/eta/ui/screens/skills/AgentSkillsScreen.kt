@@ -63,6 +63,7 @@ fun AgentSkillsScreen(
 ) {
     var deleteTarget by remember { mutableStateOf<SkillItemUi?>(null) }
     var retainedDeleteTarget by remember { mutableStateOf<SkillItemUi?>(null) }
+    var confirmDeleteAll by remember { mutableStateOf(false) }
     if (deleteTarget != null) retainedDeleteTarget = deleteTarget
     var retainedReplacement by remember { mutableStateOf(state.replacement) }
     if (state.replacement != null) retainedReplacement = state.replacement
@@ -139,6 +140,25 @@ fun AgentSkillsScreen(
                 )
             }
 
+            GlassDialog(
+                show = confirmDeleteAll,
+                backdrop = overlayBackdrop,
+                title = stringResource(R.string.skills_delete_all_title),
+                summary = stringResource(R.string.skills_delete_all_summary),
+                onDismissRequest = { confirmDeleteAll = false },
+            ) {
+                DialogActions(
+                    confirmText = stringResource(R.string.ui_delete_3755f5),
+                    destructive = true,
+                    confirmEnabled = !operationPending,
+                    onCancel = { confirmDeleteAll = false },
+                    onConfirm = {
+                        confirmDeleteAll = false
+                        onAction(AgentSkillsAction.DeleteAllUserSkills)
+                    },
+                )
+            }
+
             val activeNotice = state.notice ?: retainedNotice
             GlassDialog(
                 show = state.notice != null,
@@ -187,6 +207,39 @@ fun AgentSkillsScreen(
                     enabled = !operationPending,
                     onClick = openZipPicker,
                 )
+            }
+        }
+
+        item(key = "skill-quick-actions") {
+            Card(
+                modifier = Modifier
+                    .padding(horizontal = 12.dp)
+                    .padding(bottom = 12.dp),
+            ) {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 12.dp, vertical = 6.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    TextButton(
+                        text = stringResource(R.string.skills_enable_all),
+                        enabled = !operationPending,
+                        onClick = { onAction(AgentSkillsAction.SetAllSkillsEnabled(true)) },
+                    )
+                    Spacer(Modifier.width(4.dp))
+                    TextButton(
+                        text = stringResource(R.string.skills_disable_all),
+                        enabled = !operationPending,
+                        onClick = { onAction(AgentSkillsAction.SetAllSkillsEnabled(false)) },
+                    )
+                    Spacer(Modifier.weight(1f))
+                    TextButton(
+                        text = stringResource(R.string.skills_delete_all),
+                        enabled = !operationPending && state.skills.any { it.canDeleteUserSkill },
+                        onClick = { confirmDeleteAll = true },
+                    )
+                }
             }
         }
 
@@ -247,11 +300,22 @@ fun AgentSkillsScreen(
                         }
                     }
                     if (state.externalRootRequired) {
-                        Text(
-                            text = stringResource(R.string.skills_external_root_required),
-                            style = MiuixTheme.textStyles.footnote1,
-                            color = MiuixTheme.colorScheme.error,
-                        )
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            Text(
+                                text = stringResource(R.string.skills_external_root_required),
+                                style = MiuixTheme.textStyles.footnote1,
+                                color = MiuixTheme.colorScheme.error,
+                                modifier = Modifier.weight(1f),
+                            )
+                            TextButton(
+                                text = stringResource(R.string.skills_request_root),
+                                enabled = !operationPending && !state.isScanningExternal,
+                                onClick = { onAction(AgentSkillsAction.RequestRootAndScanExternalSkills) },
+                            )
+                        }
                     }
                     if (!state.isScanningExternal && !state.externalRootRequired &&
                         state.externalApps.isEmpty()
@@ -291,6 +355,7 @@ fun AgentSkillsScreen(
                                 onToggle = { enabled ->
                                     onAction(AgentSkillsAction.ToggleSkill(skill.id, enabled))
                                 },
+                                onDelete = { deleteTarget = skill },
                             )
                         }
                     }

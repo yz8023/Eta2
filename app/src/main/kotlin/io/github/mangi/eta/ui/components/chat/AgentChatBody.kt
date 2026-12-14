@@ -140,6 +140,7 @@ import top.yukonga.miuix.kmp.utils.scrollEndHaptic
 import kotlin.math.exp
 import kotlin.math.min
 import io.github.mangi.eta.ui.components.CharacterAvatar
+import io.github.mangi.eta.ui.model.SkillItemUi
 import io.github.mangi.eta.ui.components.LocalAgentBrowserSession
 import io.github.mangi.eta.ui.components.LocalRoleplayChat
 import io.github.mangi.eta.ui.components.captureGlassBackdrop
@@ -172,6 +173,8 @@ internal fun AgentChatBody(
     focusInputOnSync: Boolean = true,
     messageEdit: MessageEditUiState?,
     onReasoningEffortChange: (ReasoningEffort) -> Unit,
+    availableSkills: List<SkillItemUi> = emptyList(),
+    onInjectSkill: (String) -> Unit = {},
     onCompactContext: () -> Unit,
     canCompactContext: Boolean,
     onModelSelected: (String) -> Unit,
@@ -311,6 +314,8 @@ internal fun AgentChatBody(
             onRecallQueuedMessage = onRecallQueuedMessage,
             onRemoveQueuedMessage = onRemoveQueuedMessage,
             onReasoningEffortChange = onReasoningEffortChange,
+            availableSkills = availableSkills,
+            onInjectSkill = onInjectSkill,
             onCompactContext = onCompactContext,
             canCompactContext = canCompactContext,
             onModelSelected = onModelSelected,
@@ -376,6 +381,8 @@ private fun AgentChatScaffold(
     onRecallQueuedMessage: (String, String) -> Unit,
     onRemoveQueuedMessage: (String) -> Unit,
     onReasoningEffortChange: (ReasoningEffort) -> Unit,
+    availableSkills: List<SkillItemUi> = emptyList(),
+    onInjectSkill: (String) -> Unit = {},
     onCompactContext: () -> Unit,
     canCompactContext: Boolean,
     onModelSelected: (String) -> Unit,
@@ -442,6 +449,8 @@ private fun AgentChatScaffold(
                 onRecallQueuedMessage = onRecallQueuedMessage,
                 onRemoveQueuedMessage = onRemoveQueuedMessage,
                 onReasoningEffortChange = onReasoningEffortChange,
+                availableSkills = availableSkills,
+                onInjectSkill = onInjectSkill,
                 onCompactContext = onCompactContext,
                 canCompactContext = canCompactContext,
                 onStop = onStop,
@@ -1143,6 +1152,8 @@ internal fun AgentChatBottomBar(
     onRecallQueuedMessage: (String, String) -> Unit,
     onRemoveQueuedMessage: (String) -> Unit,
     onReasoningEffortChange: (ReasoningEffort) -> Unit,
+    availableSkills: List<SkillItemUi> = emptyList(),
+    onInjectSkill: (String) -> Unit = {},
     onCompactContext: () -> Unit,
     canCompactContext: Boolean,
     onStop: () -> Unit,
@@ -1216,6 +1227,8 @@ internal fun AgentChatBottomBar(
                     onRecallQueuedMessage = onRecallQueuedMessage,
                     onRemoveQueuedMessage = onRemoveQueuedMessage,
                     onReasoningEffortChange = onReasoningEffortChange,
+                    availableSkills = availableSkills,
+                    onInjectSkill = onInjectSkill,
                     onCompactContext = onCompactContext,
                     canCompactContext = canCompactContext,
                     onStop = onStop,

@@ -519,9 +519,12 @@ private fun SettingsPageContent(
                 )
                 val customRoundLabel = stringResource(R.string.settings_auto_compaction_rounds_custom)
                 val isCustomRound = autoCompactionRoundLimit !in autoCompactionRoundOptions
+                // 自定义数值直接显示具体轮数，不要用「自定义…」占位。
+                val roundItems = autoCompactionRoundOptions.map(Int::toString) +
+                    if (isCustomRound) autoCompactionRoundLimit.toString() else customRoundLabel
                 GlassDropdownPreference(
                     title = stringResource(R.string.settings_auto_compaction_rounds),
-                    items = autoCompactionRoundOptions.map(Int::toString) + customRoundLabel,
+                    items = roundItems,
                     selectedIndex = if (isCustomRound) {
                         autoCompactionRoundOptions.size
                     } else {

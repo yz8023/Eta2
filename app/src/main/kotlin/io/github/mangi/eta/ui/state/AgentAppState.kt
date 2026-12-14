@@ -1213,7 +1213,7 @@ internal class AgentAppState(
                     id = source.id,
                     label = source.label,
                     packageName = source.packageName,
-                    databasePath = "/data/data/${source.packageName}/databases/eta.db",
+                    databasePath = source.databasePath,
                 ),
             )
             val summaries = rows.map { it.toSummaryUi() }
@@ -1240,7 +1240,7 @@ internal class AgentAppState(
                     id = source.id,
                     label = source.label,
                     packageName = source.packageName,
-                    databasePath = "/data/data/${source.packageName}/databases/eta.db",
+                    databasePath = source.databasePath,
                 ),
                 conversationId,
             )
@@ -1269,6 +1269,7 @@ internal class AgentAppState(
         id = id,
         label = label,
         packageName = packageName,
+        databasePath = databasePath,
     )
 
     private fun io.github.mangi.eta.data.repository.ExternalConversationRow.toSummaryUi() =
@@ -1870,6 +1871,20 @@ internal class AgentAppState(
 
     fun interruptAndSendCurrentMessage(submittedText: String? = null) {
         submitOrQueueCurrentMessage(submittedText = submittedText, immediateInterrupt = true)
+    }
+
+    /** 把指定 Skill 作为本轮指令注入输入框，由用户补充任务后发送。 */
+    fun injectSkillIntoInput(skillId: String) {
+        if (!homeState.isConversationLoaded || homeState.messageEdit != null) return
+        val prefix = "请使用 Skill `$skillId` 处理接下来的请求：" +
+            "先调用 skills_read 读取它的 SKILL.md，再严格按技能说明执行。\n"
+        val current = homeState.input
+        if (current.startsWith(prefix)) return
+        homeState = homeState.copy(
+            input = prefix + current,
+            inputSyncVersion = homeState.inputSyncVersion + 1,
+            focusInputOnSync = true,
+        )
     }
 
     /** 长按发送键：输入为空时重新发送上一条用户消息，开启新一轮对话。 */

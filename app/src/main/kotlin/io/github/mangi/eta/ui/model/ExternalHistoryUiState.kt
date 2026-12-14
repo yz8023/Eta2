@@ -7,6 +7,7 @@ data class ExternalHistorySourceUi(
     val id: String,
     val label: String,
     val packageName: String,
+    val databasePath: String,
 )
 
 @Immutable

@@ -727,7 +727,10 @@ fun AgentAppRoot(
                         AgentSkillsAction.DismissNotice -> skills.dismissSkillNotice()
                         is AgentSkillsAction.ToggleSkill -> skills.toggleSkill(action.skillId, action.enabled)
                         is AgentSkillsAction.DeleteSkill -> skills.deleteSkill(action.skillId)
+                        is AgentSkillsAction.SetAllSkillsEnabled -> skills.setAllSkillsEnabled(action.enabled)
+                        AgentSkillsAction.DeleteAllUserSkills -> skills.deleteAllUserSkills()
                         is AgentSkillsAction.ReinstallBuiltin -> skills.reinstallBuiltin(action.skillId)
+                        AgentSkillsAction.RequestRootAndScanExternalSkills -> skills.requestRootAndRescan()
                         is AgentSkillsAction.ScanExternalSkills -> skills.scanExternalSkills(action.packageName)
                         is AgentSkillsAction.ImportExternalSkills -> skills.importExternalSkills(action.packageName)
                     }
@@ -1178,6 +1181,7 @@ fun AgentAppRoot(
                             AgentHomeAction.RetryConversationLoad -> agentState.retryConversationLoad()
                             is AgentHomeAction.ModelSelected -> agentState.selectModel(action.modelId)
                             is AgentHomeAction.SubmitMessage -> { requestExecutionNotifications(); agentState.sendCurrentMessage(action.text) }
+                            is AgentHomeAction.InjectSkill -> agentState.injectSkillIntoInput(action.skillId)
                             is AgentHomeAction.InterruptAndSubmitMessage -> { requestExecutionNotifications(); agentState.interruptAndSendCurrentMessage(action.text) }
                             AgentHomeAction.ContinueLastTurn -> { requestExecutionNotifications(); agentState.continueLastTurn() }
                             is AgentHomeAction.SteerQueuedMessage -> { requestExecutionNotifications(); agentState.steerQueuedMessage(action.id) }
@@ -1235,6 +1239,8 @@ fun AgentAppRoot(
                                     conversationKey = agentState.conversationPaneState.selectedConversationId,
                                     topInset = shellPadding.calculateTopPadding(),
                                     onAction = handleChatAction,
+                                    availableSkills = skills.skillsState.skills
+                                        .filter { it.installed && it.enabled },
                                     isLoadingConversation = agentState.isLoadingConversation,
                                     conversationLoadFailed = agentState.conversationLoadFailed,
                                     historyLoadState = agentState.historyLoadState,

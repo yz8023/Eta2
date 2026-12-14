@@ -92,7 +92,10 @@ class SkillRuntimeTest {
 
         assertFalse(retiredDir.exists())
         assertTrue(entries.none { it.id == "self-improving-agent" })
-        assertEquals(setOf("skill-creator", "skill-installer"), entries.map { it.id }.toSet())
+        val ids = entries.map { it.id }.toSet()
+        assertTrue("skill-creator" in ids)
+        assertTrue("skill-installer" in ids)
+        assertTrue("expected the Eta2 built-in skill pack", ids.size >= 48)
     }
 
     @Test

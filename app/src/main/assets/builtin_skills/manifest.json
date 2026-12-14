@@ -19,6 +19,466 @@
       "hasReferences": false,
       "hasAssets": false,
       "hasEvals": false
+    },
+    {
+      "id": "ad-removal",
+      "name": "ad-removal",
+      "description": "安卓 App 去广告 / 去开屏弹窗净化专项（供自有设备净化使用）。当需要去除应用内的开屏广告、插屏广告、Banner、信息流广告、更新弹窗、强制弹窗时使用。配合 jadx 定位、MT 管理器/apktool 改 smali、frida 动态验证。",
+      "assetPath": "builtin_skills/ad-removal",
+      "hasScripts": false,
+      "hasReferences": false,
+      "hasAssets": false,
+      "hasEvals": false
+    },
+    {
+      "id": "ai-reverse-workflow",
+      "name": "ai-reverse-workflow",
+      "description": "AI 辅助安卓逆向的标准工作流（供安全研究/自有应用分析，尤其适合零基础）。当用户丢来一个 APK 说\"帮我分析/看看/改一下\"但没说清怎么做时，用这套流程系统地推进：先侦察→再定位→后动手→最后验证，并说明每步该调哪个 MCP 工具/技能。",
+      "assetPath": "builtin_skills/ai-reverse-workflow",
+      "hasScripts": false,
+      "hasReferences": false,
+      "hasAssets": false,
+      "hasEvals": false
+    },
+    {
+      "id": "android-studio",
+      "name": "Android Studio",
+      "description": "掌握 Android Studio IDE：调试、性能分析、重构与效率快捷键。",
+      "assetPath": "builtin_skills/android-studio",
+      "hasScripts": false,
+      "hasReferences": false,
+      "hasAssets": false,
+      "hasEvals": false
+    },
+    {
+      "id": "android-dev",
+      "name": "android-dev",
+      "description": "在手机内置 Linux 容器里写代码、跑脚本、构建安卓 APK。涵盖 Java 开发模板、常用语言（Python/JS/C/Shell）速查、以及用 javadev 一条命令「编译→dex→打包→对齐→签名」出可安装 APK 的完整流程。",
+      "assetPath": "builtin_skills/android-dev",
+      "hasScripts": false,
+      "hasReferences": true,
+      "hasAssets": false,
+      "hasEvals": false
+    },
+    {
+      "id": "android-emulator-skill",
+      "name": "android-emulator-skill",
+      "description": "Android 应用测试、构建与自动化脚本，提供语义化 UI 导航、构建自动化、日志监控和模拟器生命周期管理。",
+      "assetPath": "builtin_skills/android-emulator-skill",
+      "hasScripts": true,
+      "hasReferences": false,
+      "hasAssets": false,
+      "hasEvals": false
+    },
+    {
+      "id": "android-gradle-logic",
+      "name": "android-gradle-logic",
+      "description": "使用 Convention Plugins 与 Version Catalogs 搭建可扩展、易维护的 Gradle 构建逻辑。",
+      "assetPath": "builtin_skills/android-gradle-logic",
+      "hasScripts": false,
+      "hasReferences": false,
+      "hasAssets": false,
+      "hasEvals": false
+    },
+    {
+      "id": "android-pentest",
+      "name": "android-pentest",
+      "description": "安卓应用渗透测试 — APK分析、Hook、自动化测试、运行态驱动、签名恢复、抓包分析",
+      "assetPath": "builtin_skills/android-pentest",
+      "hasScripts": false,
+      "hasReferences": true,
+      "hasAssets": false,
+      "hasEvals": false
+    },
+    {
+      "id": "android-release",
+      "name": "android-release",
+      "description": "构建、签名并准备 Android APK/AAB 发布包，处理版本号、zipalign、JKS 签名与发布产物。",
+      "assetPath": "builtin_skills/android-release",
+      "hasScripts": false,
+      "hasReferences": false,
+      "hasAssets": false,
+      "hasEvals": false
+    },
+    {
+      "id": "android-reverse-engineering",
+      "name": "android-reverse-engineering",
+      "description": "使用 jadx 或 Vineflower 反编译 APK/XAPK/JAR/AAR，分析 HTTP 接口、调用链、Frida 运行时行为、JNI/SO 与签名逻辑。",
+      "assetPath": "builtin_skills/android-reverse-engineering",
+      "hasScripts": true,
+      "hasReferences": true,
+      "hasAssets": false,
+      "hasEvals": false
+    },
+    {
+      "id": "android-unpacking",
+      "name": "android-unpacking",
+      "description": "安卓加固(壳)识别与脱壳手法速查（供安全研究/自有应用分析）。当遇到 APK 被加固(360加固/爱加密/梆梆/腾讯乐固/娜迦/顶像/几维等)、jadx 打开看不到真实代码、dex 是壳的 stub、需要脱壳(dump 真实 dex)时使用。",
+      "assetPath": "builtin_skills/android-unpacking",
+      "hasScripts": false,
+      "hasReferences": false,
+      "hasAssets": false,
+      "hasEvals": false
+    },
+    {
+      "id": "apk-clues-extract",
+      "name": "apk-clues-extract",
+      "description": "从 Android APK/XAPK 中提取蓝牙 GATT Service 与 Characteristic UUID，并生成 CLUES 格式 JSON。",
+      "assetPath": "builtin_skills/apk-clues-extract",
+      "hasScripts": true,
+      "hasReferences": false,
+      "hasAssets": false,
+      "hasEvals": false
+    },
+    {
+      "id": "apktool",
+      "name": "apktool",
+      "description": "Android APK 解包、资源提取、AndroidManifest/smali 分析与重打包。",
+      "assetPath": "builtin_skills/apktool",
+      "hasScripts": false,
+      "hasReferences": false,
+      "hasAssets": false,
+      "hasEvals": false
+    },
+    {
+      "id": "deobfuscation-ollvm",
+      "name": "deobfuscation-ollvm",
+      "description": "反混淆/控制流平坦化还原（De-OLLVM）方法论（供安全研究/自有应用）。当 native 函数被 OLLVM 混淆（控制流平坦化 Flattening、虚假控制流 BCF、指令替换 SUB）导致 IDA 反编译一团乱、看不懂逻辑时，用于识别分发器、还原真实控制流、恢复可读逻辑。涵盖 OLLVM 三种混淆识别与去除思路、Deflat 脚本、符号执行辅助。",
+      "assetPath": "builtin_skills/deobfuscation-ollvm",
+      "hasScripts": false,
+      "hasReferences": false,
+      "hasAssets": false,
+      "hasEvals": false
+    },
+    {
+      "id": "devirtualization-vmp",
+      "name": "devirtualization-vmp",
+      "description": "去虚化 / VMP 虚拟化加固分析方法论（供安全研究/自有应用）。当 native 代码被 VMP 类虚拟机保护（真实指令被转成自定义字节码 + 解释器执行）导致完全看不到原始逻辑时，用于识别 VM 结构、分析 handler、还原字节码到 ARM/x86 汇编。涵盖 VM dispatcher/handler 识别、handler 语义提取、字节码还原流程。",
+      "assetPath": "builtin_skills/devirtualization-vmp",
+      "hasScripts": false,
+      "hasReferences": false,
+      "hasAssets": false,
+      "hasEvals": false
+    },
+    {
+      "id": "flutter",
+      "name": "flutter",
+      "description": "Dart + Flutter开发专家助手。当用户需要进行Flutter应用开发、组件开发、状态管理、导航或跨平台移动/桌面应用构建时调用。",
+      "assetPath": "builtin_skills/flutter",
+      "hasScripts": false,
+      "hasReferences": false,
+      "hasAssets": false,
+      "hasEvals": false
+    },
+    {
+      "id": "flutter-dev-inphone",
+      "name": "flutter-dev-inphone",
+      "description": "在手机容器里开发 Flutter 应用：自检环境、装 SDK（国内镜像）、写 Dart/Material 3 代码、flutter analyze、构建 web 预览或尝试出 APK，跑不起来时明确降级到 webdev/javadev。",
+      "assetPath": "builtin_skills/flutter-dev-inphone",
+      "hasScripts": false,
+      "hasReferences": true,
+      "hasAssets": false,
+      "hasEvals": false
+    },
+    {
+      "id": "flutter-reverse",
+      "name": "flutter-reverse",
+      "description": "Flutter 应用逆向专项。当分析 Flutter 引擎打包的安卓 App（识别标志：libflutter.so、libapp.so、assets/flutter_assets/、kernel_blob.bin）需要分析 Dart 逻辑、抓包（Flutter 不走系统代理）时使用。",
+      "assetPath": "builtin_skills/flutter-reverse",
+      "hasScripts": false,
+      "hasReferences": false,
+      "hasAssets": false,
+      "hasEvals": false
+    },
+    {
+      "id": "frida-scripts",
+      "name": "frida-scripts",
+      "description": "Frida 动态插桩常用脚本速查（供安全研究/自有应用分析）。当需要用 frida hook 安卓应用、绕过 SSL Pinning（证书校验）、绕过 root/模拟器/调试检测、hook Java/native 函数改返回值、dump 内存/参数、跟踪加密函数调用时使用。",
+      "assetPath": "builtin_skills/frida-scripts",
+      "hasScripts": false,
+      "hasReferences": false,
+      "hasAssets": false,
+      "hasEvals": false
+    },
+    {
+      "id": "hybrid-h5-reverse",
+      "name": "hybrid-h5-reverse",
+      "description": "混合应用(H5/WebView/Cordova/uni-app/React Native)逆向专项（供安全研究/自有应用分析）。当 App 主要逻辑是网页(WebView 加载 H5)、需要分析 JS 代码、调试 WebView、hook JSBridge、还原 uni-app/RN 的 JS bundle 时使用。",
+      "assetPath": "builtin_skills/hybrid-h5-reverse",
+      "hasScripts": false,
+      "hasReferences": false,
+      "hasAssets": false,
+      "hasEvals": false
+    },
+    {
+      "id": "ida-decompile",
+      "name": "ida-decompile",
+      "description": "使用 IDA Pro MCP 工具逆向工程 libkrkr2.so（Android kirikiroid2）。 当用户要求检查 libkrkr2.so 如何实现某功能、将 Web 移植版的 C++ 代码与原始二进制对比、 查找函数地址、追踪调用链，或理解 NCB 类注册时使用此 skill。 在修复需要理解原始 Android 实现的 bug 时也应主动使用。 触发关键词：libkrkr2.so、IDA、反编译、逆向工程、原始实现、 Android kirikiroid2 二进制、\"原版是怎么做的\"、二进制中的 NCB 注册、 在 .so 文件中查找函数。",
+      "assetPath": "builtin_skills/ida-decompile",
+      "hasScripts": false,
+      "hasReferences": false,
+      "hasAssets": false,
+      "hasEvals": false
+    },
+    {
+      "id": "ida-skill",
+      "name": "IDA-Skill",
+      "description": "IDA Pro 逆向分析。通过 IDAPython 脚本获取反汇编、反编译、字符串、导入表、交叉引用等信息。",
+      "assetPath": "builtin_skills/ida-skill",
+      "hasScripts": false,
+      "hasReferences": false,
+      "hasAssets": false,
+      "hasEvals": false
+    },
+    {
+      "id": "jadx",
+      "name": "jadx",
+      "description": "将 DEX 反编译为可读 Java 源码，用于分析应用逻辑、漏洞与硬编码凭据。",
+      "assetPath": "builtin_skills/jadx",
+      "hasScripts": false,
+      "hasReferences": false,
+      "hasAssets": false,
+      "hasEvals": false
+    },
+    {
+      "id": "kernel-system-hook",
+      "name": "kernel-system-hook",
+      "description": "内核级 / 系统服务级 Hook 方法论（供安全研究/自有设备）。当标准 Java/Native Hook 被 App 检测或绕不过时，需要在更底层（system_server 系统服务、syscall/内核）拦截环境探测（root 检测、调试检测、frida 检测）。涵盖 KernelSU/APatch 内核模块、系统服务 Hook、syscall 拦截思路。",
+      "assetPath": "builtin_skills/kernel-system-hook",
+      "hasScripts": false,
+      "hasReferences": false,
+      "hasAssets": false,
+      "hasEvals": false
+    },
+    {
+      "id": "memory-integrity-bypass",
+      "name": "memory-integrity-bypass",
+      "description": "内存完整性校验（.text 校验/CRC 自校验）对抗方法论（供安全研究/自有应用）。当加固会扫描代码段检测你是否 patch 过 SO/dex（inline hook 或字节修改被发现导致闪退）时，用于分析校验点、维持内存视图一致性、绕过完整性检测。涵盖 .text CRC 校验、mprotect 监控、双映射思路。",
+      "assetPath": "builtin_skills/memory-integrity-bypass",
+      "hasScripts": false,
+      "hasReferences": false,
+      "hasAssets": false,
+      "hasEvals": false
+    },
+    {
+      "id": "mt-mcp-apk-analyzer",
+      "name": "mt-mcp-apk-analyzer",
+      "description": "MT管理器MCP服务专用APK分析技能。基于MT管理器的mt_mcp服务对APK文件进行深度分析（支付功能、敏感字符串、类结构、资源等），生成结构化分析报告。当用户需要分析APK时触发此技能。",
+      "assetPath": "builtin_skills/mt-mcp-apk-analyzer",
+      "hasScripts": false,
+      "hasReferences": false,
+      "hasAssets": false,
+      "hasEvals": false
+    },
+    {
+      "id": "noroot-hook",
+      "name": "noroot-hook",
+      "description": "免 Root Hook 注入专项（供安全研究/自有应用分析）。当设备没 Root 又想动态 hook、修改应用行为时使用——LSPatch 把 Xposed 模块寄生进目标 APK、SimpleHook/太极免root、Frida Gadget 内嵌。适合无 root 环境的动态分析。",
+      "assetPath": "builtin_skills/noroot-hook",
+      "hasScripts": false,
+      "hasReferences": false,
+      "hasAssets": false,
+      "hasEvals": false
+    },
+    {
+      "id": "openclaw-sdk",
+      "name": "openclaw-sdk",
+      "description": "OpenClaw 自主 AI Agent 框架的 Python SDK 使用与开发指南。",
+      "assetPath": "builtin_skills/openclaw-sdk",
+      "hasScripts": false,
+      "hasReferences": true,
+      "hasAssets": false,
+      "hasEvals": false
+    },
+    {
+      "id": "packer-identification",
+      "name": "packer-identification",
+      "description": "安卓加固壳精准识别特征库（基于 APKiD 规则整理，供安全研究/自有应用分析）。当需要判断一个 APK 用了哪家加固/壳/保护/混淆（看 lib 里的 so 名、assets 特征、类名特征）时使用，识别后再配合 android-unpacking 技能选对应脱壳方法。",
+      "assetPath": "builtin_skills/packer-identification",
+      "hasScripts": false,
+      "hasReferences": false,
+      "hasAssets": false,
+      "hasEvals": false
+    },
+    {
+      "id": "performing-dynamic-analysis-of-android-app",
+      "name": "performing-dynamic-analysis-of-android-app",
+      "description": "使用 Frida、Objection 与 ADB 对 Android 应用做运行时动态分析、Hook、修改运行值与漏洞验证。",
+      "assetPath": "builtin_skills/performing-dynamic-analysis-of-android-app",
+      "hasScripts": true,
+      "hasReferences": true,
+      "hasAssets": true,
+      "hasEvals": false
+    },
+    {
+      "id": "protocol-crypto-analysis",
+      "name": "protocol-crypto-analysis",
+      "description": "安卓 App 网络协议分析与加密算法识别速查（供安全研究/自有应用分析）。当需要抓包分析请求、识别加密算法(AES/DES/RSA/MD5/SHA/魔改)、定位加解密/签名函数、分析请求签名(sign)参数、还原协议、处理加密的请求体/响应时使用。",
+      "assetPath": "builtin_skills/protocol-crypto-analysis",
+      "hasScripts": false,
+      "hasReferences": false,
+      "hasAssets": false,
+      "hasEvals": false
+    },
+    {
+      "id": "rev-dex-dumper",
+      "name": "rev-dex-dumper",
+      "description": "从运行中的 Android 应用导出 DEX 文件，用于脱壳、提取解密后的 DEX 与反混淆。",
+      "assetPath": "builtin_skills/rev-dex-dumper",
+      "hasScripts": false,
+      "hasReferences": false,
+      "hasAssets": false,
+      "hasEvals": false
+    },
+    {
+      "id": "rev-frida",
+      "name": "rev-frida",
+      "description": "使用现代 Frida API 生成 Hook 脚本，覆盖 Java/Native/ObjC、参数与返回值追踪、内存 dump 与模块加载时机处理。",
+      "assetPath": "builtin_skills/rev-frida",
+      "hasScripts": false,
+      "hasReferences": false,
+      "hasAssets": false,
+      "hasEvals": false
+    },
+    {
+      "id": "rev-idapython",
+      "name": "rev-idapython",
+      "description": "IDAPython 与 IDALib 脚本参考，用于无头分析、IDB 操作、Hex-Rays 反编译 API、调试与混淆处理。",
+      "assetPath": "builtin_skills/rev-idapython",
+      "hasScripts": false,
+      "hasReferences": false,
+      "hasAssets": false,
+      "hasEvals": false
+    },
+    {
+      "id": "rev-ios-dump",
+      "name": "rev-ios-dump",
+      "description": "在越狱设备上使用 frida-ios-dump 解密 iOS 应用二进制并导出 IPA/Mach-O。",
+      "assetPath": "builtin_skills/rev-ios-dump",
+      "hasScripts": false,
+      "hasReferences": false,
+      "hasAssets": false,
+      "hasEvals": false
+    },
+    {
+      "id": "rev-struct",
+      "name": "rev-struct",
+      "description": "通过分析跨函数的内存访问模式重建数据结构。",
+      "assetPath": "builtin_skills/rev-struct",
+      "hasScripts": false,
+      "hasReferences": false,
+      "hasAssets": false,
+      "hasEvals": false
+    },
+    {
+      "id": "rev-symbol",
+      "name": "rev-symbol",
+      "description": "通过代码模式、字符串、常量与交叉引用恢复函数符号。",
+      "assetPath": "builtin_skills/rev-symbol",
+      "hasScripts": false,
+      "hasReferences": false,
+      "hasAssets": false,
+      "hasEvals": false
+    },
+    {
+      "id": "rev-u3d-dump",
+      "name": "rev-u3d-dump",
+      "description": "从 Unity IL2CPP 的 iOS/Android 构建中导出方法名、地址与类型信息，生成 IDA/Ghidra 导入脚本。",
+      "assetPath": "builtin_skills/rev-u3d-dump",
+      "hasScripts": false,
+      "hasReferences": false,
+      "hasAssets": false,
+      "hasEvals": false
+    },
+    {
+      "id": "rev-unicorn-debug",
+      "name": "rev-unicorn-debug",
+      "description": "使用 Unicorn 引擎模拟执行代码片段或函数，跟踪二进制执行、解密数据或绕过环境依赖。",
+      "assetPath": "builtin_skills/rev-unicorn-debug",
+      "hasScripts": false,
+      "hasReferences": false,
+      "hasAssets": false,
+      "hasEvals": false
+    },
+    {
+      "id": "reverse-patch-techniques",
+      "name": "reverse-patch-techniques",
+      "description": "安卓逆向常见 patch 与绕过手法速查（供安全研究/自有应用分析使用）。当需要去除校验、修改函数返回值、nop 跳转、frida hook、脱壳、绕过抓包证书校验（SSL Pinning）、绕过 root/模拟器检测时使用。配合 SOMCP（改 so 汇编）、MT 管理器（改 smali/APK）使用。",
+      "assetPath": "builtin_skills/reverse-patch-techniques",
+      "hasScripts": false,
+      "hasReferences": false,
+      "hasAssets": false,
+      "hasEvals": false
+    },
+    {
+      "id": "signature-bypass",
+      "name": "signature-bypass",
+      "description": "绕过 APK 签名校验 / 防二次打包检测专项（供安全研究/自有应用分析）。当重打包后 App 闪退、提示\"签名不一致/请到官方渠道下载/校验失败\"，需要过签名校验（getPackageInfo/signatures 比对）、过完整性校验时使用。",
+      "assetPath": "builtin_skills/signature-bypass",
+      "hasScripts": false,
+      "hasReferences": false,
+      "hasAssets": false,
+      "hasEvals": false
+    },
+    {
+      "id": "smali-repack",
+      "name": "smali-repack",
+      "description": "Smali 精修与重打包实战（供安全研究/自有应用分析）。当需要看懂/修改 smali 代码、改方法返回值、改常量、注入代码、然后用 apktool/MT 回编译并重签名安装时使用。配合 MT 管理器（直接改 smali）或 apktool（命令行回编）。",
+      "assetPath": "builtin_skills/smali-repack",
+      "hasScripts": false,
+      "hasReferences": false,
+      "hasAssets": false,
+      "hasEvals": false
+    },
+    {
+      "id": "smart-patch-ida-pro",
+      "name": "Smart Patch (IDA Pro)",
+      "description": "在 IDA Pro 中用自然语言读取、汇编、写入并验证二进制补丁。",
+      "assetPath": "builtin_skills/smart-patch-ida-pro",
+      "hasScripts": false,
+      "hasReferences": false,
+      "hasAssets": false,
+      "hasEvals": false
+    },
+    {
+      "id": "static-symbolic-execution",
+      "name": "static-symbolic-execution",
+      "description": "静态符号执行方法论（供安全研究/自有应用）。当需要求解混淆过的指令序列、自动推导某输入约束、还原被 OLLVM/VMP 打乱的逻辑时，用 Angr / Miasm / Triton 做符号执行。涵盖三种引擎选型、符号执行基本流程、约束求解、处理路径爆炸。",
+      "assetPath": "builtin_skills/static-symbolic-execution",
+      "hasScripts": false,
+      "hasReferences": false,
+      "hasAssets": false,
+      "hasEvals": false
+    },
+    {
+      "id": "svc-instruction-trace",
+      "name": "svc-instruction-trace",
+      "description": "SVC 系统调用指令追踪与分析（供安全研究/自有应用）。当 App 用内联汇编直接发 svc 指令绕过 libc 标准库函数（导致 Frida hook libc 失效）时，用于识别 svc 指令、解析 syscall 编号、还原它在做什么系统调用。涵盖 arm64 svc 机制、syscall 号对照、追踪手段。",
+      "assetPath": "builtin_skills/svc-instruction-trace",
+      "hasScripts": false,
+      "hasReferences": false,
+      "hasAssets": false,
+      "hasEvals": false
+    },
+    {
+      "id": "unity-il2cpp-reverse",
+      "name": "unity-il2cpp-reverse",
+      "description": "Unity 游戏逆向专项（IL2CPP / Mono）。当分析 Unity 引擎打包的安卓游戏 App（识别标志：assets/bin/Data/、libil2cpp.so、libunity.so、global-metadata.dat）需要还原 C# 逻辑、导出符号、改数值时使用。",
+      "assetPath": "builtin_skills/unity-il2cpp-reverse",
+      "hasScripts": false,
+      "hasReferences": false,
+      "hasAssets": false,
+      "hasEvals": false
+    },
+    {
+      "id": "xposed-module-builder",
+      "name": "xposed-module-builder",
+      "description": "指挥 AI 生成完整的 Xposed/LSPosed 模块工程（供安全研究/自有应用的 hook 与定制）。当用户想\"写一个模块 hook 某 App 的某方法\"\"改返回值/参数\"\"做个 LSPosed 插件\"时使用。AI 按标准结构逐个创建文件（Manifest、xposed_init、hook 源码），产出可直接导入 IDA/AIDE/Android Studio 编译打包的完整工程。",
+      "assetPath": "builtin_skills/xposed-module-builder",
+      "hasScripts": false,
+      "hasReferences": false,
+      "hasAssets": false,
+      "hasEvals": false
     }
   ]
 }

@@ -28,12 +28,28 @@ internal object LinuxEnvironmentImporter {
     private const val IMPORT_TIMEOUT_SECONDS = 900L
 
     suspend fun scan(context: Context): List<ExternalLinuxEnvironment> = withContext(Dispatchers.IO) {
+        RootAccess.awaitOrRetryIfPreviouslyGranted(context)
         if (!RootAccess.isGranted) return@withContext emptyList()
+        // 不同应用的 rootfs 位置不同：
+        // - AiCode/AiVerse: files/rootfs 或 files/rootfs_<id>
+        // - dsh-Go: files/runtime/rootfs
+        // - 原版 Eta: files/terminal/<distro>/rootfs 或 files/terminal-user/proot/<distro>/rootfs
+        // 通过 /etc 标记识别发行版，避免依赖目录名。
+        val command = "for d in /data/data/*/files/rootfs " +
+            "/data/data/*/files/rootfs_* /data/data/*/files/terminal/*/rootfs " +
+            "/data/data/*/files/terminal-user/proot/*/rootfs " +
+            "/data/data/*/files/runtime/rootfs; do " +
+            "[ -d \"\$d\" ] || continue; " +
+            "if [ -f \"\$d/etc/alpine-release\" ] || " +
+            "grep -qi '^ID=alpine' \"\$d/etc/os-release\" 2>/dev/null; then " +
+            "echo \"\$d|alpine\"; " +
+            "elif [ -f \"\$d/etc/debian_version\" ] || " +
+            "grep -qi '^ID=debian' \"\$d/etc/os-release\" 2>/dev/null; then " +
+            "echo \"\$d|debian\"; fi; done"
         val output = runCatching {
             BoundedRootCommandExecutor(AndroidAgentLogger).use { executor ->
                 executor.execute(
-                    command = "ls -d /data/data/*/files/terminal/*/rootfs " +
-                        "/data/data/*/files/terminal-user/proot/*/rootfs 2>/dev/null || true",
+                    command = command,
                     timeoutMillis = SCAN_TIMEOUT_MILLIS,
                     maxOutputBytes = 256 * 1024,
                 )
@@ -43,8 +59,26 @@ internal object LinuxEnvironmentImporter {
         val ownPackage = context.packageName
         output.stdout.lineSequence()
             .map(String::trim)
-            .filter { it.startsWith("/data/data/") && it.endsWith("/rootfs") }
-            .mapNotNull { path -> parse(context, path, ownPackage) }
+            .filter { it.contains('|') }
+            .mapNotNull { line ->
+                val path = line.substringBefore('|').trim()
+                val distributionName = line.substringAfter('|').trim()
+                if (!path.startsWith("/data/data/") || !path.endsWith("/rootfs")) return@mapNotNull null
+                val packageName = path.removePrefix("/data/data/").substringBefore('/')
+                if (packageName.isBlank() || packageName == ownPackage) return@mapNotNull null
+                val distribution = when (distributionName) {
+                    "alpine" -> LinuxDistribution.ALPINE
+                    "debian" -> LinuxDistribution.DEBIAN
+                    else -> return@mapNotNull null
+                }
+                ExternalLinuxEnvironment(
+                    packageName = packageName,
+                    appLabel = appLabel(context, packageName),
+                    distribution = distribution,
+                    backend = backendFor(path),
+                    rootfsPath = path,
+                )
+            }
             .distinctBy { "${it.packageName}:${it.distribution.wireName}:${it.backend.wireName}" }
             .toList()
     }
@@ -95,26 +129,10 @@ internal object LinuxEnvironmentImporter {
         }
     }
 
-    private fun parse(
-        context: Context,
-        path: String,
-        ownPackage: String,
-    ): ExternalLinuxEnvironment? {
-        val packageName = path.removePrefix("/data/data/").substringBefore('/')
-        if (packageName.isBlank() || packageName == ownPackage) return null
-        val proot = TerminalPrivateStorage.isProotPath(path)
-        val distribution = when {
-            path.contains("/alpine/") -> LinuxDistribution.ALPINE
-            path.contains("/debian/") -> LinuxDistribution.DEBIAN
-            else -> return null
-        }
-        return ExternalLinuxEnvironment(
-            packageName = packageName,
-            appLabel = appLabel(context, packageName),
-            distribution = distribution,
-            backend = if (proot) LinuxExecutionBackend.PROOT else LinuxExecutionBackend.CHROOT,
-            rootfsPath = path,
-        )
+    private fun backendFor(path: String): LinuxExecutionBackend = when {
+        "/terminal-user/proot/" in path || "/proot/" in path -> LinuxExecutionBackend.PROOT
+        "/terminal/" in path -> LinuxExecutionBackend.CHROOT
+        else -> LinuxExecutionBackend.PROOT
     }
 
     private fun appLabel(context: Context, packageName: String): String = runCatching {
