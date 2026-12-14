@@ -137,6 +137,26 @@ internal object Prefs {
             preferences?.getInt(Keys.AGENT_AUTO_COMPACTION_ROUND_LIMIT, Keys.DEFAULT_AUTO_COMPACTION_ROUND_LIMIT)
         }.getOrNull() ?: Keys.DEFAULT_AUTO_COMPACTION_ROUND_LIMIT
 
+    private fun providerCompactionKey(providerId: String) =
+        "provider_auto_compaction_round_limit_$providerId"
+
+    /** 服务商独立的自动压缩轮数；null 表示跟随全局设置。 */
+    fun providerAutoCompactionRoundLimit(providerId: String): Int? =
+        runCatching {
+            localAgent?.getInt(providerCompactionKey(providerId), -1)?.takeIf { it >= 0 }
+        }.getOrNull()
+
+    fun setProviderAutoCompactionRoundLimit(providerId: String, value: Int?) {
+        val preferences = localAgent ?: return
+        val editor = preferences.edit()
+        if (value == null) {
+            editor.remove(providerCompactionKey(providerId))
+        } else {
+            editor.putInt(providerCompactionKey(providerId), value.coerceAtLeast(0))
+        }
+        editor.apply()
+    }
+
     fun getString(key: String): String {
         return remote?.getString(key, "") ?: ""
     }

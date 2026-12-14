@@ -39,6 +39,7 @@ import androidx.compose.ui.unit.dp
 import io.github.mangi.eta.EtaApp
 import io.github.mangi.eta.R
 import io.github.mangi.eta.data.datastore.SettingsDataStore
+import io.github.mangi.eta.config.Prefs
 import io.github.mangi.eta.data.model.AnthropicProviderSetting
 import io.github.mangi.eta.data.model.CustomProviderSetting
 import io.github.mangi.eta.data.model.GeminiEndpointMode
@@ -355,6 +356,10 @@ private fun ProviderConfigTab(
                         if (added.isEnabled) {
                             RuntimeConfigRepository.setSelectedProviderId(added.id)
                         }
+                        Prefs.setProviderAutoCompactionRoundLimit(
+                            added.id,
+                            draft.autoCompactionRoundLimit,
+                        )
                         RuntimeConfigRepository.syncToRemotePreferences(
                             EtaApp.serviceInstance,
                         )
@@ -366,6 +371,10 @@ private fun ProviderConfigTab(
                         if (built.isEnabled) {
                             RuntimeConfigRepository.setSelectedProviderId(built.id)
                         }
+                        Prefs.setProviderAutoCompactionRoundLimit(
+                            built.id,
+                            draft.autoCompactionRoundLimit,
+                        )
                         RuntimeConfigRepository.syncToRemotePreferences(
                             EtaApp.serviceInstance,
                         )

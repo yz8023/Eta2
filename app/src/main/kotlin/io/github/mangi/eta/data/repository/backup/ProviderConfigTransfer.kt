@@ -2,6 +2,7 @@ package io.github.mangi.eta.data.repository.backup
 
 import android.content.Context
 import androidx.room.withTransaction
+import io.github.mangi.eta.config.Prefs
 import io.github.mangi.eta.data.datastore.SettingsDataStore
 import io.github.mangi.eta.data.db.EtaDatabase
 import kotlinx.coroutines.Dispatchers
@@ -17,6 +18,7 @@ internal data class ProviderConfigPayload(
     val providers: List<EtaBackupProvider> = emptyList(),
     val selectedProviderId: String? = null,
     val selectedModelId: String? = null,
+    val providerCompactionRoundLimits: Map<String, Int> = emptyMap(),
 )
 
 internal data class ProviderConfigSummary(
@@ -46,6 +48,10 @@ internal object ProviderConfigTransfer {
             providers = providers,
             selectedProviderId = settings.selectedProviderId,
             selectedModelId = settings.selectedModelId,
+            providerCompactionRoundLimits = providers.mapNotNull { entry ->
+                Prefs.providerAutoCompactionRoundLimit(entry.provider.id)
+                    ?.let { entry.provider.id to it }
+            }.toMap(),
         )
         val encoded = json.encodeToString(ProviderConfigPayload.serializer(), payload)
         PREFIX + Base64.getUrlEncoder().withoutPadding()
@@ -76,6 +82,9 @@ internal object ProviderConfigTransfer {
                 payload.providers.forEach { entry ->
                     database.providerDao().replaceProvider(entry.provider, entry.models)
                 }
+            }
+            payload.providerCompactionRoundLimits.forEach { (providerId, limit) ->
+                Prefs.setProviderAutoCompactionRoundLimit(providerId, limit)
             }
             val providerIds = payload.providers.mapTo(mutableSetOf()) { it.provider.id }
             val selectedProviderId = payload.selectedProviderId?.takeIf { it in providerIds }

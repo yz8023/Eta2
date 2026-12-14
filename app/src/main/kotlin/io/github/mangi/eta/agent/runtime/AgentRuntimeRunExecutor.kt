@@ -7,6 +7,7 @@ import io.github.mangi.eta.agent.browser.BrowserSessionRegistry
 import io.github.mangi.eta.agent.device.AgentDeviceProfile
 import io.github.mangi.eta.agent.model.AgentConversationCodec
 import io.github.mangi.eta.agent.model.catalog.AgentConversationToolCatalog
+import io.github.mangi.eta.ui.state.ConversationIdMention
 import io.github.mangi.eta.agent.tool.chat.ConversationHistoryTool
 import io.github.mangi.eta.data.db.EtaDatabase
 import io.github.mangi.eta.agent.model.provider.AgentModelClient
@@ -307,15 +308,26 @@ internal class AgentRuntimeRunExecutor(
             toolsBinding = runController.register(routingExecutor::close)
             timing.preparationFinished(skillContext.installedSkills.size)
             // 手动压缩复用主会话工具目录以保持 Provider 前缀缓存，必须暴露与 OP_CHAT 一致的 conversation_history。
+            val externalHistoryLoader: (String) -> List<AgentModelClient.ConversationMessage>? = { targetId ->
+                val checkpoint = runBlocking {
+                    EtaDatabase.get(appContext).conversationDao().contextCheckpoint(targetId)
+                }
+                val journal = AgentConversationCodec.decodeTranscript(checkpoint?.journalJson)
+                    .ifEmpty { AgentConversationCodec.decodeTranscript(checkpoint?.historyJson) }
+                journal.ifEmpty { null }
+            }
             val historyTool = if (supportsHistoryTool(request.operation)) {
                 val id = conversationId
                 if (id != null) {
-                    ConversationHistoryTool {
-                        val checkpoint = runBlocking { EtaDatabase.get(appContext).conversationDao().contextCheckpoint(id) }
-                        val journal = AgentConversationCodec.decodeTranscript(checkpoint?.journalJson)
-                            .ifEmpty { AgentConversationCodec.decodeTranscript(checkpoint?.historyJson) }
-                        journal + session.transcript
-                    }
+                    ConversationHistoryTool(
+                        loader = {
+                            val checkpoint = runBlocking { EtaDatabase.get(appContext).conversationDao().contextCheckpoint(id) }
+                            val journal = AgentConversationCodec.decodeTranscript(checkpoint?.journalJson)
+                                .ifEmpty { AgentConversationCodec.decodeTranscript(checkpoint?.historyJson) }
+                            journal + session.transcript
+                        },
+                        externalLoader = externalHistoryLoader,
+                    )
                 } else {
                     val baseHistory = request.history + listOfNotNull(
                         request.prompt.takeIf { it.isNotBlank() || request.images.isNotEmpty() }?.let { prompt ->
@@ -323,7 +335,10 @@ internal class AgentRuntimeRunExecutor(
                                 .copy(messageId = "user-${request.runId}")
                         },
                     )
-                    ConversationHistoryTool { baseHistory + session.transcript }
+                    ConversationHistoryTool(
+                        loader = { baseHistory + session.transcript },
+                        externalLoader = externalHistoryLoader,
+                    )
                 }
             } else null
             val subagentAllowed = {
@@ -376,9 +391,15 @@ internal class AgentRuntimeRunExecutor(
                     null
                 }
             val deviceProfile = AgentDeviceProfile.current()
+            val conversationReferenceHint = ConversationIdMention.parse(request.prompt)?.let { mention ->
+                "用户在消息中引用了其他对话 ${mention.conversationId}。" +
+                    "如需读取该对话内容，请调用 conversation_history 并传入 conversation_id=" +
+                    "\"${mention.conversationId}\"；该工具按分页返回，可控制 token 消耗。"
+            }
             val extraSystemContext = listOfNotNull(
                 projectContext?.buildSystemGuidance()?.takeIf { it.isNotBlank() },
                 scheduledRunContext?.buildSystemGuidance()?.takeIf { it.isNotBlank() },
+                conversationReferenceHint,
             ).joinToString("\n\n")
 
             val forkHistoryProviderRef = AtomicReference<() -> List<AgentModelClient.ConversationMessage>> {

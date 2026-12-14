@@ -1098,6 +1098,10 @@
   <string name="context_compact_action">壓縮上下文</string>
   <string name="settings_auto_compaction">自動壓縮上下文</string>
   <string name="settings_auto_compaction_rounds">按對話輪數自動壓縮</string>
+  <string name="settings_auto_compaction_rounds_custom">自訂…</string>
+  <string name="settings_auto_compaction_rounds_summary">輸入觸發自動壓縮的使用者輪數，0 表示關閉按輪數壓縮。</string>
+  <string name="settings_auto_compaction_rounds_invalid">請輸入 0 到 10000 之間的數字</string>
+  <string name="provider_auto_compaction_rounds">該服務商自動壓縮輪數（留空使用全域設定）</string>
   <string name="context_usage_description">內容用量：%1$s</string>
   <string name="memory_budget_summary">每次對話自動攜帶最多 %1$s 字，其餘按需讀取</string>
   <string name="memory_over_limit">已超過 1 MiB 上限，請刪減內容</string>

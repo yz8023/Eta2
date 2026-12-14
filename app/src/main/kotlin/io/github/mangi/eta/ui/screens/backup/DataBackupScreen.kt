@@ -48,6 +48,7 @@ internal fun DataBackupScreen(
     onBack: () -> Unit,
     onExport: suspend (OutputStream) -> EtaBackupSummary,
     onImport: suspend (InputStream) -> EtaBackupSummary,
+    onDataChanged: () -> Unit = {},
 ) {
     val scope = rememberCoroutineScope()
     var busy by remember { mutableStateOf(false) }
@@ -323,6 +324,7 @@ internal fun DataBackupScreen(
                                     ),
                                     Toast.LENGTH_SHORT,
                                 ).show()
+                                onDataChanged()
                             } catch (throwable: Throwable) {
                                 showFailure(throwable)
                             } finally {

@@ -8,6 +8,15 @@ import android.net.Uri
 import android.provider.Settings
 import android.widget.Toast
 import androidx.compose.foundation.layout.padding
+import top.yukonga.miuix.kmp.glass.GlassTextField
+import io.github.mangi.eta.ui.components.DecimalDigits
+import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.foundation.text.input.rememberTextFieldState
+import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
+import androidx.compose.foundation.text.KeyboardOptions
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.LaunchedEffect
@@ -228,6 +237,8 @@ private fun SettingsPageContent(
     var autoCompactionRoundLimit by remember(agentPrefs) {
         mutableStateOf(Prefs.autoCompactionRoundLimit(agentPrefs))
     }
+    var showRoundLimitDialog by remember { mutableStateOf(false) }
+    val roundLimitTextState = rememberTextFieldState()
     DisposableEffect(agentPrefs) {
         val targetPrefs = agentPrefs ?: return@DisposableEffect onDispose {}
         val listener = SharedPreferences.OnSharedPreferenceChangeListener { changedPrefs, key ->
@@ -418,6 +429,42 @@ private fun SettingsPageContent(
                     },
                 )
             }
+            GlassDialog(
+                show = showRoundLimitDialog,
+                backdrop = currentGlassOverlayBackdrop(),
+                title = stringResource(R.string.settings_auto_compaction_rounds),
+                summary = stringResource(R.string.settings_auto_compaction_rounds_summary),
+                onDismissRequest = { showRoundLimitDialog = false },
+            ) {
+                GlassTextField(
+                    state = roundLimitTextState,
+                    modifier = Modifier.fillMaxWidth(),
+                    inputTransformation = DecimalDigits,
+                    keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+                )
+                Spacer(modifier = Modifier.height(12.dp))
+                DialogActions(
+                    confirmText = stringResource(R.string.action_confirm),
+                    onCancel = { showRoundLimitDialog = false },
+                    onConfirm = {
+                        val value = roundLimitTextState.text.toString().trim().toIntOrNull()
+                        if (value == null || value !in 0..10_000) {
+                            Toast.makeText(
+                                context,
+                                context.getString(R.string.settings_auto_compaction_rounds_invalid),
+                                Toast.LENGTH_SHORT,
+                            ).show()
+                        } else {
+                            autoCompactionRoundLimit = value
+                            agentPrefs?.edit()?.putInt(
+                                Prefs.Keys.AGENT_AUTO_COMPACTION_ROUND_LIMIT,
+                                value,
+                            )?.apply()
+                            showRoundLimitDialog = false
+                        }
+                    },
+                )
+            }
         },
     ) {
         item(key = "section_agent_title") {
@@ -470,19 +517,32 @@ private fun SettingsPageContent(
                     key = Prefs.Keys.AGENT_AUTO_COMPACTION_ENABLED,
                     history = enhancementHistory,
                 )
+                val customRoundLabel = stringResource(R.string.settings_auto_compaction_rounds_custom)
+                val isCustomRound = autoCompactionRoundLimit !in autoCompactionRoundOptions
                 GlassDropdownPreference(
                     title = stringResource(R.string.settings_auto_compaction_rounds),
-                    items = autoCompactionRoundOptions.map(Int::toString),
-                    selectedIndex = autoCompactionRoundOptions.indexOf(autoCompactionRoundLimit).coerceAtLeast(0),
+                    items = autoCompactionRoundOptions.map(Int::toString) + customRoundLabel,
+                    selectedIndex = if (isCustomRound) {
+                        autoCompactionRoundOptions.size
+                    } else {
+                        autoCompactionRoundOptions.indexOf(autoCompactionRoundLimit).coerceAtLeast(0)
+                    },
                     backdrop = currentGlassOverlayBackdrop(),
                     enabled = agentPrefs != null,
                     onSelectedIndexChange = { index ->
-                        val value = autoCompactionRoundOptions[index]
-                        autoCompactionRoundLimit = value
-                        agentPrefs?.edit()?.putInt(
-                            Prefs.Keys.AGENT_AUTO_COMPACTION_ROUND_LIMIT,
-                            value,
-                        )?.apply()
+                        if (index == autoCompactionRoundOptions.size) {
+                            roundLimitTextState.setTextAndPlaceCursorAtEnd(
+                                autoCompactionRoundLimit.toString(),
+                            )
+                            showRoundLimitDialog = true
+                        } else {
+                            val value = autoCompactionRoundOptions[index]
+                            autoCompactionRoundLimit = value
+                            agentPrefs?.edit()?.putInt(
+                                Prefs.Keys.AGENT_AUTO_COMPACTION_ROUND_LIMIT,
+                                value,
+                            )?.apply()
+                        }
                     },
                 )
                 ArrowPreference(

@@ -1,5 +1,9 @@
 package io.github.mangi.eta.ui.components.pane
 
+import android.content.ClipData
+import android.content.ClipboardManager
+import android.content.Context
+import android.widget.Toast
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
@@ -58,6 +62,7 @@ import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.layout
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
@@ -99,6 +104,7 @@ import top.yukonga.miuix.kmp.icon.symbol.AddFolder
 import top.yukonga.miuix.kmp.icon.symbol.Bookmark
 import top.yukonga.miuix.kmp.icon.symbol.ChevronForward
 import top.yukonga.miuix.kmp.icon.symbol.Computer
+import top.yukonga.miuix.kmp.icon.symbol.Copy
 import top.yukonga.miuix.kmp.icon.symbol.Delete
 import top.yukonga.miuix.kmp.icon.symbol.Download
 import top.yukonga.miuix.kmp.icon.symbol.Edit
@@ -1257,6 +1263,7 @@ private fun ConversationHistoryRow(
     val hapticFeedback = LocalHapticFeedback.current
     val moreAnchor = rememberGlassPopupAnchor()
     val colors = MiuixTheme.colorScheme
+    val context = LocalContext.current
     val isDark = colors.surface.luminance() < 0.5f
     val selected = !selectionMode && isCurrentConversation
 
@@ -1474,6 +1481,22 @@ private fun ConversationHistoryRow(
                 onClick = {
                     showActionMenu = false
                     onRename()
+                },
+            )
+            GlassPopupItem(
+                text = stringResource(R.string.action_copy_conversation_id),
+                icon = rememberSymbolVector(MiuixIcons.Symbol.Copy),
+                onClick = {
+                    showActionMenu = false
+                    val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                    clipboard.setPrimaryClip(
+                        ClipData.newPlainText("Eta2 conversation id", "@${conversation.id}"),
+                    )
+                    Toast.makeText(
+                        context,
+                        context.getString(R.string.conversation_id_copied),
+                        Toast.LENGTH_SHORT,
+                    ).show()
                 },
             )
             GlassPopupItem(

@@ -17,6 +17,8 @@ import kotlinx.coroutines.withContext
 internal data class OriginalEtaSyncResult(
     val providerCount: Int,
     val modelCount: Int,
+    val conversationCount: Int = 0,
+    val messageCount: Int = 0,
 )
 
 internal object OriginalEtaDataSync {
@@ -71,11 +73,21 @@ internal object OriginalEtaDataSync {
         val importDatabase = EtaDatabase.openNamedDatabase(appContext, IMPORT_DATABASE_NAME)
         try {
             val providers = importDatabase.providerDao().providers()
+            val importConversationDao = importDatabase.conversationDao()
+            val conversations = importConversationDao.conversationEntities()
+            val messages = importConversationDao.messages()
+            val checkpoints = importConversationDao.contextCheckpoints()
+            val projects = importDatabase.projectDao().projects()
             val database = EtaDatabase.get(appContext)
+            val conversationDao = database.conversationDao()
             database.withTransaction {
                 providers.forEach { entry ->
                     database.providerDao().replaceProvider(entry.provider, entry.models)
                 }
+                if (projects.isNotEmpty()) database.projectDao().insertAll(projects)
+                if (conversations.isNotEmpty()) conversationDao.insertConversations(conversations)
+                if (messages.isNotEmpty()) conversationDao.insertMessages(messages)
+                if (checkpoints.isNotEmpty()) conversationDao.insertContextCheckpoints(checkpoints)
             }
             val settings = SettingsDataStore.settings()
             if (settings.selectedProviderId == null) {
@@ -92,6 +104,8 @@ internal object OriginalEtaDataSync {
             OriginalEtaSyncResult(
                 providerCount = providers.size,
                 modelCount = providers.sumOf { it.models.size },
+                conversationCount = conversations.size,
+                messageCount = messages.size,
             )
         } finally {
             runCatching { importDatabase.close() }

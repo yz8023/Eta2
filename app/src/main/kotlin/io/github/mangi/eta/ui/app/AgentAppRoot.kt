@@ -382,7 +382,9 @@ fun AgentAppRoot(
 
     LaunchedEffect(Unit) {
         RuntimeConfigRepository.ensureDefaults(EtaApp.serviceInstance)
-        OriginalEtaDataSync.syncIfNeeded(context)
+        if (OriginalEtaDataSync.syncIfNeeded(context) != null) {
+            agentState.reloadConversationsFromDatabase()
+        }
     }
 
     LaunchedEffect(requestedArchivedConversation) {
@@ -955,6 +957,9 @@ fun AgentAppRoot(
                 onBack = onPop,
                 onExport = agentState::exportBackup,
                 onImport = agentState::importBackup,
+                onDataChanged = {
+                    uiScope.launch { agentState.reloadConversationsFromDatabase() }
+                },
             )
         }
         secondaryEntry<AppRoute.Memory>(swipeDismiss, showTopBarBackButton) {

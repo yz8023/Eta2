@@ -133,7 +133,6 @@ internal class AgentAppState(
     private val conversationContentPins = mutableMapOf<String, Int>()
     private var conversationSelectionJob: Job? = null
     private var conversationSelectionVersion = 0L
-    private var pendingMentionPrompt: String? = null
     private var historyPageJob: Job? = null
     private var historyPageVersion = 0L
     private var historyPageReleasesEarlier = false
@@ -1153,17 +1152,9 @@ internal class AgentAppState(
                     }
                 }
                 persistConversations()
-                pendingMentionPrompt?.let { continuation ->
-                    pendingMentionPrompt = null
-                    if (continuation.isNotBlank() && homeState.isConversationLoaded && !homeState.isStreaming) {
-                        homeState = homeState.copy(input = continuation)
-                        sendCurrentMessage()
-                    }
-                }
             } catch (cancelled: CancellationException) {
                 throw cancelled
             } catch (failure: Exception) {
-                pendingMentionPrompt = null
                 AndroidAgentLogger.error("Agent conversation load failed: type=${failure.safeLogType()}")
                 if (conversationSelectionVersion == selectionVersion) conversationLoadFailed = true
             } finally {
@@ -1174,6 +1165,11 @@ internal class AgentAppState(
 
     fun retryConversationLoad() {
         selectedConversationId?.let(::selectConversation)
+    }
+
+    /** 从数据库重新加载会话列表，用于导入或 Root 同步原版数据后刷新界面。 */
+    suspend fun reloadConversationsFromDatabase() {
+        reloadConversationsAfterBackup()
     }
 
     private suspend fun ensureConversationLoaded(conversationId: String): Boolean =
@@ -1841,24 +1837,20 @@ internal class AgentAppState(
                 ).show()
                 return
             }
-            if (selectedConversationId == targetId && homeState.isConversationLoaded) {
-                if (mention.remainingText.isNotBlank()) {
-                    homeState = homeState.copy(input = mention.remainingText)
-                    sendCurrentMessage()
-                }
+            // 只输入 @对话ID 时直接打开该对话；带上正文时留在当前对话，
+            // 由 conversation_history 工具按需读取被引用对话，避免整段历史占用上下文。
+            if (mention.remainingText.isBlank()) {
+                updateCurrentConversation(
+                    homeState.copy(
+                        input = "",
+                        pendingImages = emptyList(),
+                        pendingFileReferences = emptyList(),
+                    ),
+                    updateTimestamp = false,
+                )
+                if (selectedConversationId != targetId) selectConversation(targetId)
                 return
             }
-            updateCurrentConversation(
-                homeState.copy(
-                    input = "",
-                    pendingImages = emptyList(),
-                    pendingFileReferences = emptyList(),
-                ),
-                updateTimestamp = false,
-            )
-            pendingMentionPrompt = mention.remainingText
-            selectConversation(targetId)
-            return
         }
         if (prompt.isBlank() && pendingImages.isEmpty() && pendingFileReferences.isEmpty()) {
             return

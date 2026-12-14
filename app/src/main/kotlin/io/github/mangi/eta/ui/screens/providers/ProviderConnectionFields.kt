@@ -5,6 +5,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -13,6 +14,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import io.github.mangi.eta.R
@@ -22,6 +24,7 @@ import io.github.mangi.eta.data.model.CustomHeader
 import io.github.mangi.eta.data.model.ProviderAuthModes
 import io.github.mangi.eta.data.model.ProviderSetting
 import io.github.mangi.eta.data.provider.allowedProtocols
+import io.github.mangi.eta.ui.components.DecimalDigits
 import io.github.mangi.eta.ui.components.GlassSpinnerPreference
 import io.github.mangi.eta.ui.components.SecureTextField
 import io.github.mangi.eta.ui.components.rememberDraftTextFieldState
@@ -222,6 +225,25 @@ internal fun ProviderConnectionFields(
             },
         )
     }
+    val compactionLimitState = rememberDraftTextFieldState(
+        draft.autoCompactionRoundLimit?.toString().orEmpty(),
+    ) { text ->
+        onDraftChange(
+            draft.copy(
+                autoCompactionRoundLimit = text.trim().toIntOrNull()?.coerceIn(0, 10_000),
+            ),
+        )
+    }
+    Spacer(modifier = Modifier.height(12.dp))
+    TextField(
+        state = compactionLimitState,
+        lineLimits = TextFieldLineLimits.SingleLine,
+        label = stringResource(R.string.provider_auto_compaction_rounds),
+        inputTransformation = DecimalDigits,
+        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+        enabled = enabled,
+        modifier = Modifier.fillMaxWidth(),
+    )
     if (draft.protocol.supportsHostedWebSearch) {
         SwitchPreference(
             title = if (draft.protocol.isGemini) "Google Search" else stringResource(R.string.ui_server_side_web_search_ddb8e0),

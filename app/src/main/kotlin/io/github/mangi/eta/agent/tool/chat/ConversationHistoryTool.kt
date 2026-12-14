@@ -8,19 +8,48 @@ import org.json.JSONObject
 /** loader 由 Runtime 绑定当前会话；分页与检索只限制返回内容，不修改持久历史。 */
 internal class ConversationHistoryTool(
     private val loader: () -> List<AgentModelClient.ConversationMessage>,
+    private val externalLoader: (String) -> List<AgentModelClient.ConversationMessage>? = { null },
 ) : AgentModelClient.ToolExecutor {
     private var readSnapshot: List<AgentModelClient.ConversationMessage>? = null
+    private var snapshotKey: String? = null
 
     override fun execute(toolCall: AgentModelClient.ToolCall): AgentModelClient.ToolResult {
         val args = JSONObject(toolCall.argumentsJson)
         val query = args.optString("query")
+        val requestedConversationId = args.optString("conversation_id").trim()
+        val targetKey = requestedConversationId.ifBlank { "" }
+        if (requestedConversationId.length > 128) {
+            return AgentModelClient.ToolResult(
+                JSONObject()
+                    .put("ok", false)
+                    .put("code", "INVALID_CONVERSATION_ID")
+                    .put("message", "conversation_id 过长")
+                    .toString(),
+            )
+        }
         require(query.length <= 500)
         var index = args.optInt("message_index", 0)
         var offset = args.optInt("offset", 0)
         var remaining = args.optInt("max_chars", MAX_PAGE_CHARS)
         require(index >= 0 && offset >= 0 && remaining in MIN_PAGE_CHARS..MAX_PAGE_CHARS)
         // 续读固定同一份历史，不能追着本工具新产生的日志无限读取；从零开始可刷新以包含最新轮次。
-        if (readSnapshot == null || (index == 0 && offset == 0)) readSnapshot = loader()
+        if (readSnapshot == null || snapshotKey != targetKey || (index == 0 && offset == 0)) {
+            readSnapshot = if (targetKey.isBlank()) {
+                loader()
+            } else {
+                externalLoader(targetKey)
+            }
+            snapshotKey = targetKey
+        }
+        if (readSnapshot == null) {
+            return AgentModelClient.ToolResult(
+                JSONObject()
+                    .put("ok", false)
+                    .put("code", "CONVERSATION_NOT_FOUND")
+                    .put("message", "未找到对话 $requestedConversationId")
+                    .toString(),
+            )
+        }
         val history = checkNotNull(readSnapshot)
         require(index <= history.size)
         val entries = JSONArray()

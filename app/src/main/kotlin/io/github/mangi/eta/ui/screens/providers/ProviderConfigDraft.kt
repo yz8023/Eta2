@@ -4,6 +4,7 @@ import androidx.compose.runtime.saveable.mapSaver
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.model.provider.CustomHeaderFilter
 import io.github.mangi.eta.agent.model.provider.ProviderUrls
+import io.github.mangi.eta.config.Prefs
 import io.github.mangi.eta.data.model.AnthropicProviderSetting
 import io.github.mangi.eta.data.model.ApiProtocol
 import io.github.mangi.eta.data.model.CustomHeader
@@ -38,6 +39,7 @@ internal data class ProviderConfigDraft(
     val authMode: String = ProviderAuthModes.API_KEY,
     val vertexProject: String = "",
     val vertexLocation: String = GeminiProviderSetting.DEFAULT_VERTEX_LOCATION,
+    val autoCompactionRoundLimit: Int? = null,
 ) {
     companion object {
         fun from(provider: ProviderSetting): ProviderConfigDraft {
@@ -58,6 +60,7 @@ internal data class ProviderConfigDraft(
                 vertexLocation = (provider as? GeminiProviderSetting)?.vertexLocation
                     ?.ifBlank { GeminiProviderSetting.DEFAULT_VERTEX_LOCATION }
                     ?: GeminiProviderSetting.DEFAULT_VERTEX_LOCATION,
+                autoCompactionRoundLimit = Prefs.providerAutoCompactionRoundLimit(provider.id),
             )
         }
     }
@@ -78,6 +81,7 @@ internal val ProviderConfigDraftSaver = mapSaver(
             "anthropicVersion" to draft.anthropicVersion,
             "vertexProject" to draft.vertexProject,
             "vertexLocation" to draft.vertexLocation,
+            "autoCompactionRoundLimit" to draft.autoCompactionRoundLimit,
         )
     },
     restore = { state ->
@@ -98,6 +102,7 @@ internal val ProviderConfigDraftSaver = mapSaver(
             vertexLocation = (state["vertexLocation"] as? String)
                 ?.takeIf(String::isNotBlank)
                 ?: GeminiProviderSetting.DEFAULT_VERTEX_LOCATION,
+            autoCompactionRoundLimit = state["autoCompactionRoundLimit"] as? Int,
         )
     },
 )
