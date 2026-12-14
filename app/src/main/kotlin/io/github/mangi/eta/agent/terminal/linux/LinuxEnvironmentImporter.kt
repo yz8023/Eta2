@@ -81,7 +81,9 @@ internal object LinuxEnvironmentImporter {
             .mapNotNull { line ->
                 val path = line.substringBefore('|').trim()
                 val distributionName = line.substringAfter('|').trim()
-                if (!path.startsWith("/data/data/") || !path.endsWith("/rootfs")) return@mapNotNull null
+                val rootfsName = path.substringAfterLast('/')
+                val isRootfs = rootfsName == "rootfs" || rootfsName.startsWith("rootfs_")
+                if (!path.startsWith("/data/data/") || !isRootfs) return@mapNotNull null
                 val packageName = path.removePrefix("/data/data/").substringBefore('/')
                 if (packageName.isBlank() || packageName == ownPackage) return@mapNotNull null
                 val distribution = when (distributionName) {

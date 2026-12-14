@@ -20,8 +20,8 @@ import androidx.compose.ui.unit.dp
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.model.provider.ProviderUrls
 import io.github.mangi.eta.data.model.ApiProtocol
-import io.github.mangi.eta.data.model.CustomHeader
 import io.github.mangi.eta.data.model.ProviderAuthModes
+import io.github.mangi.eta.data.model.ProviderClientPreset
 import io.github.mangi.eta.data.model.ProviderSetting
 import io.github.mangi.eta.data.provider.allowedProtocols
 import io.github.mangi.eta.ui.components.DecimalDigits
@@ -196,32 +196,31 @@ internal fun ProviderConnectionFields(
         }
     }
     if (!oauth && draft.protocol.isOpenAi) {
-        val codexCompat = draft.headers.any {
-            it.header.name.trim().equals("originator", ignoreCase = true) &&
-                it.header.value.trim() == "codex_cli_rs"
+        val preset = remember(draft.headers) {
+            ProviderClientPreset.fromHeaders(draft.headers.map { it.header })
         }
-        SwitchPreference(
-            title = stringResource(R.string.provider_codex_compat_mode),
-            summary = stringResource(R.string.provider_codex_compat_summary),
-            checked = codexCompat,
+        val presets = ProviderClientPreset.entries
+        val presetSummary = if (preset == ProviderClientPreset.ETA) {
+            stringResource(R.string.provider_client_identity_default_summary)
+        } else {
+            stringResource(R.string.provider_client_identity_summary, preset.userAgent)
+        }
+        GlassSpinnerPreference(
+            title = stringResource(R.string.provider_client_identity),
+            items = remember(presets) { presets.map { DropdownItem(text = it.displayName) } },
+            selectedIndex = presets.indexOf(preset).coerceAtLeast(0),
             enabled = enabled,
-            onCheckedChange = { checked ->
-                val withoutOrigin = draft.headers.filterNot {
-                    it.header.name.trim().equals("originator", ignoreCase = true)
-                }
-                val headers = if (checked) {
-                    withoutOrigin + ProviderHeaderDraft(
-                        header = CustomHeader("originator", "codex_cli_rs"),
-                    )
-                } else {
-                    withoutOrigin
-                }
-                val protocol = if (checked && draft.protocol == ApiProtocol.OPENAI_CHAT_COMPLETIONS) {
-                    ApiProtocol.OPENAI_RESPONSES
-                } else {
-                    draft.protocol
-                }
-                onDraftChange(draft.copy(headers = headers, protocol = protocol))
+            summary = presetSummary,
+            onSelectedIndexChange = { index ->
+                val selected = presets.getOrNull(index) ?: return@GlassSpinnerPreference
+                val headers = ProviderClientPreset.replaceHeaders(draft.headers.map { it.header }, selected)
+                    .map { ProviderHeaderDraft(header = it) }
+                onDraftChange(
+                    draft.copy(
+                        headers = headers,
+                        protocol = if (selected == ProviderClientPreset.ETA) draft.protocol else selected.protocol,
+                    ),
+                )
             },
         )
     }

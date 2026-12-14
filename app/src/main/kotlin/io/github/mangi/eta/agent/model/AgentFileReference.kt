@@ -3,12 +3,14 @@ package io.github.mangi.eta.agent.model
 enum class AgentFileReferenceKind {
     File,
     Directory,
+    App,
 }
 
 data class AgentFileReference(
     val displayName: String,
     val absolutePath: String,
     val kind: AgentFileReferenceKind,
+    val packageName: String? = null,
 )
 
 internal data class AgentFileReferencePrompt(
@@ -20,7 +22,7 @@ internal object AgentFileReferencePolicy {
     fun canSend(
         references: List<AgentFileReference>,
         terminalToolsEnabled: Boolean,
-    ): Boolean = references.isEmpty() || terminalToolsEnabled
+    ): Boolean = references.all { it.kind == AgentFileReferenceKind.App } || terminalToolsEnabled
 
     fun titleSource(
         request: String,
@@ -33,6 +35,7 @@ internal object AgentFileReferencePromptCodec {
     private const val FILES_HEADER = "# Files mentioned by the user:"
     private const val REQUEST_HEADER = "## My request:"
     private const val ENTRY_PREFIX = "## "
+    private const val APP_PREFIX = "[App] "
 
     fun format(
         request: String,
@@ -94,29 +97,54 @@ internal object AgentFileReferencePromptCodec {
     private fun parseReference(line: String): AgentFileReference? {
         if (!line.startsWith(ENTRY_PREFIX) || line.contains('\n')) return null
         val body = line.removePrefix(ENTRY_PREFIX)
-        val delimiterIndex = body.lastIndexOf(": /")
+        val isApp = body.startsWith(APP_PREFIX)
+        val content = if (isApp) body.removePrefix(APP_PREFIX) else body
+        val delimiterIndex = content.lastIndexOf(": /")
         if (delimiterIndex <= 0) return null
-        val rawLabel = body.substring(0, delimiterIndex)
-        val absolutePath = body.substring(delimiterIndex + 2)
+        val rawLabel = content.substring(0, delimiterIndex)
+        val absolutePath = content.substring(delimiterIndex + 2)
         val isDirectory = rawLabel.endsWith('/')
-        val displayName = rawLabel.removeSuffix("/")
+        var displayName = rawLabel.removeSuffix("/")
+        var packageName: String? = null
+        if (isApp) {
+            val packageOpen = displayName.lastIndexOf(" (")
+            val packageClose = displayName.lastIndexOf(')')
+            if (packageOpen > 0 && packageClose == displayName.length - 1) {
+                packageName = displayName.substring(packageOpen + 2, packageClose)
+                displayName = displayName.substring(0, packageOpen)
+            }
+        }
         if (
             displayName.isBlank() ||
             displayName.hasUnsupportedControlCharacter() ||
             !absolutePath.startsWith('/') ||
-            absolutePath.hasUnsupportedControlCharacter()
+            absolutePath.hasUnsupportedControlCharacter() ||
+            packageName?.hasUnsupportedControlCharacter() == true
         ) {
             return null
         }
         return AgentFileReference(
             displayName = displayName,
             absolutePath = absolutePath,
-            kind = if (isDirectory) AgentFileReferenceKind.Directory else AgentFileReferenceKind.File,
+            kind = when {
+                isApp -> AgentFileReferenceKind.App
+                isDirectory -> AgentFileReferenceKind.Directory
+                else -> AgentFileReferenceKind.File
+            },
+            packageName = packageName,
         )
     }
 
     private val AgentFileReference.displayLabel: String
-        get() = displayName + if (kind == AgentFileReferenceKind.Directory) "/" else ""
+        get() = when (kind) {
+            AgentFileReferenceKind.Directory -> "$displayName/"
+            AgentFileReferenceKind.App -> buildString {
+                append(APP_PREFIX)
+                append(displayName)
+                packageName?.let { append(" (").append(it).append(')') }
+            }
+            AgentFileReferenceKind.File -> displayName
+        }
 }
 
 internal fun String.hasUnsupportedControlCharacter(): Boolean =

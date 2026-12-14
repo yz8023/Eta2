@@ -80,6 +80,7 @@ import androidx.compose.ui.unit.sp
 import androidx.compose.ui.util.fastCoerceIn
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.browser.BrowserSessionSnapshot
+import io.github.mangi.eta.agent.model.AgentFileReference
 import io.github.mangi.eta.agent.imagegen.ImageGenToolCatalog
 import io.github.mangi.eta.data.model.ReasoningEffort
 import io.github.mangi.eta.data.repository.ConversationBranchBoundary
@@ -193,6 +194,7 @@ internal fun AgentChatBody(
     onAttachFiles: (List<String>) -> Unit,
     onAttachFolder: (String) -> Unit,
     onAttachFilePath: (String) -> Unit,
+    onAttachApp: (AgentFileReference) -> Unit,
     onRemoveFileReference: (String) -> Unit,
     onEditMessage: (String) -> Unit,
     onCancelMessageEdit: () -> Unit,
@@ -331,6 +333,7 @@ internal fun AgentChatBody(
             onAttachFiles = onAttachFiles,
             onAttachFolder = onAttachFolder,
             onAttachFilePath = onAttachFilePath,
+            onAttachApp = onAttachApp,
             onRemoveFileReference = onRemoveFileReference,
             onEditMessage = onEditMessage,
             onCancelMessageEdit = onCancelMessageEdit,
@@ -401,6 +404,7 @@ private fun AgentChatScaffold(
     onAttachFiles: (List<String>) -> Unit,
     onAttachFolder: (String) -> Unit,
     onAttachFilePath: (String) -> Unit,
+    onAttachApp: (AgentFileReference) -> Unit,
     onRemoveFileReference: (String) -> Unit,
     onEditMessage: (String) -> Unit,
     onCancelMessageEdit: () -> Unit,
@@ -471,6 +475,7 @@ private fun AgentChatScaffold(
                 onAttachFiles = onAttachFiles,
                 onAttachFolder = onAttachFolder,
                 onAttachFilePath = onAttachFilePath,
+                onAttachApp = onAttachApp,
                 onRemoveFileReference = onRemoveFileReference,
                 onCancelMessageEdit = onCancelMessageEdit,
                 placeholderOverride = inputPlaceholderOverride,
@@ -1177,6 +1182,7 @@ internal fun AgentChatBottomBar(
     onAttachFiles: (List<String>) -> Unit,
     onAttachFolder: (String) -> Unit,
     onAttachFilePath: (String) -> Unit,
+    onAttachApp: (AgentFileReference) -> Unit,
     onRemoveFileReference: (String) -> Unit,
     onCancelMessageEdit: () -> Unit,
     placeholderOverride: String? = null,
@@ -1255,6 +1261,7 @@ internal fun AgentChatBottomBar(
                     onAttachFiles = onAttachFiles,
                     onAttachFolder = onAttachFolder,
                     onAttachFilePath = onAttachFilePath,
+                    onAttachApp = onAttachApp,
                     onRemoveFileReference = onRemoveFileReference,
                     onCancelMessageEdit = onCancelMessageEdit,
                     glassBackdrop = glassBackdrop,

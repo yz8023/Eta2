@@ -1,5 +1,6 @@
 package io.github.mangi.eta.ui.model
 
+import io.github.mangi.eta.agent.model.AgentFileReference
 import io.github.mangi.eta.data.model.ReasoningEffort
 
 sealed interface AgentHomeAction {
@@ -24,6 +25,7 @@ sealed interface AgentHomeAction {
     data class FilesAttached(val uris: List<String>) : AgentHomeAction
     data class FolderAttached(val uri: String) : AgentHomeAction
     data class FilePathAttached(val path: String) : AgentHomeAction
+    data class AppAttached(val reference: AgentFileReference) : AgentHomeAction
     data class RemoveFileReference(val id: String) : AgentHomeAction
     data class EditMessage(val id: String) : AgentHomeAction
     data object CancelMessageEdit : AgentHomeAction

@@ -8,6 +8,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -39,11 +40,13 @@ import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.composed
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -85,6 +88,7 @@ import top.yukonga.miuix.kmp.icon.symbol.Edit
 import top.yukonga.miuix.kmp.icon.symbol.File
 import top.yukonga.miuix.kmp.icon.symbol.Folder
 import top.yukonga.miuix.kmp.icon.symbol.Image
+import top.yukonga.miuix.kmp.icon.symbol.Phone
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.squircle.squircleBorder
 import top.yukonga.miuix.kmp.squircle.squircleSurface
@@ -195,11 +199,13 @@ internal fun AgentAttachmentPickerButton(
     onAttachFiles: (List<String>) -> Unit,
     onAttachFolder: (String) -> Unit,
     onAttachFilePath: (String) -> Unit,
+    onAttachApp: (AgentFileReference) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
     var showPopup by remember { mutableStateOf(false) }
     var showPathDialog by remember { mutableStateOf(false) }
+    var showAppPicker by remember { mutableStateOf(false) }
     val pathInputState = remember { TextFieldState() }
     var buttonTopPx by remember { mutableFloatStateOf(0f) }
     var buttonBottomPx by remember { mutableFloatStateOf(0f) }
@@ -233,6 +239,7 @@ internal fun AgentAttachmentPickerButton(
         stringResource(R.string.attachment_image),
         stringResource(R.string.attachment_file),
         stringResource(R.string.attachment_folder),
+        stringResource(R.string.attachment_app),
         stringResource(R.string.attachment_enter_path),
     )
     val onSelectOption: (Int) -> Unit = { index ->
@@ -242,7 +249,8 @@ internal fun AgentAttachmentPickerButton(
             )
             1 -> filePicker.launch(arrayOf("*/*"))
             2 -> folderPicker.launch(null)
-            3 -> {
+            3 -> showAppPicker = true
+            4 -> {
                 pathInputState.clearText()
                 showPathDialog = true
             }
@@ -285,6 +293,7 @@ internal fun AgentAttachmentPickerButton(
             rememberSymbolVector(MiuixIcons.Symbol.Image),
             rememberSymbolVector(MiuixIcons.Symbol.File),
             rememberSymbolVector(MiuixIcons.Symbol.Folder),
+            rememberSymbolVector(MiuixIcons.Symbol.Phone),
             rememberSymbolVector(MiuixIcons.Symbol.Edit),
         )
         TopLayer {
@@ -318,6 +327,12 @@ internal fun AgentAttachmentPickerButton(
             }
         }
     }
+
+    AgentAppPickerDialog(
+        show = showAppPicker,
+        onDismiss = { showAppPicker = false },
+        onSelect = onAttachApp,
+    )
 
     GlassDialog(
         show = showPathDialog,
@@ -401,21 +416,9 @@ internal fun PendingFileReferenceStrip(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Icon(
-                    painter = rememberSymbolPainter(
-                        if (reference.kind == AgentFileReferenceKind.Directory) {
-                            MiuixIcons.Symbol.Folder
-                        } else {
-                            MiuixIcons.Symbol.File
-                        },
-                    ),
-                    contentDescription = null,
-                    modifier = Modifier.size(18.dp),
-                    tint = MiuixTheme.colorScheme.primary,
-                )
+                AppReferenceIcon(reference = reference, size = 18.dp)
                 Text(
-                    text = reference.displayName +
-                        if (reference.kind == AgentFileReferenceKind.Directory) "/" else "",
+                    text = reference.displayText,
                     style = MiuixTheme.textStyles.body2,
                     color = MiuixTheme.colorScheme.onSurface,
                     maxLines = 1,
@@ -440,6 +443,45 @@ internal fun PendingFileReferenceStrip(
         }
     }
 }
+
+@Composable
+private fun AppReferenceIcon(reference: AgentFileReference, size: Dp) {
+    if (reference.kind == AgentFileReferenceKind.App && reference.packageName != null) {
+        val context = LocalContext.current
+        val icon by produceState<ImageBitmap?>(initialValue = null, key1 = reference.packageName) {
+            value = InstalledAppCatalog.icon(context, reference.packageName)
+        }
+        if (icon != null) {
+            Image(
+                bitmap = icon!!,
+                contentDescription = null,
+                modifier = Modifier
+                    .size(size)
+                    .clip(CircleShape),
+            )
+            return
+        }
+    }
+    Icon(
+        painter = rememberSymbolPainter(reference.kind.iconSymbol()),
+        contentDescription = null,
+        modifier = Modifier.size(size),
+        tint = MiuixTheme.colorScheme.primary,
+    )
+}
+
+private fun AgentFileReferenceKind.iconSymbol() = when (this) {
+    AgentFileReferenceKind.Directory -> MiuixIcons.Symbol.Folder
+    AgentFileReferenceKind.App -> MiuixIcons.Symbol.Phone
+    AgentFileReferenceKind.File -> MiuixIcons.Symbol.File
+}
+
+private val AgentFileReference.displayText: String
+    get() = when (kind) {
+        AgentFileReferenceKind.Directory -> "$displayName/"
+        AgentFileReferenceKind.App -> displayName + (packageName?.let { " ($it)" } ?: "")
+        AgentFileReferenceKind.File -> displayName
+    }
 
 /**
  * 附件胶囊与缩略图的入场动效：在 graphicsLayer 阶段驱动缩放、纵向微移与透明度，避免引发组合期重组。
@@ -494,21 +536,9 @@ internal fun SentFileReferenceFlow(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(8.dp),
             ) {
-                Icon(
-                    painter = rememberSymbolPainter(
-                        if (reference.kind == AgentFileReferenceKind.Directory) {
-                            MiuixIcons.Symbol.Folder
-                        } else {
-                            MiuixIcons.Symbol.File
-                        },
-                    ),
-                    contentDescription = null,
-                    modifier = Modifier.size(17.dp),
-                    tint = MiuixTheme.colorScheme.primary,
-                )
+                AppReferenceIcon(reference = reference, size = 17.dp)
                 Text(
-                    text = reference.displayName +
-                        if (reference.kind == AgentFileReferenceKind.Directory) "/" else "",
+                    text = reference.displayText,
                     style = MiuixTheme.textStyles.body2,
                     color = MiuixTheme.colorScheme.onSurface,
                     maxLines = 1,

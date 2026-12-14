@@ -12,6 +12,7 @@ import io.github.mangi.eta.data.model.CustomProviderSetting
 import io.github.mangi.eta.data.model.GeminiProviderSetting
 import io.github.mangi.eta.data.model.OpenAiCompatibleProviderSetting
 import io.github.mangi.eta.data.model.ProviderAuthModes
+import io.github.mangi.eta.data.model.ProviderClientPreset
 import io.github.mangi.eta.data.model.ProviderSetting
 import io.github.mangi.eta.data.model.ProviderSourceTypes
 import io.github.mangi.eta.data.model.configuredProtocol
@@ -283,6 +284,13 @@ internal fun ProviderConfigDraft.withProtocol(
     baseUrl = BuiltinProviders.switchBaseUrlForProtocol(providerId, baseUrl, next),
     hostedWebSearchEnabled = hostedWebSearchEnabled && next.supportsHostedWebSearch,
     vertexLocation = vertexLocation.ifBlank { GeminiProviderSetting.DEFAULT_VERTEX_LOCATION },
+    headers = if (next.isOpenAi) {
+        headers
+    } else {
+        headers.filterNot {
+            it.header.name.trim().lowercase() in ProviderClientPreset.managedHeaderNames
+        }
+    },
 )
 
 internal fun providerAccountAuthMode(provider: ProviderSetting): String? {

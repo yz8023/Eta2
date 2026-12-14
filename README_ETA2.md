@@ -2,11 +2,11 @@
 
 Eta2 是 [Mangi-11/Eta](https://github.com/Mangi-11/Eta) 的增强分支，包名为 `io.github.mangi.eta2`，可与原版 Eta 同时安装。
 
-当前发布版本：[`v4.0.7-eta2`](https://github.com/yz8023/Eta2/releases/tag/v4.0.7-eta2)
+当前发布版本：[`v4.0.8-eta2`](https://github.com/yz8023/Eta2/releases/tag/v4.0.8-eta2)
 
 ## 主要改动
 
-- **中转站兼容**：服务商设置中新增「Codex 兼容模式」，自动添加 `originator: codex_cli_rs` 请求头，并把 OpenAI 兼容接口切换到 Responses API。适用于只允许 Codex 客户端的中转站（例如 `api.keyruo.com`）。
+- **中转站客户端身份**：服务商设置中新增「客户端身份」预设，覆盖 Codex Desktop/TUI/VSCode/CLI、OpenCode、DeepSeek Harness、ZCode、pi、omp、Cursor、Cline、Roo Code、Kilo Code、Trae、GitHub Copilot、Grok CLI。选择后自动配置对应的 User-Agent、身份请求头与线协议（Responses / Chat Completions），并按会话生成 `session-id`、`x-opencode-session` 等动态请求头；适用于只允许特定编程客户端的中转站（例如 `api.keyruo.com`）。
 - **剪贴板配置导入/导出**：数据备份页新增「复制服务商配置」和「粘贴导入服务商配置」，配置以 `ETA2CFG1.` 开头的字符串传输，包含服务商、模型与 API Key。
 - **原版 Eta 数据同步（Root）**：首次启动检测到 Root 时自动读取原版 Eta 的数据库并导入服务商/模型；没有 Root 时直接使用 Eta2 自己的配置。也可以在数据备份页手动触发「从原版 Eta 同步（Root）」。
 - **按对话轮数自动压缩**：全局可配置任意轮数（默认 100，0 表示关闭），也可以在服务商设置中单独配置（优先于全局）；按 token 使用量压缩仍然保留，两者取先触发者。
@@ -18,9 +18,10 @@ Eta2 是 [Mangi-11/Eta](https://github.com/Mangi-11/Eta) 的增强分支，包�
 - **熄屏保活**：设置中新增「熄屏保活」开关（默认开启）。对话运行期间持有部分唤醒锁，降低熄屏后任务被系统中断的概率；任务结束或服务销毁时自动释放。
 - **从其他 AI 应用导入 Skills**：Skills 页面会自动扫描已安装应用中的 `SKILL.md`（需 Root 读取 `/data/data/*/files`），支持 AiCode、AiVerse、Rikkahub、dsh-Go 等常见目录结构，按应用分组并显示应用图标和技能数量；也可以输入包名手动扫描。导入后的 Skills 可直接使用，无需重新配置。
 - **内置 Skills 包**：内置 48 个 Skills（原包 46 个 + 原有 2 个），覆盖 Android 开发、逆向、Frida、IDA、Flutter、Unity、渗透测试等方向，并为每个技能补充中文说明与 Eta2 适配提示。原包中的「参考」含越狱式提示词，未内置。
-- **对话中注入 Skill**：输入框新增「Skills」按钮，可在对话中途选择一个已启用 Skill，自动插入「先读取 SKILL.md 再执行」的指令，再补充你的任务并发送。
+- **对话中注入 Skill**：输入框新增「Skills」按钮，启动时预加载技能列表；可在对话中途多选已启用 Skill，确认后以标记形式显示，不写入输入文本，发送时作为系统指令要求模型先读取对应 SKILL.md。
 - **Skills 批量管理**：Skills 页面支持全部开启、全部关闭、移除全部用户 Skills；内置 Skill 也可以单独移除，之后可在「已移除」列表恢复。
 - **自定义压缩轮数显示**：自定义轮数时直接显示具体数值，不再显示「自定义…」。
+- **选择本机应用**：输入框「+」菜单新增「应用」，可搜索并选择本机已安装应用（支持 2000+ 应用，后台分批加载名称、按需加载图标），选中后以应用引用附加到对话，包含应用名、包名与 APK 路径。
 - **数据统计**：新增「数据统计」页，包含对话/消息/启动次数、52 周活跃热力图、按 7/30/90 天与全部范围的 Token 用量、趋势图、按模型与来源分布；用量按每次模型请求记录，删除会话不影响历史统计。
 - **Skill 多选标记**：输入框 Skills 按钮支持多选，点击只切换高亮；确认后以标记形式显示在输入框上方，不写入输入文本，发送时作为系统指令要求模型先读取对应 SKILL.md。
 - **跨应用读取修复**：统一 su 路径解析（兼容 Magisk/KernelSU/APatch），Root 请求会等待授权完成再扫描；Skills、Linux rootfs、历史数据库在已知目录为空时自动做有深度限制的兜底扫描。

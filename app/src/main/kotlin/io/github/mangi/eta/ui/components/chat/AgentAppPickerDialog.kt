@@ -1,0 +1,249 @@
+package io.github.mangi.eta.ui.components.chat
+
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.items
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
+import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import io.github.mangi.eta.R
+import io.github.mangi.eta.agent.model.AgentFileReference
+import io.github.mangi.eta.agent.model.AgentFileReferenceKind
+import io.github.mangi.eta.ui.components.ChoiceChip
+import io.github.mangi.eta.ui.components.ListEmptyState
+import io.github.mangi.eta.ui.components.currentGlassOverlayBackdrop
+import java.util.Locale
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.delay
+import kotlinx.coroutines.withContext
+import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
+import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.glass.GlassTextField
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Search
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+
+/** 从本机已安装应用中选择一个，作为对话中的应用引用附件。 */
+@Composable
+internal fun AgentAppPickerDialog(
+    show: Boolean,
+    onDismiss: () -> Unit,
+    onSelect: (AgentFileReference) -> Unit,
+) {
+    val context = LocalContext.current
+    LaunchedEffect(show) {
+        if (show) InstalledAppCatalog.ensureLoaded(context)
+    }
+    GlassDialog(
+        show = show,
+        backdrop = currentGlassOverlayBackdrop(),
+        title = stringResource(R.string.app_picker_title),
+        onDismissRequest = onDismiss,
+    ) {
+        key(show) {
+            AppPickerBody(onDismiss = onDismiss, onSelect = onSelect)
+        }
+    }
+}
+
+@Composable
+private fun AppPickerBody(
+    onDismiss: () -> Unit,
+    onSelect: (AgentFileReference) -> Unit,
+) {
+    val context = LocalContext.current
+    val apps by InstalledAppCatalog.apps.collectAsStateWithLifecycle()
+    val searchState = remember { TextFieldState() }
+    var hideSystem by rememberSaveable { mutableStateOf(false) }
+    var filtered by remember { mutableStateOf(apps) }
+    val query = searchState.text.toString()
+    val colors = MiuixTheme.colorScheme
+
+    LaunchedEffect(apps, query, hideSystem) {
+        if (query.isNotBlank()) delay(120)
+        filtered = withContext(Dispatchers.Default) {
+            filterApps(apps, query, hideSystem)
+        }
+    }
+
+    Column(modifier = Modifier.fillMaxWidth()) {
+        GlassTextField(
+            state = searchState,
+            lineLimits = TextFieldLineLimits.SingleLine,
+            label = stringResource(R.string.app_picker_search),
+            modifier = Modifier.fillMaxWidth(),
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = 8.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            ChoiceChip(
+                text = stringResource(
+                    if (hideSystem) R.string.app_picker_show_system else R.string.app_picker_hide_system,
+                ),
+                selected = hideSystem,
+                onClick = { hideSystem = !hideSystem },
+            )
+            Spacer(modifier = Modifier.width(8.dp))
+            Text(
+                text = stringResource(R.string.app_picker_count, filtered.size),
+                style = MiuixTheme.textStyles.footnote1,
+                color = colors.onSurfaceVariantSummary,
+                maxLines = 1,
+            )
+        }
+        if (apps.isEmpty()) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 32.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                    InfiniteProgressIndicator(size = 22.dp)
+                    Text(
+                        text = stringResource(R.string.app_picker_loading),
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = colors.onSurfaceVariantSummary,
+                        modifier = Modifier.padding(top = 10.dp),
+                    )
+                }
+            }
+        } else {
+            LazyColumn(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .heightIn(max = 420.dp)
+                    .padding(top = 4.dp),
+            ) {
+                if (filtered.isEmpty()) {
+                    item(key = "empty") {
+                        ListEmptyState(
+                            title = stringResource(R.string.app_picker_empty),
+                            icon = MiuixIcons.Symbol.Search,
+                        )
+                    }
+                }
+                items(filtered, key = { it.packageName + "|" + it.apkPath }) { app ->
+                    AppPickerRow(
+                        app = app,
+                        onClick = {
+                            onSelect(
+                                AgentFileReference(
+                                    displayName = app.label,
+                                    absolutePath = app.apkPath,
+                                    kind = AgentFileReferenceKind.App,
+                                    packageName = app.packageName,
+                                ),
+                            )
+                            onDismiss()
+                        },
+                    )
+                }
+            }
+        }
+    }
+}
+
+private fun filterApps(
+    apps: List<InstalledAppInfo>,
+    query: String,
+    hideSystem: Boolean,
+): List<InstalledAppInfo> {
+    val normalized = query.trim().lowercase(Locale.ROOT)
+    return apps.filter { app ->
+        (!hideSystem || !app.isSystem) &&
+            (normalized.isEmpty() || app.searchText.contains(normalized))
+    }
+}
+
+@Composable
+private fun AppPickerRow(
+    app: InstalledAppInfo,
+    onClick: () -> Unit,
+) {
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(RoundedCornerShape(12.dp))
+            .clickable(onClick = onClick)
+            .padding(horizontal = 8.dp, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(12.dp),
+    ) {
+        AppIcon(app = app)
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = app.label,
+                style = MiuixTheme.textStyles.body1,
+                color = MiuixTheme.colorScheme.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = app.packageName,
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+    }
+}
+
+@Composable
+private fun AppIcon(app: InstalledAppInfo) {
+    val context = LocalContext.current
+    val icon by produceState<ImageBitmap?>(initialValue = null, key1 = app.packageName) {
+        value = InstalledAppCatalog.icon(context, app.packageName)
+    }
+    if (icon != null) {
+        Image(
+            bitmap = icon!!,
+            contentDescription = null,
+            modifier = Modifier
+                .size(40.dp)
+                .clip(RoundedCornerShape(11.dp)),
+        )
+    } else {
+        Box(
+            modifier = Modifier
+                .size(40.dp)
+                .clip(RoundedCornerShape(11.dp))
+                .background(MiuixTheme.colorScheme.surfaceContainerHigh),
+        )
+    }
+}

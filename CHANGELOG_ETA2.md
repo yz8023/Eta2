@@ -7,6 +7,13 @@
 - 运行 `./scripts/sync-upstream.sh` 时会先列出上游新增提交，再执行合并。
 - 同步前建议先提交或暂存本地改动，合并后运行一次 Release 构建确认无冲突。
 
+## v4.0.8-eta2（2026-12-14）
+
+- 服务商设置新增「客户端身份」预设：完整覆盖 Codex Desktop/TUI/VSCode/CLI、OpenCode、DeepSeek Harness、ZCode、pi、omp、Cursor、Cline、Roo Code、Kilo Code、Trae、GitHub Copilot、Grok CLI，自动配置 User-Agent、身份请求头与线协议，并生成会话级请求头。
+- 输入框「+」菜单新增「应用」：可搜索选择本机已安装应用，后台分批加载名称、按需加载图标，选中后作为应用引用附加到对话（应用名、包名、APK 路径）。
+- 修复首次进入对话时 Skills 选择器不显示：应用启动即预加载技能列表，不再依赖进入 Skills 页面。
+- Linux 环境导入支持 `rootfs_*` 命名的目录，不再只识别以 `rootfs` 结尾的路径。
+
 ## v4.0.7-eta2（2026-12-14）
 
 - 修复 Skills、Linux 环境、跨应用历史读取误报失败：扫描命令在最后一个候选路径不存在时返回 `exit=1`，现统一以「有输出即成功」判定并修正退出码。

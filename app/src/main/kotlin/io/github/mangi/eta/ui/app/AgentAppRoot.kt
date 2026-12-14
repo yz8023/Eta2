@@ -352,6 +352,8 @@ fun AgentAppRoot(
     var projectDeleteTarget by remember { mutableStateOf<Project?>(null) }
     LaunchedEffect(Unit) {
         agentState.refreshExternalHistorySources()
+        // 对话输入栏的 Skills 胶囊依赖已加载的技能列表；启动时预加载，避免首次进入对话时看不到入口。
+        skills.refreshSkills()
     }
     LaunchedEffect(conversationPaneOpen) {
         if (conversationPaneOpen) agentState.refreshExternalHistorySources()
@@ -1207,6 +1209,7 @@ fun AgentAppRoot(
                             is AgentHomeAction.FilesAttached -> agentState.attachFiles(action.uris)
                             is AgentHomeAction.FolderAttached -> agentState.attachFolder(action.uri)
                             is AgentHomeAction.FilePathAttached -> agentState.attachFilePath(action.path)
+                            is AgentHomeAction.AppAttached -> agentState.attachAppReference(action.reference)
                             is AgentHomeAction.RemoveFileReference ->
                                 agentState.removePendingFileReference(action.id)
                             is AgentHomeAction.EditMessage -> agentState.beginMessageEdit(action.id)

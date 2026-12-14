@@ -116,6 +116,9 @@
   <string name="provider_i18n_no_browser">No available browser found</string>
   <string name="provider_i18n_cannot_open_browser">Could not open browser. Check system settings</string>
   <string name="provider_i18n_custom_headers">Custom headers</string>
+  <string name="provider_client_identity">Client identity</string>
+  <string name="provider_client_identity_summary">Send requests as %1$s</string>
+  <string name="provider_client_identity_default_summary">Use the default Eta identity</string>
   <string name="provider_codex_compat_mode">Codex compatibility mode</string>
   <string name="provider_codex_compat_summary">Adds originator: codex_cli_rs for relays that only accept Codex clients. Use the Responses API.</string>
   <string name="provider_i18n_headers_unset">Not set</string>

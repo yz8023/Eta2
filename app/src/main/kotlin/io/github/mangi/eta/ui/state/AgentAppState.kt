@@ -2752,6 +2752,8 @@ internal class AgentAppState(
 
     fun attachFilePath(path: String) = attachmentController.attachFilePath(path)
 
+    fun attachAppReference(reference: AgentFileReference) = attachmentController.attachAppReference(reference)
+
     fun removePendingFileReference(id: String) = attachmentController.removePendingFileReference(id)
 
     fun acceptSharedContent(request: IncomingShareRequest) = attachmentController.acceptSharedContent(request)

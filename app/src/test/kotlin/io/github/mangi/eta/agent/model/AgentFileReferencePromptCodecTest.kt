@@ -41,6 +41,25 @@ class AgentFileReferencePromptCodecTest {
     }
 
     @Test
+    fun formatAndParse_roundTripsAppReferences() {
+        val reference = AgentFileReference(
+            displayName = "设置",
+            absolutePath = "/data/app/com.android.settings-1/base.apk",
+            kind = AgentFileReferenceKind.App,
+            packageName = "com.android.settings",
+        )
+
+        val formatted = AgentFileReferencePromptCodec.format("分析这个应用", listOf(reference))
+
+        assertTrue(formatted.contains("## [App] 设置 (com.android.settings): /data/app/com.android.settings-1/base.apk"))
+        assertEquals(
+            AgentFileReferencePrompt(request = "分析这个应用", references = listOf(reference)),
+            AgentFileReferencePromptCodec.parse(formatted),
+        )
+        assertTrue(AgentFileReferencePolicy.canSend(listOf(reference), terminalToolsEnabled = false))
+    }
+
+    @Test
     fun format_supportsFileOnlyMessageAndDeduplicatesPaths() {
         val reference = AgentFileReference(
             displayName = "archive.zip",

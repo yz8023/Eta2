@@ -1178,6 +1178,14 @@
   <string name="attachment_file">檔案</string>
   <string name="attachment_folder">資料夾</string>
   <string name="attachment_enter_path">輸入路徑</string>
+  <string name="attachment_app">應用</string>
+  <string name="app_picker_title">選擇應用</string>
+  <string name="app_picker_search">搜尋應用名稱或套件名稱</string>
+  <string name="app_picker_loading">正在讀取應用程式清單…</string>
+  <string name="app_picker_empty">找不到符合的應用程式</string>
+  <string name="app_picker_count">%1$d 個應用程式</string>
+  <string name="app_picker_hide_system">隱藏系統應用程式</string>
+  <string name="app_picker_show_system">顯示系統應用程式</string>
   <string name="attachment_add">新增</string>
   <string name="suggestion_analyze_screen_prompt">擷取螢幕畫面並描述目前內容</string>
   <string name="suggestion_open_wechat_prompt">幫我開啟微信</string>

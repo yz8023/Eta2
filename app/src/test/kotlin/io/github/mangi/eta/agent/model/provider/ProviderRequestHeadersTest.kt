@@ -2,6 +2,7 @@ package io.github.mangi.eta.agent.model.provider
 
 import io.github.mangi.eta.data.model.CustomHeader
 import io.github.mangi.eta.data.model.ProviderAuthModes
+import io.github.mangi.eta.data.model.ProviderClientPreset
 import okhttp3.Headers
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
@@ -111,6 +112,51 @@ class ProviderRequestHeadersTest {
             )
         }.build()
         assertEquals(listOf("custom-affinity"), custom.values("x-session-id"))
+    }
+
+    @Test
+    fun clientPresetAppliesIdentityAndStableSessionHeaders() {
+        val preset = ProviderClientPreset.OPENCODE
+        val headers = ProviderClientPreset.replaceHeaders(emptyList(), preset)
+        assertEquals(preset, ProviderClientPreset.fromHeaders(headers))
+
+        val builder = Headers.Builder()
+        ProviderRequestHeaders.mergeInto(
+            builder, "https://relay.example.com/v1", headers, sessionId = "conversation-1",
+        )
+        val result = builder.build()
+        assertEquals(preset.userAgent, result["User-Agent"])
+        assertEquals("cli", result["x-opencode-client"])
+        assertEquals(
+            java.util.UUID.nameUUIDFromBytes("conversation-1".toByteArray(Charsets.UTF_8)).toString(),
+            result["x-opencode-session"],
+        )
+    }
+
+    @Test
+    fun codexPresetAddsSessionHeaderWithoutSubscriptionAuth() {
+        val headers = ProviderClientPreset.replaceHeaders(emptyList(), ProviderClientPreset.CODEX_CLI)
+        val builder = Headers.Builder()
+        ProviderRequestHeaders.mergeInto(
+            builder, "https://relay.example.com/v1", headers, sessionId = "conversation-2",
+        )
+        val result = builder.build()
+        assertEquals(ProviderClientPreset.CODEX_CLI.userAgent, result["User-Agent"])
+        assertEquals("codex_cli_rs", result["originator"])
+        assertEquals("responses=experimental", result["OpenAI-Beta"])
+        assertEquals("conversation-2", result["session-id"])
+    }
+
+    @Test
+    fun clientPresetSwitchRemovesOldIdentityButKeepsUserHeaders() {
+        val initial = ProviderClientPreset.replaceHeaders(
+            listOf(CustomHeader("X-Custom", "keep-me")),
+            ProviderClientPreset.CLINE,
+        )
+        val switched = ProviderClientPreset.replaceHeaders(initial, ProviderClientPreset.CURSOR)
+        assertEquals(ProviderClientPreset.CURSOR, ProviderClientPreset.fromHeaders(switched))
+        assertTrue(switched.none { it.name.equals("X-Client-Type", ignoreCase = true) })
+        assertEquals("keep-me", switched.first { it.name == "X-Custom" }.value)
     }
 
     @Test

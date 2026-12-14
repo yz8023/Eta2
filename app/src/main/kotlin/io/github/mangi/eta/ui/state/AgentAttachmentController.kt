@@ -149,6 +149,21 @@ internal class AgentAttachmentController(
         }
     }
 
+    fun attachAppReference(reference: AgentFileReference) {
+        val home = currentHomeState()
+        val exists = home.pendingFileReferences.any { it.reference.absolutePath == reference.absolutePath }
+        if (exists) return
+        updateCurrentConversation(
+            home.copy(
+                pendingFileReferences = home.pendingFileReferences + PendingFileReferenceUi(
+                    id = "file-${UUID.randomUUID()}",
+                    reference = reference,
+                ),
+            ),
+            true,
+        )
+    }
+
     fun removePendingFileReference(id: String) {
         val home = currentHomeState()
         updateCurrentConversation(

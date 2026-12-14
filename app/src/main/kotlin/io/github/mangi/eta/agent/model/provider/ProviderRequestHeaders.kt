@@ -3,6 +3,7 @@ package io.github.mangi.eta.agent.model.provider
 import io.github.mangi.eta.data.model.CustomHeader
 import io.github.mangi.eta.agent.auth.CodexOAuth
 import io.github.mangi.eta.data.model.ProviderAuthModes
+import io.github.mangi.eta.data.model.ProviderClientPreset
 import io.github.mangi.eta.data.provider.ProviderConnectionProfile
 import java.util.UUID
 import okhttp3.Headers
@@ -26,8 +27,10 @@ internal object ProviderRequestHeaders {
                 "订阅连接的认证、Cookie 与路由请求头由 Eta 管理，不能自定义覆盖"
             }
         }
+        val preset = ProviderClientPreset.fromHeaders(customHeaders)
         builder.set("User-Agent", "Eta")
         CustomHeaderFilter.mergeInto(builder, customHeaders)
+        applyClientSessionHeaders(builder, preset, sessionId)
         if (profile == ProviderConnectionProfile.XAI_GROK) {
             builder.set("X-XAI-Token-Auth", "xai-grok-cli")
             builder.set("x-grok-client-version", GROK_PROTOCOL_VERSION)
@@ -53,6 +56,37 @@ internal object ProviderRequestHeaders {
                 "x-session-id",
                 UUID.nameUUIDFromBytes(sessionId.toByteArray(Charsets.UTF_8)).toString(),
             )
+        }
+    }
+
+    /** 预设中无法静态保存的会话级请求头按会话生成，保证同一对话复用同一标识。 */
+    private fun applyClientSessionHeaders(
+        builder: Headers.Builder,
+        preset: ProviderClientPreset,
+        sessionId: String,
+    ) {
+        when (preset) {
+            ProviderClientPreset.CODEX_DESKTOP,
+            ProviderClientPreset.CODEX_TUI,
+            ProviderClientPreset.CODEX_VSCODE,
+            ProviderClientPreset.CODEX_CLI -> if (builder["session-id"] == null) {
+                builder.set("session-id", sessionId)
+            }
+            ProviderClientPreset.OPENCODE -> {
+                if (builder["x-opencode-session"] == null) {
+                    builder.set(
+                        "x-opencode-session",
+                        UUID.nameUUIDFromBytes(sessionId.toByteArray(Charsets.UTF_8)).toString(),
+                    )
+                }
+                if (builder["x-opencode-request"] == null) {
+                    builder.set("x-opencode-request", UUID.randomUUID().toString())
+                }
+            }
+            ProviderClientPreset.GITHUB_COPILOT -> if (builder["X-Request-Id"] == null) {
+                builder.set("X-Request-Id", UUID.randomUUID().toString())
+            }
+            else -> Unit
         }
     }
 
