@@ -127,6 +127,7 @@ internal fun AgentAppShell(
     onConversationsMoveToProject: (List<ConversationSummaryUi>, () -> Unit) -> Unit = { _, _ -> },
     onOpenTools: () -> Unit,
     onOpenSkills: () -> Unit,
+    onOpenStats: () -> Unit = {},
     onOpenScheduledTasks: () -> Unit = {},
     onOpenCharacters: () -> Unit,
     onOpenPermissions: () -> Unit,
@@ -248,6 +249,7 @@ internal fun AgentAppShell(
                 onOpenModelProviders = onOpenModelProviders,
                 onOpenTools = onOpenTools,
                 onOpenSkills = onOpenSkills,
+                onOpenStats = onOpenStats,
                 onOpenScheduledTasks = onOpenScheduledTasks,
                 onOpenCharacters = onOpenCharacters,
                 onOpenPermissions = onOpenPermissions,
@@ -574,6 +576,7 @@ private fun titleForRoute(route: AppRoute?): String = when (route) {
     is AppRoute.ImageGenSettings -> stringResource(R.string.image_gen_settings_title)
     is AppRoute.ImageGenGallery -> stringResource(R.string.image_gen_gallery_title)
     is AppRoute.Skills -> stringResource(R.string.route_skills)
+    is AppRoute.Stats -> stringResource(R.string.route_stats)
     is AppRoute.ScheduledTasks -> stringResource(R.string.route_scheduled_tasks)
     is AppRoute.ScheduledTaskDetail -> stringResource(R.string.route_scheduled_task_detail)
     is AppRoute.ScheduledTaskEditor -> stringResource(

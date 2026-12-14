@@ -23,6 +23,12 @@ internal interface ConversationDao : ChunkedTextDao {
     )
     suspend fun conversationIndex(): List<ConversationIndexRow>
 
+    @Query("SELECT COUNT(*) FROM conversations")
+    suspend fun countAllConversations(): Int
+
+    @Query("SELECT COUNT(*) FROM conversation_messages")
+    suspend fun countAllMessages(): Int
+
     @Query("SELECT id, title, created_at, updated_at, is_pinned, project_id FROM conversations")
     suspend fun conversationIdentities(): List<ConversationIdentity>
 

@@ -2,7 +2,7 @@
 
 Eta2 是 [Mangi-11/Eta](https://github.com/Mangi-11/Eta) 的增强分支，包名为 `io.github.mangi.eta2`，可与原版 Eta 同时安装。
 
-当前发布版本：[`v4.0.5-eta2`](https://github.com/yz8023/Eta2/releases/tag/v4.0.5-eta2)
+当前发布版本：[`v4.0.6-eta2`](https://github.com/yz8023/Eta2/releases/tag/v4.0.6-eta2)
 
 ## 主要改动
 
@@ -21,6 +21,9 @@ Eta2 是 [Mangi-11/Eta](https://github.com/Mangi-11/Eta) 的增强分支，包�
 - **对话中注入 Skill**：输入框新增「Skills」按钮，可在对话中途选择一个已启用 Skill，自动插入「先读取 SKILL.md 再执行」的指令，再补充你的任务并发送。
 - **Skills 批量管理**：Skills 页面支持全部开启、全部关闭、移除全部用户 Skills；内置 Skill 也可以单独移除，之后可在「已移除」列表恢复。
 - **自定义压缩轮数显示**：自定义轮数时直接显示具体数值，不再显示「自定义…」。
+- **数据统计**：新增「数据统计」页，包含对话/消息/启动次数、52 周活跃热力图、按 7/30/90 天与全部范围的 Token 用量、趋势图、按模型与来源分布；用量按每次模型请求记录，删除会话不影响历史统计。
+- **Skill 多选标记**：输入框 Skills 按钮支持多选，点击只切换高亮；确认后以标记形式显示在输入框上方，不写入输入文本，发送时作为系统指令要求模型先读取对应 SKILL.md。
+- **跨应用读取修复**：统一 su 路径解析（兼容 Magisk/KernelSU/APatch），Root 请求会等待授权完成再扫描；Skills、Linux rootfs、历史数据库在已知目录为空时自动做有深度限制的兜底扫描。
 
 ## 构建
 

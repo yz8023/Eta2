@@ -55,15 +55,26 @@ internal object ExternalConversationRepository {
     suspend fun sources(context: Context): List<ExternalHistorySource> = withContext(Dispatchers.IO) {
         RootAccess.awaitOrRetryIfPreviouslyGranted(context)
         if (!RootAccess.isGranted) return@withContext emptyList()
-        val result = runCatching {
+        var result = runCatching {
             BoundedRootCommandExecutor(AndroidAgentLogger).use { executor ->
                 executor.execute(
-                    command = "find /data/data/*/databases -maxdepth 1 -type f 2>/dev/null || true",
+                    command = buildDatabaseScanCommand(),
                     timeoutMillis = 10_000L,
                     maxOutputBytes = 256 * 1024,
                 )
             }
         }.getOrNull()
+        if (result?.ok == true && result.stdout.isBlank()) {
+            result = runCatching {
+                BoundedRootCommandExecutor(AndroidAgentLogger).use { executor ->
+                    executor.execute(
+                        command = "find /data/data/*/databases -maxdepth 1 -type f 2>/dev/null || true",
+                        timeoutMillis = 10_000L,
+                        maxOutputBytes = 256 * 1024,
+                    )
+                }
+            }.getOrNull() ?: result
+        }
         val paths = result?.stdout?.takeIf { result.ok }
             ?.lineSequence()
             ?.map(String::trim)
@@ -352,6 +363,19 @@ internal object ExternalConversationRepository {
                 arrayOf(table),
             ).use { it.moveToFirst() }
         }.getOrDefault(false)
+
+    /** 直接枚举各应用的已知数据库名，避免 find 参数差异与全盘遍历。 */
+    private fun buildDatabaseScanCommand(): String {
+        val names = listOf(
+            "eta.db",
+            "aicode_agent_db",
+            "aiverse_agent_db",
+            "rikka_hub",
+            "rikka_hub.db",
+        )
+        val globs = names.joinToString(" ") { "/data/data/*/databases/$it" }
+        return "for f in $globs; do [ -f \"\$f\" ] && echo \"\$f\"; done"
+    }
 
     private fun kindForDatabase(path: String): ExternalHistoryKind? {
         val name = File(path).name

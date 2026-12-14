@@ -12,6 +12,7 @@ data class AgentSkillsUiState(
     val notice: SkillNoticeUi? = null,
     val externalApps: List<ExternalSkillAppUi> = emptyList(),
     val isScanningExternal: Boolean = false,
+    val isRequestingRoot: Boolean = false,
     val externalRootRequired: Boolean = false,
 )
 

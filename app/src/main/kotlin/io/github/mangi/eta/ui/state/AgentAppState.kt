@@ -12,6 +12,7 @@ import androidx.compose.runtime.snapshots.Snapshot
 import io.github.mangi.eta.EtaApp
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.device.RootAccess
+import io.github.mangi.eta.agent.runtime.AgentTokenUsage
 import io.github.mangi.eta.agent.model.AgentFileReference
 import io.github.mangi.eta.agent.model.AgentFileReferencePolicy
 import io.github.mangi.eta.agent.model.AgentFileReferencePromptCodec
@@ -24,6 +25,8 @@ import io.github.mangi.eta.agent.roleplay.RoleplayBinding
 import io.github.mangi.eta.agent.roleplay.RoleplayMessageLink
 import io.github.mangi.eta.agent.roleplay.RoleplayMessageState
 import io.github.mangi.eta.data.repository.ConversationBranchUnavailable
+import io.github.mangi.eta.data.db.EtaDatabase
+import io.github.mangi.eta.data.db.UsageRecordEntity
 import io.github.mangi.eta.data.repository.ExternalConversationRepository
 import io.github.mangi.eta.data.repository.ExternalHistorySource
 import io.github.mangi.eta.data.repository.CharacterRepository
@@ -218,11 +221,16 @@ internal class AgentAppState(
             return conversationTitles[id]?.takeIf(String::isNotBlank)
         }
 
+    /** 记录本轮已经入库的累计用量，UsageReceived 每步都会发累计值，需要按差值入库。 */
+    private val recordedChatUsageByRunRound = HashMap<String, AgentTokenUsage>()
+    private val recordedCompactionOperations = HashSet<String>()
+
     init {
         refreshConversationSummaries()
         observeRuntimeSelection()
         observeDefaultReasoningPreferences()
         observeCharacterUpdates()
+        observeRootForExternalHistory()
         runtimeRecoveryInProgress.set(true)
         scope.launch(Dispatchers.IO) {
             try {
@@ -252,6 +260,17 @@ internal class AgentAppState(
                         refreshConversationModel()
                     }
                 }
+        }
+    }
+
+    /** Root 授权成功后自动重新扫描其他应用的历史来源，避免用户手动返回再进。 */
+    private fun observeRootForExternalHistory() {
+        scope.launch {
+            var wasGranted = RootAccess.isGranted
+            RootAccess.state.collect { state ->
+                if (state.isGranted && !wasGranted) refreshExternalHistorySources()
+                wasGranted = state.isGranted
+            }
         }
     }
 
@@ -1873,18 +1892,40 @@ internal class AgentAppState(
         submitOrQueueCurrentMessage(submittedText = submittedText, immediateInterrupt = true)
     }
 
-    /** 把指定 Skill 作为本轮指令注入输入框，由用户补充任务后发送。 */
-    fun injectSkillIntoInput(skillId: String) {
-        if (!homeState.isConversationLoaded || homeState.messageEdit != null) return
-        val prefix = "请使用 Skill `$skillId` 处理接下来的请求：" +
-            "先调用 skills_read 读取它的 SKILL.md，再严格按技能说明执行。\n"
-        val current = homeState.input
-        if (current.startsWith(prefix)) return
-        homeState = homeState.copy(
-            input = prefix + current,
-            inputSyncVersion = homeState.inputSyncVersion + 1,
-            focusInputOnSync = true,
+    /** 标记本轮要调用的 Skills；只保存在会话状态里，不写入输入框文本。 */
+    fun applySkillSelection(skillIds: List<String>) {
+        if (!homeState.isConversationLoaded) return
+        val selected = skillIds.distinct()
+        updateCurrentConversation(
+            homeState.copy(selectedSkillIds = selected),
+            updateTimestamp = false,
         )
+    }
+
+    fun removeSelectedSkill(skillId: String) {
+        if (!homeState.isConversationLoaded) return
+        updateCurrentConversation(
+            homeState.copy(selectedSkillIds = homeState.selectedSkillIds.filterNot { it == skillId }),
+            updateTimestamp = false,
+        )
+    }
+
+    fun clearSelectedSkills() {
+        if (!homeState.isConversationLoaded) return
+        updateCurrentConversation(
+            homeState.copy(selectedSkillIds = emptyList()),
+            updateTimestamp = false,
+        )
+    }
+
+    /** 发送时把已标记 Skills 作为系统指令附加到本轮配置，模型可直接调用 skills_read。 */
+    private fun skillDirectiveFor(state: AgentChatHomeUiState): String? {
+        val ids = state.selectedSkillIds.filter(String::isNotBlank).distinct()
+        if (ids.isEmpty()) return null
+        return "本轮用户已标记以下 Skills：" +
+            ids.joinToString(", ") { "`$it`" } +
+            "。处理用户请求前，必须先调用 skills_read 读取每个已标记 Skill 的 SKILL.md，" +
+            "并严格按技能说明执行；除非用户明确要求，不要调用未标记的 Skill。"
     }
 
     /** 长按发送键：输入为空时重新发送上一条用户消息，开启新一轮对话。 */
@@ -2562,7 +2603,20 @@ internal class AgentAppState(
                     return@launch
                 }
             }
-            val config = RuntimeConfigRepository.runtimeConfigFor(runModelId)?.copy(
+            val skillDirective = if (operation == AgentRuntimeWire.OP_CHAT && rewriteTargetMessageId == null) {
+                skillDirectiveFor(state)
+            } else {
+                null
+            }
+            val config = RuntimeConfigRepository.runtimeConfigFor(runModelId)?.let { baseConfig ->
+                if (skillDirective.isNullOrBlank()) {
+                    baseConfig
+                } else {
+                    baseConfig.copy(
+                        systemPrompt = (baseConfig.systemPrompt + "\n\n" + skillDirective).trim(),
+                    )
+                }
+            }?.copy(
                 terminalTools = agentBooleanForUi(Prefs.Keys.AGENT_TERMINAL_TOOLS),
                 browserTools = agentBooleanForUi(Prefs.Keys.AGENT_BROWSER_TOOLS),
                 deviceDirectTools = agentBooleanForUi(Prefs.Keys.AGENT_DEVICE_DIRECT_TOOLS),
@@ -2773,6 +2827,13 @@ internal class AgentAppState(
             }
             return
         }
+        if (replayEpochMs == null) {
+            when (event) {
+                is AgentEvent.UsageReceived -> recordChatUsage(runId, event)
+                is AgentEvent.ContextCompaction -> recordCompactionUsage(runId, event)
+                else -> Unit
+            }
+        }
         when (event) {
             is AgentEvent.GuiControlChanged -> {
                 runStore.updateGuiStatus(runId, event.status)
@@ -2795,6 +2856,70 @@ internal class AgentAppState(
         }
     }
 
+    private fun recordChatUsage(runId: String, event: AgentEvent.UsageReceived) {
+        val conversationId = conversationIdForRun(runId) ?: return
+        val conversation = conversationsById[conversationId] ?: return
+        val key = "$runId:${event.round}"
+        val previous = recordedChatUsageByRunRound[key]
+        val usage = event.usage
+        val promptDelta = (usage.inputTokens ?: 0) - (previous?.inputTokens ?: 0)
+        val completionDelta = (usage.outputTokens ?: 0) - (previous?.outputTokens ?: 0)
+        val cachedDelta = (usage.cachedTokens ?: 0) - (previous?.cachedTokens ?: 0)
+        recordedChatUsageByRunRound[key] = usage
+        if (promptDelta <= 0 && completionDelta <= 0 && cachedDelta <= 0) return
+        insertUsageRecord(
+            conversationId = conversationId,
+            modelId = conversation.modelId,
+            source = io.github.mangi.eta.data.db.UsageSource.CHAT,
+            promptTokens = promptDelta,
+            completionTokens = completionDelta,
+            cachedTokens = cachedDelta,
+        )
+    }
+
+    private fun recordCompactionUsage(runId: String, event: AgentEvent.ContextCompaction) {
+        val usage = event.usage ?: return
+        if (usage.isEmpty) return
+        val operationKey = "$runId:${event.operationId}"
+        if (!recordedCompactionOperations.add(operationKey)) return
+        val conversationId = conversationIdForRun(runId) ?: return
+        val conversation = conversationsById[conversationId] ?: return
+        insertUsageRecord(
+            conversationId = conversationId,
+            modelId = conversation.modelId,
+            source = io.github.mangi.eta.data.db.UsageSource.COMPRESSION,
+            promptTokens = usage.inputTokens ?: 0,
+            completionTokens = usage.outputTokens ?: 0,
+            cachedTokens = usage.cachedTokens ?: 0,
+        )
+    }
+
+    private fun insertUsageRecord(
+        conversationId: String,
+        modelId: String?,
+        source: io.github.mangi.eta.data.db.UsageSource,
+        promptTokens: Int,
+        completionTokens: Int,
+        cachedTokens: Int,
+    ) {
+        val providerModel = providers.enabledModel(modelId)
+        val record = UsageRecordEntity(
+            createdAt = System.currentTimeMillis(),
+            source = source.name,
+            providerId = providerModel?.provider?.id,
+            modelId = modelId,
+            modelName = providerModel?.model?.modelId ?: modelId,
+            conversationId = conversationId,
+            promptTokens = promptTokens.coerceAtLeast(0),
+            completionTokens = completionTokens.coerceAtLeast(0),
+            cachedTokens = cachedTokens.coerceAtLeast(0),
+        )
+        scope.launch(Dispatchers.IO) {
+            runCatching { EtaDatabase.get(appContext).usageRecordDao().insert(record) }
+                .onFailure { AndroidAgentLogger.warn("Usage record failed: ${it.message}") }
+        }
+    }
+
     private fun applyRunResult(
         runId: String,
         result: AgentRuntimeWire.RunResult,
@@ -2803,6 +2928,8 @@ internal class AgentAppState(
         flushPendingRunDelta(runId)
         val completedConversationId = conversationIdForRun(runId) ?: return
         if (!runStore.beginSettlement(runId)) return
+        recordedChatUsageByRunRound.keys.removeAll { it.startsWith("$runId:") }
+        recordedCompactionOperations.removeAll { it.startsWith("$runId:") }
         val explicitlyStoppedByUser = runStore.wasStoppedByUser(runId)
         val rewriting = result.operation == AgentRuntimeWire.OP_REWRITE_REPLY || isReplyRewrite(runId)
         if (rewriting) {

@@ -299,6 +299,19 @@ fun AgentSkillsScreen(
                             )
                         }
                     }
+                    if (state.isRequestingRoot) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            InfiniteProgressIndicator(size = 20.dp)
+                            Text(
+                                text = stringResource(R.string.skills_requesting_root),
+                                style = MiuixTheme.textStyles.footnote1,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            )
+                        }
+                    }
                     if (state.externalRootRequired) {
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
@@ -312,13 +325,13 @@ fun AgentSkillsScreen(
                             )
                             TextButton(
                                 text = stringResource(R.string.skills_request_root),
-                                enabled = !operationPending && !state.isScanningExternal,
+                                enabled = !operationPending && !state.isScanningExternal && !state.isRequestingRoot,
                                 onClick = { onAction(AgentSkillsAction.RequestRootAndScanExternalSkills) },
                             )
                         }
                     }
-                    if (!state.isScanningExternal && !state.externalRootRequired &&
-                        state.externalApps.isEmpty()
+                    if (!state.isScanningExternal && !state.isRequestingRoot &&
+                        !state.externalRootRequired && state.externalApps.isEmpty()
                     ) {
                         Text(
                             text = stringResource(R.string.skills_external_not_found),

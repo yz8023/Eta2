@@ -5,6 +5,7 @@ import android.content.pm.PackageManager
 import android.os.Process
 import io.github.mangi.eta.agent.device.BoundedRootCommandExecutor
 import io.github.mangi.eta.agent.device.RootAccess
+import io.github.mangi.eta.agent.device.RootShell
 import io.github.mangi.eta.agent.terminal.LinuxDistribution
 import io.github.mangi.eta.agent.terminal.LinuxExecutionBackend
 import io.github.mangi.eta.agent.terminal.TerminalPrivateStorage
@@ -38,7 +39,7 @@ internal object LinuxEnvironmentImporter {
         val command = "for d in /data/data/*/files/rootfs " +
             "/data/data/*/files/rootfs_* /data/data/*/files/terminal/*/rootfs " +
             "/data/data/*/files/terminal-user/proot/*/rootfs " +
-            "/data/data/*/files/runtime/rootfs; do " +
+            "/data/data/*/files/runtime/rootfs /data/data/*/files/dsh/rootfs; do " +
             "[ -d \"\$d\" ] || continue; " +
             "if [ -f \"\$d/etc/alpine-release\" ] || " +
             "grep -qi '^ID=alpine' \"\$d/etc/os-release\" 2>/dev/null; then " +
@@ -46,7 +47,7 @@ internal object LinuxEnvironmentImporter {
             "elif [ -f \"\$d/etc/debian_version\" ] || " +
             "grep -qi '^ID=debian' \"\$d/etc/os-release\" 2>/dev/null; then " +
             "echo \"\$d|debian\"; fi; done"
-        val output = runCatching {
+        var output = runCatching {
             BoundedRootCommandExecutor(AndroidAgentLogger).use { executor ->
                 executor.execute(
                     command = command,
@@ -55,6 +56,22 @@ internal object LinuxEnvironmentImporter {
                 )
             }
         }.getOrNull()
+        if (output?.ok == true && output.stdout.isBlank()) {
+            output = runCatching {
+                BoundedRootCommandExecutor(AndroidAgentLogger).use { executor ->
+                    executor.execute(
+                        command = "for d in \$(find /data/data/*/files -maxdepth 5 -type d -name rootfs 2>/dev/null); do " +
+                            "[ -d \"\$d\" ] || continue; " +
+                            "if [ -f \"\$d/etc/alpine-release\" ] || grep -qi '^ID=alpine' \"\$d/etc/os-release\" 2>/dev/null; then " +
+                            "echo \"\$d|alpine\"; " +
+                            "elif [ -f \"\$d/etc/debian_version\" ] || grep -qi '^ID=debian' \"\$d/etc/os-release\" 2>/dev/null; then " +
+                            "echo \"\$d|debian\"; fi; done",
+                        timeoutMillis = SCAN_TIMEOUT_MILLIS,
+                        maxOutputBytes = 256 * 1024,
+                    )
+                }
+            }.getOrNull() ?: output
+        }
         if (output == null || !output.ok) return@withContext emptyList()
         val ownPackage = context.packageName
         output.stdout.lineSequence()
@@ -101,9 +118,8 @@ internal object LinuxEnvironmentImporter {
                 append("restorecon -R '").append(escape(destination.absolutePath))
                 append("' 2>/dev/null || true")
             }
-            val process = ProcessBuilder("su", "-c", script)
-                .redirectErrorStream(true)
-                .start()
+            val process = RootShell.start(script, redirectErrorStream = true)
+                ?: error("su unavailable")
             val output = StringBuilder()
             val reader = Thread {
                 runCatching {

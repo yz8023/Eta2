@@ -31,13 +31,8 @@ internal class BoundedRootCommandExecutor(
         if (closed.get()) return Result.failed("ROOT_EXECUTOR_CLOSED")
         if (!rootAvailable()) return Result.failed("ROOT_REQUIRED")
         val envelope = RootCommandEnvelope(command)
-        val process = runCatching {
-            ProcessBuilder("su", "-c", envelope.script)
-                .redirectErrorStream(false)
-                .start()
-        }.getOrElse {
-            return Result.failed("ROOT_UNAVAILABLE")
-        }
+        val process = RootShell.start(envelope.script)
+            ?: return Result.failed("ROOT_UNAVAILABLE")
         if (!activeProcesses.add(process) || closed.get()) {
             terminate(process)
             return Result.failed("ROOT_EXECUTOR_CLOSED")

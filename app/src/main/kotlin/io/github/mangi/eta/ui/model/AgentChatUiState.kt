@@ -41,6 +41,8 @@ internal data class AgentChatUiState(
     val conversationCharacterId: String? = null,
     val conversationCharacterName: String? = null,
     val conversationCharacterAvatarPath: String? = null,
+    /** 对话中途标记的 Skills；发送时作为系统指令注入，不写入输入框文本。 */
+    val selectedSkillIds: List<String> = emptyList(),
 ) {
     val canCompactContext: Boolean get() = !isStreaming && messageEdit == null && history.any {
         !it.contextSummary && (it.role == "assistant" || it.role == "tool")

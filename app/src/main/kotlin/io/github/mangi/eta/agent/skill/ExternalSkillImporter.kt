@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import io.github.mangi.eta.agent.device.BoundedRootCommandExecutor
 import io.github.mangi.eta.agent.device.RootAccess
+import io.github.mangi.eta.agent.device.RootShell
 import io.github.mangi.eta.core.AndroidAgentLogger
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -53,12 +54,8 @@ internal object ExternalSkillImporter {
         // - dsh-Go: files/runtime/rootfs/root/.dsh/skills
         // - Eta: files/skills
         // 统一从 files 向下扫描，避免只支持某一种目录结构。
-        val command = if (targetPackage == null) {
-            "find /data/data/*/files -maxdepth 9 -type f -name SKILL.md 2>/dev/null || true"
-        } else {
-            "find '/data/data/$targetPackage/files' -maxdepth 9 -type f -name SKILL.md 2>/dev/null || true"
-        }
-        val output = runCatching {
+        val command = buildSkillScanCommand(targetPackage)
+        var output = runCatching {
             BoundedRootCommandExecutor(AndroidAgentLogger).use { executor ->
                 executor.execute(
                     command = command,
@@ -67,8 +64,30 @@ internal object ExternalSkillImporter {
                 )
             }
         }.getOrNull()
+        // 已知目录都没有命中时，再做一次有深度限制的兜底扫描，覆盖二改应用的私有路径。
+        if (output?.ok == true && output.stdout.isBlank() && targetPackage == null) {
+            output = runCatching {
+                BoundedRootCommandExecutor(AndroidAgentLogger).use { executor ->
+                    executor.execute(
+                        command = "find /data/data/*/files -maxdepth 9 -type f -name SKILL.md 2>/dev/null || true",
+                        timeoutMillis = SCAN_TIMEOUT_MILLIS,
+                        maxOutputBytes = 1024 * 1024,
+                    )
+                }
+            }.getOrNull() ?: output
+        }
         if (output == null || !output.ok) {
-            return@withContext ExternalSkillScanOutcome.Failed("scan failed")
+            val detail = output?.let { result ->
+                buildString {
+                    append("exit=").append(result.exitCode)
+                    if (result.timedOut) append(" timeout")
+                    if (result.errorCode.isNotBlank()) append(" code=").append(result.errorCode)
+                    result.stderr.trim().take(240).takeIf(String::isNotBlank)?.let {
+                        append(' ').append(it)
+                    }
+                }
+            } ?: "executor unavailable"
+            return@withContext ExternalSkillScanOutcome.Failed(detail)
         }
         val ownPackage = context.packageName
         val grouped = output.stdout.lineSequence()
@@ -139,11 +158,7 @@ internal object ExternalSkillImporter {
             append(android.os.Process.myUid()).append(" '").append(escape(target.absolutePath)).append("'; ")
             append("restorecon -R '").append(escape(target.absolutePath)).append("' 2>/dev/null || true")
         }
-        val process = runCatching {
-            ProcessBuilder("su", "-c", script)
-                .redirectErrorStream(true)
-                .start()
-        }.getOrNull() ?: return false
+        val process = RootShell.start(script, redirectErrorStream = true) ?: return false
         val output = StringBuilder()
         val reader = thread(isDaemon = true, name = "eta2-skill-import") {
             runCatching {
@@ -163,10 +178,10 @@ internal object ExternalSkillImporter {
                 File(target, "SKILL.md").isFile
             if (!success) {
                 runCatching {
-                    ProcessBuilder("su", "-c", "rm -rf '${escape(target.absolutePath)}'")
-                        .redirectErrorStream(true)
-                        .start()
-                        .waitFor(10, TimeUnit.SECONDS)
+                    RootShell.start(
+                        "rm -rf '${escape(target.absolutePath)}'",
+                        redirectErrorStream = true,
+                    )?.waitFor(10, TimeUnit.SECONDS)
                 }
             }
             success
@@ -184,6 +199,33 @@ internal object ExternalSkillImporter {
     private fun isSafeSkillDirectoryName(name: String): Boolean =
         name.isNotBlank() && name != "." && name != ".." &&
             '/' !in name && '\\' !in name && name.none(Char::isISOControl)
+
+    /**
+     * 用 glob 直接枚举各应用的已知 Skills 目录，不依赖 find 参数兼容性，
+     * 也避免遍历 rootfs 里成千上万个无关文件导致超时。
+     */
+    private fun buildSkillScanCommand(packageName: String?): String {
+        val root = if (packageName == null) "*" else packageName
+        val patterns = listOf(
+            "files/skills/*/SKILL.md",
+            "files/skills/*/*/SKILL.md",
+            "files/aicode/skills/*/SKILL.md",
+            "files/AiVerse/skills/*/SKILL.md",
+            "files/aiverse/skills/*/SKILL.md",
+            "files/rootfs/root/.aicode/skills/*/SKILL.md",
+            "files/rootfs/root/.dsh/skills/*/SKILL.md",
+            "files/rootfs/root/.claude/skills/*/SKILL.md",
+            "files/rootfs/root/.agents/skills/*/SKILL.md",
+            "files/rootfs_*/root/.aicode/skills/*/SKILL.md",
+            "files/rootfs_*/root/.dsh/skills/*/SKILL.md",
+            "files/runtime/rootfs/root/.aicode/skills/*/SKILL.md",
+            "files/runtime/rootfs/root/.dsh/skills/*/SKILL.md",
+            "files/runtime/rootfs/root/.claude/skills/*/SKILL.md",
+            "files/runtime/rootfs/root/.agents/skills/*/SKILL.md",
+        )
+        val globs = patterns.joinToString(" ") { "/data/data/$root/$it" }
+        return "for f in $globs; do [ -f \"\$f\" ] && echo \"\$f\"; done"
+    }
 
     private fun escape(value: String): String = value.replace("'", "'\\''")
 }

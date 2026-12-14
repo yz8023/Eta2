@@ -4,7 +4,6 @@ import android.content.Context
 import android.content.SharedPreferences
 import android.os.SystemClock
 import io.github.mangi.eta.core.AndroidAgentLogger
-import java.io.File
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
@@ -156,10 +155,7 @@ internal object RootAccess {
         }.also { probeJob = it }
     }
 
-    private fun suExists(): Boolean = System.getenv("PATH").orEmpty()
-        .split(File.pathSeparatorChar)
-        .filter(String::isNotBlank)
-        .any { path -> File(path, "su").let { it.isFile && it.canExecute() } }
+    private fun suExists(): Boolean = RootShell.hasSu()
 }
 
 internal fun shouldRequestRoot(explicit: Boolean, attempted: Boolean, wasGranted: Boolean): Boolean =

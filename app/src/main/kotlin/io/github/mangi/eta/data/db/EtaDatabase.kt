@@ -29,8 +29,9 @@ import androidx.room.migration.Migration
         ScheduledTaskRunEntity::class,
         ProjectEntity::class,
         SubagentSessionEntity::class,
+        UsageRecordEntity::class,
     ],
-    version = 36,
+    version = 37,
     exportSchema = false,
 )
 internal abstract class EtaDatabase : RoomDatabase() {
@@ -43,6 +44,7 @@ internal abstract class EtaDatabase : RoomDatabase() {
     abstract fun scheduledTaskDao(): ScheduledTaskDao
     abstract fun projectDao(): ProjectDao
     abstract fun subagentSessionDao(): SubagentSessionDao
+    abstract fun usageRecordDao(): UsageRecordDao
 
     companion object {
         @Volatile
@@ -102,6 +104,7 @@ internal abstract class EtaDatabase : RoomDatabase() {
             MIGRATION_33_34,
             MIGRATION_34_35,
             MIGRATION_35_36,
+            MIGRATION_36_37,
         ) }
 
         /** 打开独立命名的数据库副本，用于读取原版 Eta 数据等场景。 */
@@ -283,6 +286,25 @@ internal abstract class EtaDatabase : RoomDatabase() {
 
         internal val MIGRATION_34_35 = Migration(34, 35) { database ->
             database.execSQL("ALTER TABLE provider_models ADD COLUMN reasoning_field TEXT")
+        }
+
+        internal val MIGRATION_36_37 = Migration(36, 37) { database ->
+            database.execSQL(
+                "CREATE TABLE IF NOT EXISTS usage_record (" +
+                    "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "created_at INTEGER NOT NULL, " +
+                    "source TEXT NOT NULL, " +
+                    "provider_id TEXT, " +
+                    "model_id TEXT, " +
+                    "model_name TEXT, " +
+                    "conversation_id TEXT, " +
+                    "prompt_tokens INTEGER NOT NULL, " +
+                    "completion_tokens INTEGER NOT NULL, " +
+                    "cached_tokens INTEGER NOT NULL)"
+            )
+            database.execSQL(
+                "CREATE INDEX IF NOT EXISTS index_usage_record_created_at ON usage_record (created_at)"
+            )
         }
 
         internal val MIGRATION_35_36 = Migration(35, 36) { database ->

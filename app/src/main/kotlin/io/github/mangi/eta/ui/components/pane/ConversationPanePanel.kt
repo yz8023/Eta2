@@ -44,6 +44,7 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.Stable
 import androidx.compose.runtime.derivedStateOf
@@ -88,6 +89,7 @@ import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import io.github.mangi.eta.R
 import io.github.mangi.eta.ui.model.ConversationPaneUiState
+import io.github.mangi.eta.agent.device.RootAccess
 import io.github.mangi.eta.ui.model.ExternalHistorySourceUi
 import io.github.mangi.eta.ui.model.ConversationSummaryUi
 import io.github.mangi.eta.ui.model.ProjectSummaryUi
@@ -105,6 +107,7 @@ import top.yukonga.miuix.kmp.glass.glassPopupAnchorContent
 import top.yukonga.miuix.kmp.glass.glassPress
 import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
 import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.DigitalStatistics
 import top.yukonga.miuix.kmp.icon.symbol.Add
 import top.yukonga.miuix.kmp.icon.symbol.AddFolder
 import top.yukonga.miuix.kmp.icon.symbol.Bookmark
@@ -193,6 +196,7 @@ internal fun ConversationPanePanel(
     onOpenModelProviders: () -> Unit,
     onOpenTools: () -> Unit,
     onOpenSkills: () -> Unit,
+    onOpenStats: () -> Unit = {},
     onOpenScheduledTasks: () -> Unit = {},
     onOpenCharacters: () -> Unit,
     onOpenPermissions: () -> Unit,
@@ -207,7 +211,7 @@ internal fun ConversationPanePanel(
 ) {
     // 兼容上层接口保留的跳转参数；角色、工具与 Skills 统一收口到设置页。
     @Suppress("UNUSED_VARIABLE")
-    val unusedEntries = activeModelLabel to (onOpenCharacters to (onOpenTools to onOpenSkills))
+    val unusedEntries = activeModelLabel to (onOpenCharacters to (onOpenTools to (onOpenSkills to onOpenStats)))
     // state.conversations 已由 AgentAppState 按标题、预览与消息内容过滤。
     val query = state.searchQuery.trim()
     val isSearching = query.isNotBlank()
@@ -402,6 +406,7 @@ internal fun ConversationPanePanel(
                                         selectionProgress = selectionProgressProvider,
                                         onOpenModelProviders = onOpenModelProviders,
                                         onOpenScheduledTasks = onOpenScheduledTasks,
+                                        onOpenStats = onOpenStats,
                                     )
                                 }
                                 item(key = "pane_history_sources") {
@@ -790,6 +795,8 @@ private fun HistorySourceRow(
     onSelect: (ExternalHistorySourceUi?) -> Unit,
 ) {
     val colors = MiuixTheme.colorScheme
+    val context = LocalContext.current
+    val rootState by RootAccess.state.collectAsState()
     Column(
         modifier = Modifier
             .fillMaxWidth()
@@ -814,6 +821,17 @@ private fun HistorySourceRow(
                     onClick = { onSelect(null) },
                 )
             }
+            if (!rootState.isGranted) {
+                item(key = "history-source-root") {
+                    HistorySourceChip(
+                        label = stringResource(R.string.history_request_root),
+                        packageName = null,
+                        selected = false,
+                        enabled = enabled,
+                        onClick = { RootAccess.request(context) },
+                    )
+                }
+            }
             items(sources, key = { it.id }) { source ->
                 HistorySourceChip(
                     label = source.label,
@@ -836,7 +854,14 @@ private fun HistorySourceChip(
     onClick: () -> Unit,
 ) {
     val colors = MiuixTheme.colorScheme
-    val background = if (selected) colors.primary.copy(alpha = 0.16f) else colors.surfaceContainerHigh
+    val isDark = colors.background.luminance() < 0.5f
+    // 与页面内其他筛选胶囊保持同一套 Monet 语义：未选中柔和半透灰，选中实心 primary。
+    val background = if (selected) {
+        colors.primary
+    } else {
+        colors.onSurface.copy(alpha = if (isDark) 0.09f else 0.059f)
+    }
+    val contentColor = if (selected) colors.onPrimary else colors.onSurfaceSecondary
     Row(
         verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
@@ -852,7 +877,7 @@ private fun HistorySourceChip(
         Text(
             text = label,
             style = MiuixTheme.textStyles.body2,
-            color = if (selected) colors.primary else colors.onSurface.copy(alpha = 0.82f),
+            color = contentColor,
         )
     }
 }
@@ -888,6 +913,7 @@ private fun PaneShortcutsSection(
     selectionProgress: () -> Float,
     onOpenModelProviders: () -> Unit,
     onOpenScheduledTasks: () -> Unit,
+    onOpenStats: () -> Unit,
 ) {
     val colors = MiuixTheme.colorScheme
     val entries = listOf(
@@ -900,6 +926,11 @@ private fun PaneShortcutsSection(
             icon = MiuixIcons.Symbol.Waiting,
             title = stringResource(R.string.route_scheduled_tasks),
             onClick = onOpenScheduledTasks,
+        ),
+        PaneShortcutEntry(
+            icon = MiuixIcons.Symbol.DigitalStatistics,
+            title = stringResource(R.string.route_stats),
+            onClick = onOpenStats,
         ),
     )
 

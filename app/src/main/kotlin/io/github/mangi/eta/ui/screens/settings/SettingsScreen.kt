@@ -573,6 +573,12 @@ private fun SettingsPageContent(
                     holdDownState = selectedRoute.matchesSettingsEntry(AppRoute.Skills),
                 )
                 ArrowPreference(
+                    title = stringResource(R.string.route_stats),
+                    summary = stringResource(R.string.settings_stats_summary),
+                    onClick = { onNavigate(AppRoute.Stats) },
+                    holdDownState = selectedRoute.matchesSettingsEntry(AppRoute.Stats),
+                )
+                ArrowPreference(
                     title = stringResource(R.string.route_mcp_servers),
                     summary = stringResource(R.string.settings_mcp_servers_summary),
                     onClick = { onNavigate(AppRoute.McpServers) },
@@ -916,6 +922,7 @@ private fun AppRoute.settingsMasterEntry(): AppRoute? = when (this) {
     AppRoute.ConversationTitleSettings -> AppRoute.ConversationTitleSettings
     AppRoute.Memory -> AppRoute.Memory
     AppRoute.Skills -> AppRoute.Skills
+    AppRoute.Stats -> AppRoute.Stats
 
     AppRoute.McpServers,
     is AppRoute.McpServerDetail,

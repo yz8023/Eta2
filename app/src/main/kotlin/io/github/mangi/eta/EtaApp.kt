@@ -9,6 +9,7 @@ import io.github.libxposed.service.XposedServiceHelper
 import io.github.mangi.eta.agent.browser.BrowserSessionRegistry
 import io.github.mangi.eta.agent.mcp.server.McpServerHostSettingsRepository
 import io.github.mangi.eta.config.Prefs
+import io.github.mangi.eta.data.repository.StatsRepository
 import io.github.mangi.eta.core.AppStrings
 import java.util.concurrent.CopyOnWriteArraySet
 
@@ -36,6 +37,7 @@ class EtaApp : Application(), XposedServiceHelper.OnServiceListener {
             return
         }
         container = AppContainer(this).also(AppContainer::initialize)
+        StatsRepository.incrementLaunchCount(this)
         McpServerHostSettingsRepository.init(this)
         XposedServiceHelper.registerListener(this)
     }

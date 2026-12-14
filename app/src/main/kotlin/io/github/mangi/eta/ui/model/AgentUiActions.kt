@@ -10,7 +10,9 @@ sealed interface AgentHomeAction {
     data class ReasoningEffortChanged(val effort: ReasoningEffort) : AgentHomeAction
     data class ModelSelected(val modelId: String) : AgentHomeAction
     data class SubmitMessage(val text: String) : AgentHomeAction
-    data class InjectSkill(val skillId: String) : AgentHomeAction
+    data class ApplySkillSelection(val skillIds: List<String>) : AgentHomeAction
+    data class RemoveSelectedSkill(val skillId: String) : AgentHomeAction
+    data object ClearSelectedSkills : AgentHomeAction
     data object ContinueLastTurn : AgentHomeAction
     data class InterruptAndSubmitMessage(val text: String) : AgentHomeAction
     data class SteerQueuedMessage(val id: String) : AgentHomeAction

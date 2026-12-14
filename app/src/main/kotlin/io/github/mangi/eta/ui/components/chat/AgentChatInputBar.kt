@@ -31,11 +31,13 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.shape.CircleShape
@@ -154,7 +156,10 @@ internal fun AgentChatInputBar(
     preserveFollowingMessages: Boolean,
     onReasoningEffortChange: (ReasoningEffort) -> Unit,
     availableSkills: List<SkillItemUi> = emptyList(),
-    onInjectSkill: (String) -> Unit = {},
+    selectedSkillIds: List<String> = emptyList(),
+    onApplySkillSelection: (List<String>) -> Unit = {},
+    onRemoveSelectedSkill: (String) -> Unit = {},
+    onClearSelectedSkills: () -> Unit = {},
     onCompactContext: () -> Unit,
     canCompactContext: Boolean,
     onSubmit: (String) -> Unit,
@@ -260,6 +265,31 @@ internal fun AgentChatInputBar(
                 onSteer = onSteerQueuedMessage,
                 onRecall = { id -> onRecallQueuedMessage(id, textFieldState.text.toString()) },
                 onRemove = onRemoveQueuedMessage,
+                modifier = Modifier.padding(bottom = 8.dp),
+            )
+        }
+        AnimatedVisibility(
+            visible = selectedSkillIds.isNotEmpty(),
+            enter = fadeIn(tween(180)) + expandVertically(
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = Spring.StiffnessMediumLow,
+                ),
+                expandFrom = Alignment.Bottom,
+            ),
+            exit = fadeOut(tween(120)) + shrinkVertically(
+                animationSpec = spring(
+                    dampingRatio = Spring.DampingRatioNoBouncy,
+                    stiffness = Spring.StiffnessMediumLow,
+                ),
+                shrinkTowards = Alignment.Bottom,
+            ),
+        ) {
+            SelectedSkillsStrip(
+                skills = availableSkills,
+                selectedSkillIds = selectedSkillIds,
+                onRemove = onRemoveSelectedSkill,
+                onClear = onClearSelectedSkills,
                 modifier = Modifier.padding(bottom = 8.dp),
             )
         }
@@ -495,10 +525,11 @@ internal fun AgentChatInputBar(
                                 Spacer(modifier = Modifier.width(2.dp))
                                 SkillPickerChip(
                                     skills = availableSkills,
+                                    selectedSkillIds = selectedSkillIds,
                                     enabled = !isStreaming && !isEditingMessage,
                                     glassBackdrop = glassBackdrop,
                                     inputContainerTopPx = inputContainerTopPx,
-                                    onInject = onInjectSkill,
+                                    onApply = onApplySkillSelection,
                                 )
                             }
                         }
@@ -663,12 +694,16 @@ internal fun AgentChatInputBar(
 @Composable
 private fun SkillPickerChip(
     skills: List<SkillItemUi>,
+    selectedSkillIds: List<String>,
     enabled: Boolean,
     glassBackdrop: Backdrop?,
     inputContainerTopPx: Float,
-    onInject: (String) -> Unit,
+    onApply: (List<String>) -> Unit,
 ) {
     var showPopup by remember { mutableStateOf(false) }
+    var pendingSkillIds by remember(selectedSkillIds) {
+        mutableStateOf(selectedSkillIds.toSet())
+    }
     var chipTopPx by remember { mutableFloatStateOf(0f) }
     var chipBottomPx by remember { mutableFloatStateOf(0f) }
     var measuredPopupHeightPx by remember { mutableFloatStateOf(0f) }
@@ -682,9 +717,27 @@ private fun SkillPickerChip(
     val colors = MiuixTheme.colorScheme
     val isDark = colors.surface.luminance() < 0.5f
     val ink = colors.onSurface
-    val contentColor = ink.copy(alpha = if (isDark) 0.58f else 0.54f)
-    val bgColor = ink.copy(alpha = if (isDark) 0.06f else 0.038f)
-    val borderColor = ink.copy(alpha = if (isDark) 0.10f else 0.065f)
+    val active = selectedSkillIds.isNotEmpty()
+    val contentColor = if (active) {
+        colors.primary
+    } else {
+        ink.copy(alpha = if (isDark) 0.58f else 0.54f)
+    }
+    val bgColor = if (active) {
+        colors.primary.copy(alpha = if (isDark) 0.18f else 0.10f)
+    } else {
+        ink.copy(alpha = if (isDark) 0.06f else 0.038f)
+    }
+    val borderColor = if (active) {
+        colors.primary.copy(alpha = if (isDark) 0.30f else 0.22f)
+    } else {
+        ink.copy(alpha = if (isDark) 0.10f else 0.065f)
+    }
+    val chipLabel = if (active) {
+        stringResource(R.string.chat_skills_button_with_count, selectedSkillIds.size)
+    } else {
+        stringResource(R.string.chat_skills_button)
+    }
     val chipContent: @Composable () -> Unit = {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
@@ -695,7 +748,7 @@ private fun SkillPickerChip(
             )
             Spacer(modifier = Modifier.width(5.dp))
             Text(
-                text = stringResource(R.string.chat_skills_button),
+                text = chipLabel,
                 style = MiuixTheme.textStyles.footnote1.copy(
                     fontSize = 12.5.sp,
                     lineHeight = 16.sp,
@@ -709,6 +762,10 @@ private fun SkillPickerChip(
     LaunchedEffect(enabled) {
         if (!enabled) showPopup = false
     }
+    LaunchedEffect(showPopup) {
+        if (showPopup) pendingSkillIds = selectedSkillIds.toSet()
+    }
+    val selectableSkills = remember(skills) { skills.filter { it.enabled && it.installed } }
     Box {
         Row(
             verticalAlignment = Alignment.CenterVertically,
@@ -757,14 +814,98 @@ private fun SkillPickerChip(
                     selected = false,
                     onClick = { },
                 )
-                skills.forEach { skill ->
+                selectableSkills.forEach { skill ->
+                    val isSelected = skill.id in pendingSkillIds
                     GlassPopupItem(
                         text = skill.name,
-                        selected = false,
+                        selected = isSelected,
                         onClick = {
-                            showPopup = false
-                            onInject(skill.id)
+                            // 多选：点击只切换高亮，不关闭弹层。
+                            pendingSkillIds = if (isSelected) {
+                                pendingSkillIds - skill.id
+                            } else {
+                                pendingSkillIds + skill.id
+                            }
                         },
+                    )
+                }
+                GlassPopupItem(
+                    text = stringResource(
+                        R.string.chat_skills_apply_selection,
+                        pendingSkillIds.size,
+                    ),
+                    selected = false,
+                    onClick = {
+                        if (pendingSkillIds.isEmpty()) return@GlassPopupItem
+                        onApply(pendingSkillIds.toList())
+                        showPopup = false
+                    },
+                )
+            }
+        }
+    }
+}
+
+/**
+ * 已标记 Skills 条：只显示标记，不往输入框写任何文本；发送时由系统指令注入。
+ */
+@Composable
+private fun SelectedSkillsStrip(
+    skills: List<SkillItemUi>,
+    selectedSkillIds: List<String>,
+    onRemove: (String) -> Unit,
+    onClear: () -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val colors = MiuixTheme.colorScheme
+    val namesById = remember(skills) { skills.associate { it.id to it.name } }
+    Column(modifier = modifier.fillMaxWidth()) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(
+                text = stringResource(R.string.chat_skills_marked_title, selectedSkillIds.size),
+                style = MiuixTheme.textStyles.footnote1,
+                color = colors.onSurfaceVariantSummary,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = stringResource(R.string.chat_skills_clear),
+                style = MiuixTheme.textStyles.footnote1,
+                color = colors.primary,
+                modifier = Modifier
+                    .clip(CircleShape)
+                    .clickable(onClick = onClear)
+                    .padding(horizontal = 8.dp, vertical = 4.dp),
+            )
+        }
+        Spacer(modifier = Modifier.height(6.dp))
+        LazyRow(horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+            items(selectedSkillIds, key = { it }) { skillId ->
+                Row(
+                    verticalAlignment = Alignment.CenterVertically,
+                    modifier = Modifier
+                        .clip(CircleShape)
+                        .background(colors.primary.copy(alpha = 0.12f))
+                        .padding(start = 10.dp, end = 4.dp, top = 4.dp, bottom = 4.dp),
+                ) {
+                    Text(
+                        text = namesById[skillId] ?: skillId,
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = colors.primary,
+                        maxLines = 1,
+                    )
+                    Spacer(modifier = Modifier.width(2.dp))
+                    Icon(
+                        painter = rememberSymbolPainter(MiuixIcons.Symbol.Close1),
+                        contentDescription = null,
+                        modifier = Modifier
+                            .size(14.dp)
+                            .clip(CircleShape)
+                            .clickable { onRemove(skillId) }
+                            .padding(2.dp),
+                        tint = colors.primary,
                     )
                 }
             }

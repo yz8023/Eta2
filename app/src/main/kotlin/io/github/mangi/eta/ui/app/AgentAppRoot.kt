@@ -128,6 +128,7 @@ import io.github.mangi.eta.ui.screens.projects.ProjectEmptyChatState
 import io.github.mangi.eta.ui.screens.settings.AssistantOverlaySettingsScreen
 import io.github.mangi.eta.ui.screens.settings.ConversationTitleSettingsScreen
 import io.github.mangi.eta.ui.screens.skills.AgentSkillsScreen
+import io.github.mangi.eta.ui.screens.stats.StatsScreen
 import io.github.mangi.eta.ui.screens.subagent.SubagentSettingsScreen
 import io.github.mangi.eta.ui.screens.terminal.LinuxEnvironmentScreen
 import io.github.mangi.eta.ui.screens.terminal.LinuxFilesScreen
@@ -288,6 +289,7 @@ fun AgentAppRoot(
     val appViewModel = viewModel<AgentAppViewModel>(factory = AgentAppViewModel.Factory)
     val agentState = appViewModel.state
     val skills = appViewModel.skills
+    val stats = appViewModel.stats
     val memory = appViewModel.memory
     val permissionHealth = appViewModel.permissionHealth
     val configuration = LocalConfiguration.current
@@ -604,6 +606,7 @@ fun AgentAppRoot(
             },
             onOpenTools = { pushRoute(AppRoute.Tools) },
             onOpenSkills = { pushRoute(AppRoute.Skills) },
+            onOpenStats = { pushRoute(AppRoute.Stats) },
             onOpenScheduledTasks = { pushRoute(AppRoute.ScheduledTasks) },
             onOpenCharacters = { pushRoute(AppRoute.Characters) },
             onOpenPermissions = { pushRoute(AppRoute.Permissions) },
@@ -710,6 +713,14 @@ fun AgentAppRoot(
         }
         secondaryEntry<AppRoute.AssistantOverlaySettings>(swipeDismiss, showTopBarBackButton) {
             AssistantOverlaySettingsScreen(onBack = onPop)
+        }
+        secondaryEntry<AppRoute.Stats>(swipeDismiss, showTopBarBackButton) {
+            LaunchedEffect(Unit) { stats.refresh() }
+            StatsScreen(
+                state = stats.state,
+                onBack = onPop,
+                onRangeChange = stats::setRange,
+            )
         }
         secondaryEntry<AppRoute.Skills>(swipeDismiss, showTopBarBackButton) {
             LaunchedEffect(Unit) {
@@ -1181,7 +1192,9 @@ fun AgentAppRoot(
                             AgentHomeAction.RetryConversationLoad -> agentState.retryConversationLoad()
                             is AgentHomeAction.ModelSelected -> agentState.selectModel(action.modelId)
                             is AgentHomeAction.SubmitMessage -> { requestExecutionNotifications(); agentState.sendCurrentMessage(action.text) }
-                            is AgentHomeAction.InjectSkill -> agentState.injectSkillIntoInput(action.skillId)
+                            is AgentHomeAction.ApplySkillSelection -> agentState.applySkillSelection(action.skillIds)
+                            is AgentHomeAction.RemoveSelectedSkill -> agentState.removeSelectedSkill(action.skillId)
+                            AgentHomeAction.ClearSelectedSkills -> agentState.clearSelectedSkills()
                             is AgentHomeAction.InterruptAndSubmitMessage -> { requestExecutionNotifications(); agentState.interruptAndSendCurrentMessage(action.text) }
                             AgentHomeAction.ContinueLastTurn -> { requestExecutionNotifications(); agentState.continueLastTurn() }
                             is AgentHomeAction.SteerQueuedMessage -> { requestExecutionNotifications(); agentState.steerQueuedMessage(action.id) }
@@ -1926,6 +1939,7 @@ internal fun AppRoute.isSettingsDetailRoute(): Boolean = when (this) {
     AppRoute.ImageGenSettings,
     AppRoute.ImageGenGallery,
     AppRoute.Skills,
+    AppRoute.Stats,
     AppRoute.ScheduledTasks,
     is AppRoute.ScheduledTaskDetail,
     is AppRoute.ScheduledTaskEditor,

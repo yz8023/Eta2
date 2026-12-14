@@ -24,6 +24,7 @@ import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
+import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.atomic.AtomicLong
 
 /** Skills 管理页状态：列表、开关、删除与本地 ZIP 安装的二次确认流程。 */
@@ -248,10 +249,18 @@ internal class AgentSkillsStore(
     }
 
     fun requestRootAndRescan() {
-        RootAccess.request(appContext)
+        if (skillsState.isRequestingRoot) return
+        skillsState = skillsState.copy(isRequestingRoot = true, externalRootRequired = false, notice = null)
+        val probe = RootAccess.request(appContext)
         scope.launch {
-            delay(1_200L)
-            scanExternalSkills(null)
+            try {
+                // 授权弹窗可能停留很久；等待探测结束再扫描，避免在用户点允许之前就判定失败。
+                withTimeoutOrNull(30_000L) { probe.join() }
+                delay(250L)
+                scanExternalSkills(null)
+            } finally {
+                skillsState = skillsState.copy(isRequestingRoot = false)
+            }
         }
     }
 
@@ -287,7 +296,10 @@ internal class AgentSkillsStore(
                         isScanningExternal = false,
                         notice = newSkillNotice(
                             title = appContext.getString(R.string.skills_external_scan_failed),
-                            message = appContext.getString(R.string.skills_external_scan_failed_summary),
+                            message = listOfNotNull(
+                                appContext.getString(R.string.skills_external_scan_failed_summary),
+                                outcome.message,
+                            ).filter(String::isNotBlank).joinToString("\n"),
                             isError = true,
                         ),
                     )
