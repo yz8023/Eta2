@@ -9,6 +9,10 @@
 
 ## v4.0.9-eta2（2026-12-14）
 
+- 恢复旧版「单请求头」兼容预设：新增「Codex CLI 兼容（旧版单请求头）」，只添加 `originator: codex_cli_rs`，保留 Eta 默认 User-Agent，不附带 `OpenAI-Beta` 与 `session-id`；该组合与 v4.0.2 的兼容模式一致（用户实测可用）。
+- 修正 Codex 系列身份：Codex TUI/VSCode/CLI 的 User-Agent 改为真实桌面系统格式（Windows + WindowsTerminal），移除官方 CLI 并不发送的 `OpenAI-Beta` 请求头，避免被中转站判定为伪造客户端。
+- 按真实客户端修正其余身份：DeepSeek Harness 使用 `deepseek-harness/<版本>` 归属 UA；ZCode 补齐 `X-ZCode-App-Version`、`X-ZCode-Agent`、`HTTP-Referer`、`X-Title`；Grok CLI 改为 `grok-shell` 标识并补齐 `x-grok-client-identifier`；OpenCode 补齐 `x-opencode-project`。
+- 旧版 v4.0.8 保存的 Codex CLI 配置会自动识别并迁移，切换预设时清理残留的 `User-Agent` 与 `OpenAI-Beta`。
 - 修复部分 Root 方案（su 合并 stdout/stderr）下已授权命令被误判为「未授权」：Root 确认标记现在同时写入两个流，并从实际出现的流中移除，修复其他应用 Skills、对话记录、Linux 环境全部读取失败的问题。
 - 外部数据扫描扩展到 `/data/user/<id>/<pkg>` 与 `/data/user_de/<id>/<pkg>`，覆盖多用户、分身和二改系统的数据目录。
 - 历史记录来源为空时显示「未发现其他应用」及 Root 诊断信息；Skills 读取失败时显示具体 Root 状态与 su 路径；Linux 导入为空时显示 Root 诊断信息。

@@ -20,36 +20,43 @@ internal enum class ProviderClientPreset(
         userAgent = "Eta",
         headers = emptyList(),
     ),
+    CODEX_COMPAT(
+        id = "codex_compat",
+        displayName = "Codex CLI 兼容（旧版单请求头）",
+        protocol = ApiProtocol.OPENAI_RESPONSES,
+        // 保持 Eta 默认 User-Agent，只携带中转站识别 Codex 客户端所需的最小请求头。
+        userAgent = "",
+        headers = listOf(CustomHeader("originator", "codex_cli_rs")),
+    ),
     CODEX_DESKTOP(
         id = "codex_desktop",
         displayName = "Codex Desktop",
         protocol = ApiProtocol.OPENAI_RESPONSES,
         userAgent = "codex_app/1.2026.0628 (Windows NT 10.0; Win64; x64)",
-        headers = listOf(CustomHeader("Originator", "codex_app")),
+        headers = listOf(CustomHeader("originator", "codex_app")),
     ),
     CODEX_TUI(
         id = "codex_tui",
         displayName = "Codex TUI",
         protocol = ApiProtocol.OPENAI_RESPONSES,
-        userAgent = "codex-tui/0.150.0 (Android 16; arm64-v8a) xterm-256color",
-        headers = listOf(CustomHeader("Originator", "codex-tui")),
+        // 真实 TUI 运行在桌面系统，中转站会校验 UA 的系统与终端特征。
+        userAgent = "codex-tui/0.150.0 (Windows 10.0.19045; x86_64) WindowsTerminal",
+        headers = listOf(CustomHeader("originator", "codex-tui")),
     ),
     CODEX_VSCODE(
         id = "codex_vscode",
         displayName = "Codex VSCode",
         protocol = ApiProtocol.OPENAI_RESPONSES,
-        userAgent = "codex_vscode/0.150.0 (Android 16; arm64-v8a) vscode",
-        headers = listOf(CustomHeader("Originator", "codex_vscode")),
+        userAgent = "codex_vscode/0.150.0 (Windows NT 10.0; Win64; x64) vscode",
+        headers = listOf(CustomHeader("originator", "codex_vscode")),
     ),
     CODEX_CLI(
         id = "codex_cli",
         displayName = "Codex CLI",
         protocol = ApiProtocol.OPENAI_RESPONSES,
-        userAgent = "codex_cli_rs/0.150.0 (Android 16; arm64-v8a) xterm-256color",
-        headers = listOf(
-            CustomHeader("Originator", "codex_cli_rs"),
-            CustomHeader("OpenAI-Beta", "responses=experimental"),
-        ),
+        // 与官方 CLI 的 UA 形状保持一致，避免被中转站判定为伪造客户端。
+        userAgent = "codex_cli_rs/0.150.0 (Windows 10.0.19045; x86_64) WindowsTerminal",
+        headers = listOf(CustomHeader("originator", "codex_cli_rs")),
     ),
     OPENCODE(
         id = "opencode",
@@ -64,20 +71,20 @@ internal enum class ProviderClientPreset(
         id = "deepseek_harness",
         displayName = "DeepSeek Harness",
         protocol = ApiProtocol.OPENAI_CHAT_COMPLETIONS,
-        userAgent = "dsh/1.0.0",
-        headers = listOf(
-            CustomHeader("Originator", "dsh"),
-            CustomHeader("X-Client-Type", "deepseek-harness"),
-        ),
+        // 官方 Harness 的固定归属 UA，服务端按前缀识别。
+        userAgent = "deepseek-harness/1.0.0 (+https://github.com/deepseek-ai/deepseek-harness)",
+        headers = emptyList(),
     ),
     ZCODE(
         id = "zcode",
         displayName = "ZCode",
         protocol = ApiProtocol.OPENAI_CHAT_COMPLETIONS,
-        userAgent = "zcode/4.0.0",
+        userAgent = "ZCode/3.18.0",
         headers = listOf(
-            CustomHeader("Originator", "zcode"),
-            CustomHeader("X-Client-Type", "zcode"),
+            CustomHeader("X-ZCode-App-Version", "3.18.0"),
+            CustomHeader("X-ZCode-Agent", "glm"),
+            CustomHeader("HTTP-Referer", "https://zcode.z.ai"),
+            CustomHeader("X-Title", "Z Code@electron"),
         ),
     ),
     PI(
@@ -85,14 +92,14 @@ internal enum class ProviderClientPreset(
         displayName = "pi",
         protocol = ApiProtocol.OPENAI_CHAT_COMPLETIONS,
         userAgent = "pi-coding-agent/1.0",
-        headers = listOf(CustomHeader("Originator", "pi")),
+        headers = listOf(CustomHeader("originator", "pi")),
     ),
     OMP(
         id = "omp",
         displayName = "omp",
         protocol = ApiProtocol.OPENAI_CHAT_COMPLETIONS,
         userAgent = "omp/1.0.0",
-        headers = listOf(CustomHeader("Originator", "omp")),
+        headers = listOf(CustomHeader("originator", "omp")),
     ),
     CURSOR(
         id = "cursor",
@@ -178,28 +185,42 @@ internal enum class ProviderClientPreset(
         id = "grok_cli",
         displayName = "Grok CLI",
         protocol = ApiProtocol.OPENAI_RESPONSES,
-        userAgent = "grok-cli/1.0.0",
+        userAgent = "grok-shell/1.0.77 (macos; aarch64)",
         headers = listOf(
             CustomHeader("X-XAI-Token-Auth", "xai-grok-cli"),
+            CustomHeader("x-grok-client-identifier", "grok-shell"),
             CustomHeader("x-grok-client-version", "1.0.77"),
         ),
     );
 
     companion object {
-        /** 由预设接管的请求头名称，切换预设时整体替换。 */
+        /** 由预设接管的请求头名称，切换预设时整体替换；OpenAI-Beta 用于清理旧版预设残留。 */
         val managedHeaderNames: Set<String> =
             entries.flatMap { preset -> preset.headers.map { it.name.trim().lowercase() } }
-                .toSet() + "user-agent"
+                .toSet() + setOf("user-agent", "openai-beta")
 
         fun fromId(value: String?): ProviderClientPreset =
             entries.firstOrNull { it.id == value?.trim() } ?: ETA
 
         fun fromHeaders(headers: List<CustomHeader>): ProviderClientPreset {
-            val userAgent = headers.firstOrNull {
-                it.name.trim().equals("User-Agent", ignoreCase = true)
-            }?.value?.trim()
+            val userAgent = headerValue(headers, "User-Agent")
+            val originator = headerValue(headers, "originator")
+            // Codex 系列优先按 originator 识别，兼容旧版保存的 Android UA 配置。
+            when (originator) {
+                "codex_cli_rs" -> return if (userAgent.isNullOrEmpty() || userAgent == ETA.userAgent) {
+                    CODEX_COMPAT
+                } else {
+                    CODEX_CLI
+                }
+                "codex-tui" -> return CODEX_TUI
+                "codex_vscode" -> return CODEX_VSCODE
+                "codex_app" -> return CODEX_DESKTOP
+            }
             if (userAgent.isNullOrEmpty()) return ETA
-            return entries.firstOrNull { it != ETA && it.userAgent == userAgent } ?: ETA
+            return entries.firstOrNull {
+                it != ETA && it.userAgent.isNotBlank() &&
+                    userAgent.startsWith(it.userAgent.substringBefore('/'), ignoreCase = true)
+            } ?: ETA
         }
 
         /** 用指定预设替换旧预设管理的请求头，保留用户手工添加的其它请求头。 */
@@ -209,11 +230,19 @@ internal enum class ProviderClientPreset(
         ): List<CustomHeader> {
             val retained = headers.filterNot { it.name.trim().lowercase() in managedHeaderNames }
             if (preset == ETA) return retained
-            return retained + preset.headers + CustomHeader("User-Agent", preset.userAgent)
+            val identity = retained + preset.headers
+            return if (preset.userAgent.isBlank()) {
+                identity
+            } else {
+                identity + CustomHeader("User-Agent", preset.userAgent)
+            }
         }
 
         /** 切换到非 OpenAI 协议时移除客户端身份，避免把 Codex/Cursor 标识发给其它协议。 */
         fun stripHeaders(headers: List<CustomHeader>): List<CustomHeader> =
             headers.filterNot { it.name.trim().lowercase() in managedHeaderNames }
+
+        private fun headerValue(headers: List<CustomHeader>, name: String): String? =
+            headers.firstOrNull { it.name.trim().equals(name, ignoreCase = true) }?.value?.trim()
     }
 }

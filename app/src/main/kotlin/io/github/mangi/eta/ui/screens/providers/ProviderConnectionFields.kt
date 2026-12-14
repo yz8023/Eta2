@@ -200,10 +200,13 @@ internal fun ProviderConnectionFields(
             ProviderClientPreset.fromHeaders(draft.headers.map { it.header })
         }
         val presets = ProviderClientPreset.entries
-        val presetSummary = if (preset == ProviderClientPreset.ETA) {
-            stringResource(R.string.provider_client_identity_default_summary)
-        } else {
-            stringResource(R.string.provider_client_identity_summary, preset.userAgent)
+        val presetSummary = when {
+            preset == ProviderClientPreset.ETA ->
+                stringResource(R.string.provider_client_identity_default_summary)
+            preset.userAgent.isBlank() ->
+                stringResource(R.string.provider_client_identity_compat_summary)
+            else ->
+                stringResource(R.string.provider_client_identity_summary, preset.userAgent)
         }
         GlassSpinnerPreference(
             title = stringResource(R.string.provider_client_identity),

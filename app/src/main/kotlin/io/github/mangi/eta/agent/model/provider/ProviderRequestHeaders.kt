@@ -73,6 +73,10 @@ internal object ProviderRequestHeaders {
                 builder.set("session-id", sessionId)
             }
             ProviderClientPreset.OPENCODE -> {
+                // 官方 CLI 还会携带项目标识，补齐后更容易被中转站识别为真实客户端。
+                if (builder["x-opencode-project"] == null) {
+                    builder.set("x-opencode-project", "global")
+                }
                 if (builder["x-opencode-session"] == null) {
                     builder.set(
                         "x-opencode-session",
@@ -85,6 +89,17 @@ internal object ProviderRequestHeaders {
             }
             ProviderClientPreset.GITHUB_COPILOT -> if (builder["X-Request-Id"] == null) {
                 builder.set("X-Request-Id", UUID.randomUUID().toString())
+            }
+            ProviderClientPreset.ZCODE -> {
+                if (builder["x-session-id"] == null) {
+                    builder.set("x-session-id", sessionId)
+                }
+                if (builder["x-request-id"] == null) {
+                    builder.set("x-request-id", UUID.randomUUID().toString())
+                }
+                if (builder["x-zcode-trace-id"] == null) {
+                    builder.set("x-zcode-trace-id", UUID.randomUUID().toString().replace("-", ""))
+                }
             }
             else -> Unit
         }

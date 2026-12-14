@@ -143,8 +143,41 @@ class ProviderRequestHeadersTest {
         val result = builder.build()
         assertEquals(ProviderClientPreset.CODEX_CLI.userAgent, result["User-Agent"])
         assertEquals("codex_cli_rs", result["originator"])
-        assertEquals("responses=experimental", result["OpenAI-Beta"])
+        // 官方 CLI 不发送 Beta 头；多余标识会让部分中转站拒绝请求。
+        assertNull(result["OpenAI-Beta"])
         assertEquals("conversation-2", result["session-id"])
+    }
+
+    @Test
+    fun codexCompatPresetRestoresLegacySingleHeaderBehavior() {
+        val headers = ProviderClientPreset.replaceHeaders(emptyList(), ProviderClientPreset.CODEX_COMPAT)
+        assertEquals(ProviderClientPreset.CODEX_COMPAT, ProviderClientPreset.fromHeaders(headers))
+        assertEquals(listOf("originator"), headers.map { it.name.lowercase() })
+
+        val builder = Headers.Builder()
+        ProviderRequestHeaders.mergeInto(
+            builder, "https://relay.example.com/v1", headers, sessionId = "conversation-3",
+        )
+        val result = builder.build()
+        assertEquals("Eta", result["User-Agent"])
+        assertEquals("codex_cli_rs", result["originator"])
+        assertNull(result["OpenAI-Beta"])
+        assertNull(result["session-id"])
+    }
+
+    @Test
+    fun codexCompatIsDetectedFromLegacyHeadersAndStripsCliExtras() {
+        val legacy = listOf(
+            CustomHeader("User-Agent", "codex_cli_rs/0.150.0 (Android 16; arm64-v8a) xterm-256color"),
+            CustomHeader("Originator", "codex_cli_rs"),
+            CustomHeader("OpenAI-Beta", "responses=experimental"),
+        )
+        assertEquals(ProviderClientPreset.CODEX_CLI, ProviderClientPreset.fromHeaders(legacy))
+
+        val switched = ProviderClientPreset.replaceHeaders(legacy, ProviderClientPreset.CODEX_COMPAT)
+        assertEquals(ProviderClientPreset.CODEX_COMPAT, ProviderClientPreset.fromHeaders(switched))
+        assertTrue(switched.none { it.name.equals("User-Agent", ignoreCase = true) })
+        assertTrue(switched.none { it.name.equals("OpenAI-Beta", ignoreCase = true) })
     }
 
     @Test
