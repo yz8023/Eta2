@@ -46,7 +46,7 @@ gh secret set ETA_RELEASE_KEY_PASSWORD
 同一工作流会并行执行 Lint 与单元测试。检查失败不影响 APK 上传，但推送标签时不会创建
 Release 草稿。
 
-非标签构建会在版本名后追加 SemVer 构建元数据 `+<短提交号>`，例如 `Eta-v3.2.0+a1b2c3d.apk`，
+非标签构建会在版本名后追加 SemVer 构建元数据 `+<短提交号>`，例如 `Eta2-v3.2.0+a1b2c3d.apk`，
 用于区分同一版本号下的不同构建；只有标签构建产出不带后缀的正式版本名。Actions Artifact
 需要登录才能下载且到期失效，仅供开发测试，面向用户的分发只使用 GitHub Releases。
 
@@ -65,6 +65,6 @@ git push origin v2.2.2
 
 标签推送后，等待 `Eta Build` 工作流完成，然后：
 
-1. 在仓库的 `Releases` 中打开 `vX.Y.Z` 草稿，确认附件为 `Eta-vX.Y.Z.apk`。
+1. 在仓库的 `Releases` 中打开 `vX.Y.Z` 草稿，确认附件为 `Eta2-vX.Y.Z.apk`。
 2. 改写发布说明。
 3. 检查版本、说明和附件后，由维护者手动发布。
