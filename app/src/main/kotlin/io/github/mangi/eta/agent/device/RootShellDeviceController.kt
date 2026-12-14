@@ -1368,14 +1368,20 @@ internal class RootShellDeviceController(
     private fun runRootProcess(command: String, timeoutSeconds: Long): ProcessBytesResult {
         val envelope = RootCommandEnvelope(command)
         val result = runProcess(timeoutSeconds, envelope.script)
-        val rootOutput = envelope.inspect(result.stderr.decodeToString())
+        val rootOutput = envelope.inspect(
+            result.output.decodeToString(),
+            result.stderr.decodeToString(),
+        )
         val completed = result.exitCode >= 0 && result.stderrComplete && !processSupervisor.isClosing
         if (rootOutput.denied(completed)) {
             RootAccess.markDenied()
             logger.warn("Agent root access outcome=denied code=ROOT_REQUIRED")
             return ProcessBytesResult(-1, ByteArray(0), "ROOT_REQUIRED".toByteArray())
         }
-        return result.copy(stderr = rootOutput.stderr.toByteArray())
+        return result.copy(
+            output = rootOutput.stdout.toByteArray(),
+            stderr = rootOutput.stderr.toByteArray(),
+        )
     }
 
     private fun runProcess(
