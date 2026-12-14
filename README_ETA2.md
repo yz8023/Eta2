@@ -13,11 +13,27 @@ Eta2 是 [Mangi-11/Eta](https://github.com/Mangi-11/Eta) 的增强分支，包�
 
 ## 构建
 
+调试包：
+
 ```bash
 ./gradlew :app:assembleDebug
 ```
 
-输出：`app/build/outputs/apk/debug/Eta2-v<version>-debug.apk`
+Release 包（需要配置签名环境变量）：
+
+```bash
+./gradlew :app:assembleRelease
+```
+
+输出：`app/build/outputs/apk/release/Eta2-v<version>.apk`
+
+## 同步上游更新
+
+```bash
+./scripts/sync-upstream.sh
+```
+
+脚本会拉取 `Mangi-11/Eta` 的 `main` 并合并到当前分支。Eta2 自己新增的功能会保留；如果上游修改了同一处代码，Git 会提示冲突，解决后提交即可。`rerere` 已启用，重复出现的同类冲突会复用之前的解决方案。
 
 ## 说明
 
