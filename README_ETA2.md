@@ -2,7 +2,7 @@
 
 Eta2 是 [Mangi-11/Eta](https://github.com/Mangi-11/Eta) 的增强分支，包名为 `io.github.mangi.eta2`，可与原版 Eta 同时安装。
 
-当前发布版本：[`v4.0.9-eta2`](https://github.com/yz8023/Eta2/releases/tag/v4.0.9-eta2)
+当前发布版本：[`v4.0.10-eta2`](https://github.com/yz8023/Eta2/releases/tag/v4.0.10-eta2)
 
 ## 主要改动
 
@@ -13,7 +13,7 @@ Eta2 是 [Mangi-11/Eta](https://github.com/Mangi-11/Eta) 的增强分支，包�
 - **原版 Eta 对话同步**：有 Root 时可从原版 Eta 导入对话列表、消息和上下文快照，同步后自动刷新界面。
 - **跨应用历史与 Linux 环境导入**：历史记录来源支持 AiCode、AiVerse、Rikkahub 的数据库；Linux 环境导入支持 `files/rootfs`、`files/rootfs_*`、`files/runtime/rootfs` 等常见 rootfs 位置，并自动识别 Alpine/Debian。
 - **对话 ID 续聊**：历史对话长按菜单可「复制对话 ID」；在任意对话输入 `@<对话ID>` 可直接打开该对话，`@<对话ID> 你的消息` 会留在当前对话，由 `conversation_history` 工具按分页读取被引用对话，避免整段历史占用上下文。
-- **新建续聊**：历史对话长按「新建续聊」，会在同一项目下创建新对话并自动填入 `@<对话ID>`，直接继续原会话，省去复制 ID、新建对话、粘贴 ID 的步骤。
+- **新建续聊**：历史对话长按「新建续聊」，会关闭侧栏、回到首页，在同一项目下创建新对话并自动填入 `@<对话ID>`，直接继续原会话，省去复制 ID、新建对话、粘贴 ID 的步骤。
 - **长按继续新一轮**：输入框为空且不在生成时，长按发送按钮会重新发送上一条用户消息，开启新一轮对话。
 - **熄屏保活**：设置中新增「熄屏保活」开关（默认开启）。对话运行期间持有部分唤醒锁，降低熄屏后任务被系统中断的概率；任务结束或服务销毁时自动释放。
 - **从其他 AI 应用导入 Skills**：Skills 页面会自动扫描已安装应用中的 `SKILL.md`（需 Root 读取 `/data/data/*/files`），支持 AiCode、AiVerse、Rikkahub、dsh-Go 等常见目录结构，按应用分组并显示应用图标和技能数量；也可以输入包名手动扫描。导入后的 Skills 可直接使用，无需重新配置。

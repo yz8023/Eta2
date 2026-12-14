@@ -684,6 +684,7 @@
     <string name="model_err_http_quota">模型接口额度或计费受限（HTTP %1$d），请检查服务商账户。</string>
     <string name="model_err_http_400">模型请求参数无效（HTTP 400），请检查模型配置。</string>
     <string name="model_err_http_401">模型接口认证失败（HTTP 401），请检查 API Key。</string>
+    <string name="model_err_account_inactive">模型账号未激活或已被停用，请检查服务商账户状态。</string>
     <string name="model_err_http_403">模型接口拒绝访问（HTTP 403），请检查账户与模型权限。</string>
     <string name="model_err_http_404">模型接口或模型不存在（HTTP 404），请检查接口地址与模型名称。</string>
     <string name="model_err_http_429">模型接口暂时限流（HTTP 429）。</string>

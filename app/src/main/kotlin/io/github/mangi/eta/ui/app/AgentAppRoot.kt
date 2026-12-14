@@ -498,6 +498,14 @@ fun AgentAppRoot(
         conversationPaneOpen = false
     }
 
+    fun continueInNewConversation(conversationId: String) {
+        focusManager.clearFocus()
+        agentState.createConversationContinuing(conversationId)
+        settingsDetailStack.clear()
+        navigator.popToHome()
+        conversationPaneOpen = false
+    }
+
     fun removeConversationFromProject(conversation: ConversationSummaryUi) {
         agentState.moveConversationsToProject(listOf(conversation.id), null)
         Toast.makeText(
@@ -540,7 +548,7 @@ fun AgentAppRoot(
             onOpenBrowser = { openConversationBrowser() },
             onSelectConversation = { conversationId -> selectConversation(conversationId) },
             onContinueInNewConversation = { conversationId ->
-                agentState.createConversationContinuing(conversationId)
+                continueInNewConversation(conversationId)
             },
             onConversationTogglePin = { conversation ->
                 agentState.toggleConversationPin(conversation.id)

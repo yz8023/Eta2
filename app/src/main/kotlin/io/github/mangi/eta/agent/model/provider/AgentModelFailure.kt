@@ -40,6 +40,7 @@ internal class AgentModelFailure(
                 false,
                 AppStrings.get(R.string.model_err_context_overflow, "模型上下文超过容量限制。"),
             )
+            accountStatusFailure(error)?.let { return it }
             val permanent = isPermanent(error, body)
             if (status == 400 && includeParameterDetails && !permanent) {
                 ProviderParameterDiagnostics.describe(error)?.let { details ->
@@ -54,23 +55,25 @@ internal class AgentModelFailure(
                     )
                 }
             }
+            val baseMessage = if (permanent) {
+                AppStrings.get(
+                    R.string.model_err_http_quota,
+                    "模型接口额度或计费受限（HTTP %1\$d），请检查服务商账户。",
+                    status,
+                )
+            } else when (status) {
+                400 -> AppStrings.get(R.string.model_err_http_400, "模型请求参数无效（HTTP 400），请检查模型配置。")
+                401 -> AppStrings.get(R.string.model_err_http_401, "模型接口认证失败（HTTP 401），请检查 API Key。")
+                403 -> AppStrings.get(R.string.model_err_http_403, "模型接口拒绝访问（HTTP 403），请检查账户与模型权限。")
+                404 -> AppStrings.get(R.string.model_err_http_404, "模型接口或模型不存在（HTTP 404），请检查接口地址与模型名称。")
+                429 -> AppStrings.get(R.string.model_err_http_429, "模型接口暂时限流（HTTP 429）。")
+                else -> AppStrings.get(R.string.model_err_http_other, "模型接口返回 HTTP %1\$d", status)
+            }
             return AgentModelFailure(
                 code = "HTTP_$status",
                 retryable = status in transientStatus && !permanent,
-                message = if (permanent) {
-                    AppStrings.get(
-                        R.string.model_err_http_quota,
-                        "模型接口额度或计费受限（HTTP %1\$d），请检查服务商账户。",
-                        status,
-                    )
-                } else when (status) {
-                    400 -> AppStrings.get(R.string.model_err_http_400, "模型请求参数无效（HTTP 400），请检查模型配置。")
-                    401 -> AppStrings.get(R.string.model_err_http_401, "模型接口认证失败（HTTP 401），请检查 API Key。")
-                    403 -> AppStrings.get(R.string.model_err_http_403, "模型接口拒绝访问（HTTP 403），请检查账户与模型权限。")
-                    404 -> AppStrings.get(R.string.model_err_http_404, "模型接口或模型不存在（HTTP 404），请检查接口地址与模型名称。")
-                    429 -> AppStrings.get(R.string.model_err_http_429, "模型接口暂时限流（HTTP 429）。")
-                    else -> AppStrings.get(R.string.model_err_http_other, "模型接口返回 HTTP %1\$d", status)
-                },
+                // 400 的参数诊断已单独脱敏；其余状态附带结构化错误码，避免只显示“HTTP 429”而看不到原因。
+                message = if (status == 400) baseMessage else appendDetail(baseMessage, providerDetail(error)),
             )
         }
 
@@ -152,8 +155,55 @@ internal class AgentModelFailure(
         }
 
         private fun isPermanent(error: JSONObject?, body: String): Boolean =
-            error?.optString("code") in permanentCodes || error?.optString("type") in permanentCodes ||
-                listOf("insufficient_quota", "quota exceeded", "out of budget", "billing", "usage limit")
-                    .any { body.contains(it, ignoreCase = true) }
+            error?.optString("code")?.lowercase() in permanentCodes ||
+                error?.optString("type")?.lowercase() in permanentCodes ||
+                listOf(
+                    "insufficient_quota", "quota exceeded", "out of budget", "billing", "usage limit",
+                    "额度", "余额不足", "配额",
+                ).any { body.contains(it, ignoreCase = true) }
+
+        /** 账号停用类错误单独归类，避免被当成普通 401/403 只提示检查 Key。 */
+        private fun accountStatusFailure(error: JSONObject?): AgentModelFailure? {
+            val code = error?.optString("code").orEmpty()
+            val inactive = listOf(
+                "USER_INACTIVE", "ACCOUNT_INACTIVE", "USER_SUSPENDED",
+                "ACCOUNT_DISABLED", "ACCOUNT_DEACTIVATED",
+            ).any { code.equals(it, ignoreCase = true) }
+            if (!inactive) return null
+            return AgentModelFailure(
+                "ACCOUNT_INACTIVE",
+                false,
+                appendDetail(
+                    AppStrings.get(
+                        R.string.model_err_account_inactive,
+                        "模型账号未激活或已被停用，请检查服务商账户状态。",
+                    ),
+                    providerDetail(error),
+                ),
+            )
+        }
+
+        /** 只提取结构化字段，不回显响应正文，避免把请求内容泄露到错误提示里。 */
+        private fun providerDetail(error: JSONObject?): String {
+            error ?: return ""
+            val code = error.optString("code").trim()
+            val type = error.optString("type").trim()
+            val status = error.optString("status").trim()
+            return listOfNotNull(
+                code.takeIf { it.isNotBlank() && it.length <= 64 }?.let { "code=$it" },
+                type.takeIf { it.isNotBlank() && it.length <= 64 && it != code }?.let { "type=$it" },
+                status.takeIf { it.isNotBlank() && it.length <= 64 && it != code && it != type }
+                    ?.let { "status=$it" },
+            ).joinToString(", ")
+        }
+
+        private fun appendDetail(message: String, detail: String): String {
+            if (detail.isBlank() || message.contains(detail)) return message
+            return if (message.endsWith("。")) {
+                message.dropLast(1) + "（$detail）。"
+            } else {
+                "$message（$detail）"
+            }
+        }
     }
 }

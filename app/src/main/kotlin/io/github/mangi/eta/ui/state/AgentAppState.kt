@@ -1499,11 +1499,14 @@ internal class AgentAppState(
 
     /** 新建一个对话，并在输入框预填 @旧对话ID，发送后由 conversation_history 工具续接旧会话。 */
     fun createConversationContinuing(conversationId: String) {
-        if (conversationsById[conversationId] == null) return
+        if (conversationId.isBlank()) return
+        // createConversation 会把 inputSyncVersion 重置为 0；沿用旧版本递增，避免与输入框
+        // 已同步的版本号相同而导致预填内容没有写进文本框。
+        val previousSyncVersion = homeState.inputSyncVersion
         createConversation(projectId = conversationProjectIds[conversationId])
         homeState = homeState.copy(
             input = "@$conversationId ",
-            inputSyncVersion = homeState.inputSyncVersion + 1,
+            inputSyncVersion = previousSyncVersion + 1,
             focusInputOnSync = true,
         )
     }

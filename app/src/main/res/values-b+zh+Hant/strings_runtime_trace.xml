@@ -684,6 +684,7 @@
     <string name="model_err_http_quota">模型介面額度或計費受限（HTTP %1$d），請檢查供應商帳號。</string>
     <string name="model_err_http_400">模型請求參數無效（HTTP 400），請檢查模型設定。</string>
     <string name="model_err_http_401">模型介面驗證失敗（HTTP 401），請檢查 API Key。</string>
+    <string name="model_err_account_inactive">模型帳號未啟用或已被停用，請檢查服務商帳戶狀態。</string>
     <string name="model_err_http_403">模型介面拒絕存取（HTTP 403），請檢查帳號與模型權限。</string>
     <string name="model_err_http_404">模型介面或模型不存在（HTTP 404），請檢查介面位址與模型名稱。</string>
     <string name="model_err_http_429">模型介面暫時限流（HTTP 429）。</string>

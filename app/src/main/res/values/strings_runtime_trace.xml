@@ -743,6 +743,7 @@
     <string name="model_err_http_quota">Model API quota or billing limit reached (HTTP %1$d). Check your provider account.</string>
     <string name="model_err_http_400">Invalid model request parameters (HTTP 400). Check the model configuration.</string>
     <string name="model_err_http_401">Model API authentication failed (HTTP 401). Check your API key.</string>
+    <string name="model_err_account_inactive">Model account is inactive or suspended. Check the provider account status.</string>
     <string name="model_err_http_403">Model API access denied (HTTP 403). Check your account and model permissions.</string>
     <string name="model_err_http_404">Model API endpoint or model not found (HTTP 404). Check the API URL and model name.</string>
     <string name="model_err_http_429">Model API is temporarily rate-limited (HTTP 429).</string>
