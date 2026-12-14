@@ -1497,18 +1497,53 @@ internal class AgentAppState(
         persistConversations()
     }
 
-    /** 新建一个对话，并在输入框预填 @旧对话ID，发送后由 conversation_history 工具续接旧会话。 */
+    /**
+     * 新建一条真实对话并自动发送续聊请求：消息中引用旧对话 ID，由 conversation_history
+     * 工具读取旧会话后继续执行，省去复制 ID、新建对话、粘贴 ID 的全部步骤。
+     */
     fun createConversationContinuing(conversationId: String) {
         if (conversationId.isBlank()) return
-        // createConversation 会把 inputSyncVersion 重置为 0；沿用旧版本递增，避免与输入框
-        // 已同步的版本号相同而导致预填内容没有写进文本框。
         val previousSyncVersion = homeState.inputSyncVersion
-        createConversation(projectId = conversationProjectIds[conversationId])
-        homeState = homeState.copy(
-            input = "@$conversationId ",
+        val sourceTitle = conversationTitles[conversationId].orEmpty()
+            .ifBlank { appContext.getString(R.string.conversation_unnamed) }
+        val projectId = conversationProjectIds[conversationId]
+            ?.takeIf { id -> projects.any { it.id == id } }
+        val newId = newConversationId()
+        val now = System.currentTimeMillis()
+        val title = appContext.getString(R.string.conversation_continue_title, sourceTitle)
+        conversationSelectionVersion += 1
+        cancelHistoryPageLoad()
+        conversationSelectionJob?.cancel()
+        isLoadingConversation = false
+        conversationLoadFailed = false
+        if (homeState.messageEdit != null) cancelMessageEdit()
+        attachmentController.invalidatePendingOwner()
+        currentDraftReasoningCustomized = false
+        selectedConversationId = newId
+        draftProjectId = null
+        conversationTitles = conversationTitles + (newId to title)
+        conversationUpdatedAt = conversationUpdatedAt + (newId to now)
+        if (projectId != null) {
+            conversationProjectIds = conversationProjectIds + (newId to projectId)
+        }
+        val prompt = "@$conversationId " + appContext.getString(R.string.conversation_continue_prompt)
+        val state = emptyChatState(defaultReasoningEffort()).copy(
+            input = prompt,
             inputSyncVersion = previousSyncVersion + 1,
             focusInputOnSync = true,
         )
+        conversationsById = conversationsById + (newId to state)
+        homeState = state
+        refreshConversationModel()
+        conversationPaneState = conversationPaneState.copy(
+            selectedConversationId = newId,
+            activeProjectId = projectId,
+            searchQuery = "",
+        )
+        refreshConversationSummaries()
+        persistConversations()
+        // 直接发起续聊请求；新对话已经落盘，即使请求失败也会保留在历史列表中。
+        submitOrQueueCurrentMessage(submittedText = null, immediateInterrupt = false)
     }
 
     fun createProject(

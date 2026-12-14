@@ -204,6 +204,8 @@
   <string name="appearance_progressive_blur">漸進模糊</string>
   <string name="appearance_progressive_blur_summary">關閉可提升流暢度</string>
   <string name="conversation_unnamed">新對話</string>
+  <string name="conversation_continue_title">續聊：%1$s</string>
+  <string name="conversation_continue_prompt">請讀取該對話並繼續上次的任務。</string>
   <string name="conversation_loading">正在載入對話…</string>
   <string name="conversation_load_failed">對話載入失敗</string>
   <string name="conversation_retry_earlier_messages">載入失敗，點按重試</string>

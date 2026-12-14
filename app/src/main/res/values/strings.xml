@@ -204,6 +204,8 @@
   <string name="appearance_progressive_blur">Progressive blur</string>
   <string name="appearance_progressive_blur_summary">Disable for smoother performance</string>
   <string name="conversation_unnamed">New conversation</string>
+  <string name="conversation_continue_title">Continue: %1$s</string>
+  <string name="conversation_continue_prompt">Please read the referenced conversation and continue the previous task.</string>
   <string name="conversation_loading">Loading conversation…</string>
   <string name="conversation_load_failed">Failed to load conversation</string>
   <string name="conversation_retry_earlier_messages">Load failed. Tap to retry</string>
