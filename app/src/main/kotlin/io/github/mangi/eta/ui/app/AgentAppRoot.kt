@@ -535,6 +535,9 @@ fun AgentAppRoot(
             onOpenTerminal = { openTerminal(currentProject) },
             onOpenBrowser = { openConversationBrowser() },
             onSelectConversation = { conversationId -> selectConversation(conversationId) },
+            onContinueInNewConversation = { conversationId ->
+                agentState.createConversationContinuing(conversationId)
+            },
             onConversationTogglePin = { conversation ->
                 agentState.toggleConversationPin(conversation.id)
             },
@@ -711,6 +714,7 @@ fun AgentAppRoot(
         secondaryEntry<AppRoute.Skills>(swipeDismiss, showTopBarBackButton) {
             LaunchedEffect(Unit) {
                 skills.refreshSkills()
+                skills.scanExternalSkills(null)
             }
             AgentSkillsScreen(
                 state = skills.skillsState,
@@ -724,6 +728,8 @@ fun AgentAppRoot(
                         is AgentSkillsAction.ToggleSkill -> skills.toggleSkill(action.skillId, action.enabled)
                         is AgentSkillsAction.DeleteSkill -> skills.deleteSkill(action.skillId)
                         is AgentSkillsAction.ReinstallBuiltin -> skills.reinstallBuiltin(action.skillId)
+                        is AgentSkillsAction.ScanExternalSkills -> skills.scanExternalSkills(action.packageName)
+                        is AgentSkillsAction.ImportExternalSkills -> skills.importExternalSkills(action.packageName)
                     }
                 },
             )

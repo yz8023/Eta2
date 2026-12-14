@@ -1,0 +1,5 @@
+upstream=Mangi-11/Eta
+branch=main
+commit=437ffbd0c34a101f1dcfbee8e5e05de16d46d9d6
+version=Eta 4.0.1
+synced_at=2026-12-13

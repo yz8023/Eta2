@@ -1,0 +1,179 @@
+package io.github.mangi.eta.agent.skill
+
+import android.content.Context
+import android.content.pm.PackageManager
+import io.github.mangi.eta.agent.device.BoundedRootCommandExecutor
+import io.github.mangi.eta.agent.device.RootAccess
+import io.github.mangi.eta.core.AndroidAgentLogger
+import java.io.File
+import java.util.concurrent.TimeUnit
+import kotlin.concurrent.thread
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
+
+internal data class ExternalSkillApp(
+    val packageName: String,
+    val appLabel: String,
+    val skillDirectories: List<String>,
+) {
+    val skillNames: List<String>
+        get() = skillDirectories.map { File(it).name }
+}
+
+internal sealed interface ExternalSkillScanOutcome {
+    data class Success(val apps: List<ExternalSkillApp>) : ExternalSkillScanOutcome
+    data object RootRequired : ExternalSkillScanOutcome
+    data class Failed(val message: String?) : ExternalSkillScanOutcome
+}
+
+internal data class ExternalSkillImportResult(
+    val imported: List<String>,
+    val skipped: List<String>,
+)
+
+/** 通过 Root 读取其他 AI 应用私有目录中的 SKILL.md，并复制到 Eta2 的 skills 目录。 */
+internal object ExternalSkillImporter {
+    private const val SCAN_TIMEOUT_MILLIS = 20_000L
+    private const val IMPORT_TIMEOUT_SECONDS = 180L
+    private val PACKAGE_PATTERN = Regex("^[A-Za-z0-9_]+(?:\\.[A-Za-z0-9_]+)+$")
+    private val SKILL_DIR_NAME_PATTERN = Regex("^[A-Za-z0-9._-]+$")
+
+    suspend fun scan(
+        context: Context,
+        packageName: String? = null,
+    ): ExternalSkillScanOutcome = withContext(Dispatchers.IO) {
+        if (!RootAccess.isGranted) return@withContext ExternalSkillScanOutcome.RootRequired
+        val targetPackage = packageName?.trim()?.takeIf(String::isNotBlank)
+        if (targetPackage != null && !PACKAGE_PATTERN.matches(targetPackage)) {
+            return@withContext ExternalSkillScanOutcome.Failed("invalid package name")
+        }
+        val command = if (targetPackage == null) {
+            "find /data/data/*/files -maxdepth 6 -type f -name SKILL.md 2>/dev/null || true"
+        } else {
+            "find '/data/data/$targetPackage/files' -maxdepth 6 -type f -name SKILL.md 2>/dev/null || true"
+        }
+        val output = runCatching {
+            BoundedRootCommandExecutor(AndroidAgentLogger).use { executor ->
+                executor.execute(
+                    command = command,
+                    timeoutMillis = SCAN_TIMEOUT_MILLIS,
+                    maxOutputBytes = 1024 * 1024,
+                )
+            }
+        }.getOrNull()
+        if (output == null || !output.ok) {
+            return@withContext ExternalSkillScanOutcome.Failed("scan failed")
+        }
+        val ownPackage = context.packageName
+        val grouped = output.stdout.lineSequence()
+            .map(String::trim)
+            .filter { it.startsWith("/data/data/") && it.endsWith("/SKILL.md") }
+            .mapNotNull { path ->
+                val skillDirectory = path.removeSuffix("/SKILL.md")
+                val sourcePackage = path.removePrefix("/data/data/").substringBefore('/')
+                if (sourcePackage.isBlank() || sourcePackage == ownPackage) return@mapNotNull null
+                if (!skillDirectory.startsWith("/data/data/$sourcePackage/files/")) return@mapNotNull null
+                sourcePackage to skillDirectory
+            }
+            .groupBy({ it.first }, { it.second })
+        val apps = grouped.map { (sourcePackage, directories) ->
+            ExternalSkillApp(
+                packageName = sourcePackage,
+                appLabel = appLabel(context, sourcePackage),
+                skillDirectories = directories.distinct().sorted(),
+            )
+        }.sortedBy { it.appLabel.lowercase() }
+        ExternalSkillScanOutcome.Success(apps)
+    }
+
+    suspend fun import(
+        context: Context,
+        packageName: String,
+    ): Result<ExternalSkillImportResult> = withContext(Dispatchers.IO) {
+        if (!RootAccess.isGranted) {
+            return@withContext Result.failure(IllegalStateException("root required"))
+        }
+        val cleanPackage = packageName.trim()
+        if (!PACKAGE_PATTERN.matches(cleanPackage)) {
+            return@withContext Result.failure(IllegalArgumentException("invalid package name"))
+        }
+        val scanOutcome = scan(context, cleanPackage)
+        val app = (scanOutcome as? ExternalSkillScanOutcome.Success)?.apps
+            ?.firstOrNull { it.packageName == cleanPackage }
+            ?: return@withContext Result.failure(IllegalStateException("no skills found"))
+        val skillsRoot = SkillRuntime.skillsRoot(context)
+        if (!skillsRoot.exists() && !skillsRoot.mkdirs()) {
+            return@withContext Result.failure(IllegalStateException("skills directory unavailable"))
+        }
+        val imported = mutableListOf<String>()
+        val skipped = mutableListOf<String>()
+        app.skillDirectories.forEach { sourceDirectory ->
+            val directoryName = File(sourceDirectory).name
+            if (!SKILL_DIR_NAME_PATTERN.matches(directoryName)) {
+                skipped += directoryName
+                return@forEach
+            }
+            val targetDirectory = File(skillsRoot, directoryName)
+            if (targetDirectory.exists()) {
+                skipped += directoryName
+                return@forEach
+            }
+            val copied = copySkillDirectory(sourceDirectory, targetDirectory)
+            if (copied) imported += directoryName else skipped += directoryName
+        }
+        Result.success(ExternalSkillImportResult(imported, skipped))
+    }
+
+    private fun copySkillDirectory(source: String, target: File): Boolean {
+        val script = buildString {
+            append("set -e; mkdir -p '").append(escape(target.absolutePath)).append("' && ")
+            append("cp -rL '").append(escape(source)).append("/.' '")
+            append(escape(target.absolutePath)).append("/' && ")
+            append("chown -R ").append(android.os.Process.myUid()).append(':')
+            append(android.os.Process.myUid()).append(" '").append(escape(target.absolutePath)).append("'; ")
+            append("restorecon -R '").append(escape(target.absolutePath)).append("' 2>/dev/null || true")
+        }
+        val process = runCatching {
+            ProcessBuilder("su", "-c", script)
+                .redirectErrorStream(true)
+                .start()
+        }.getOrNull() ?: return false
+        val output = StringBuilder()
+        val reader = thread(isDaemon = true, name = "eta2-skill-import") {
+            runCatching {
+                process.inputStream.bufferedReader().useLines { lines ->
+                    lines.forEach { line ->
+                        synchronized(output) {
+                            if (output.length < 8_192) output.append(line).append('\n')
+                        }
+                    }
+                }
+            }
+        }
+        return try {
+            val finished = process.waitFor(IMPORT_TIMEOUT_SECONDS, TimeUnit.SECONDS)
+            val success = finished &&
+                process.exitValue() == 0 &&
+                File(target, "SKILL.md").isFile
+            if (!success) {
+                runCatching {
+                    ProcessBuilder("su", "-c", "rm -rf '${escape(target.absolutePath)}'")
+                        .redirectErrorStream(true)
+                        .start()
+                        .waitFor(10, TimeUnit.SECONDS)
+                }
+            }
+            success
+        } finally {
+            runCatching { process.destroy() }
+            reader.join(1_000)
+        }
+    }
+
+    private fun appLabel(context: Context, packageName: String): String = runCatching {
+        val info = context.packageManager.getApplicationInfo(packageName, 0)
+        context.packageManager.getApplicationLabel(info).toString()
+    }.getOrNull()?.takeIf(String::isNotBlank) ?: packageName
+
+    private fun escape(value: String): String = value.replace("'", "'\\''")
+}

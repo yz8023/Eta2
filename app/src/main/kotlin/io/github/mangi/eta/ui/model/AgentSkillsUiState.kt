@@ -10,6 +10,17 @@ data class AgentSkillsUiState(
     val busySkillId: String? = null,
     val replacement: SkillReplacementUi? = null,
     val notice: SkillNoticeUi? = null,
+    val externalApps: List<ExternalSkillAppUi> = emptyList(),
+    val isScanningExternal: Boolean = false,
+    val externalRootRequired: Boolean = false,
+)
+
+@Immutable
+data class ExternalSkillAppUi(
+    val packageName: String,
+    val appLabel: String,
+    val skillCount: Int,
+    val skillNames: List<String>,
 )
 
 @Immutable

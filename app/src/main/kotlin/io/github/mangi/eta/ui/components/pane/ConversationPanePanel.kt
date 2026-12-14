@@ -113,6 +113,7 @@ import top.yukonga.miuix.kmp.icon.symbol.Edit
 import top.yukonga.miuix.kmp.icon.symbol.ExpandList
 import top.yukonga.miuix.kmp.icon.symbol.Folder
 import top.yukonga.miuix.kmp.icon.symbol.More
+import top.yukonga.miuix.kmp.icon.symbol.NewMessage
 import top.yukonga.miuix.kmp.icon.symbol.MoveFile
 import top.yukonga.miuix.kmp.icon.symbol.MultiSelect
 import top.yukonga.miuix.kmp.icon.symbol.Processor
@@ -169,6 +170,7 @@ internal fun ConversationPanePanel(
     onSearchChange: (String) -> Unit,
     onNewConversation: () -> Unit,
     onConversationSelected: (String) -> Unit,
+    onContinueInNewConversation: (String) -> Unit = {},
     onConversationTogglePin: (ConversationSummaryUi) -> Unit,
     onConversationRename: (ConversationSummaryUi) -> Unit,
     onConversationExport: (ConversationSummaryUi) -> Unit,
@@ -429,6 +431,9 @@ internal fun ConversationPanePanel(
                                         ConversationHistoryRow(
                                             conversation = conversation,
                                             isCurrentConversation = conversation.id == state.selectedConversationId,
+                                            onContinueInNewConversation = {
+                                                onContinueInNewConversation(conversation.id)
+                                            },
                                             showProjectBadge = isSearching || conversation.projectName != null,
                                             selectionMode = selectionMode,
                                             keepSelectionSlot = isSelectionTransitionActive,
@@ -574,6 +579,9 @@ internal fun ConversationPanePanel(
                                                         ConversationHistoryRow(
                                                             conversation = conversation,
                                                             isCurrentConversation = conversation.id == state.selectedConversationId,
+                                                            onContinueInNewConversation = {
+                                                                onContinueInNewConversation(conversation.id)
+                                                            },
                                                             showProjectBadge = false,
                                                             leadingIndent = ProjectChildIndent,
                                                             selectionMode = selectionMode,
@@ -1358,6 +1366,7 @@ private fun ConversationHistoryRow(
     checked: Boolean,
     backdrop: Backdrop?,
     onClick: () -> Unit,
+    onContinueInNewConversation: () -> Unit = {},
     onTogglePin: () -> Unit,
     onRename: () -> Unit,
     onMoveToProject: () -> Unit,
@@ -1605,6 +1614,14 @@ private fun ConversationHistoryRow(
                         context.getString(R.string.conversation_id_copied),
                         Toast.LENGTH_SHORT,
                     ).show()
+                },
+            )
+            GlassPopupItem(
+                text = stringResource(R.string.action_continue_in_new_conversation),
+                icon = rememberSymbolVector(MiuixIcons.Symbol.NewMessage),
+                onClick = {
+                    showActionMenu = false
+                    onContinueInNewConversation()
                 },
             )
             GlassPopupItem(

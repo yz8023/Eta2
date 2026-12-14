@@ -1477,6 +1477,17 @@ internal class AgentAppState(
         persistConversations()
     }
 
+    /** 新建一个对话，并在输入框预填 @旧对话ID，发送后由 conversation_history 工具续接旧会话。 */
+    fun createConversationContinuing(conversationId: String) {
+        if (conversationsById[conversationId] == null) return
+        createConversation(projectId = conversationProjectIds[conversationId])
+        homeState = homeState.copy(
+            input = "@$conversationId ",
+            inputSyncVersion = homeState.inputSyncVersion + 1,
+            focusInputOnSync = true,
+        )
+    }
+
     fun createProject(
         name: String,
         instructions: String = "",

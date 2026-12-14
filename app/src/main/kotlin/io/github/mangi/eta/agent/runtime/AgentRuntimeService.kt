@@ -87,6 +87,7 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
     @Volatile private var lastGuiOwnerRunId: String? = null
     private var displayedRun: RuntimeRunRegistry.Run? = null
     private var screenWakeLock: PowerManager.WakeLock? = null
+    private var cpuWakeLock: PowerManager.WakeLock? = null
     private var localPrefsListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
 
     internal val overlayHost by lazy {
@@ -117,7 +118,9 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
         overlayHost.attach()
         Prefs.localAgentPreferences()?.let { prefs ->
             val listener = SharedPreferences.OnSharedPreferenceChangeListener { _, key ->
-                if (key == Prefs.Keys.AGENT_KEEP_SCREEN_ON_ENABLED) {
+                if (key == Prefs.Keys.AGENT_KEEP_SCREEN_ON_ENABLED ||
+                    key == Prefs.Keys.AGENT_SCREEN_OFF_KEEP_ALIVE_ENABLED
+                ) {
                     mainHandler.post(::updateKeepScreenOn)
                 }
             }
@@ -173,6 +176,7 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
         }
         localPrefsListener = null
         setKeepScreenOn(false)
+        setCpuKeepAlive(false)
         runs.all().forEach { run ->
             run.releaseIncoming()
             run.session.cancel(
@@ -1040,14 +1044,13 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
     }
 
     private fun updateKeepScreenOn() {
-        val enabled = !destroyed &&
-            Prefs.isEnabled(Prefs.Keys.AGENT_KEEP_SCREEN_ON_ENABLED) &&
-            runs.all().any { run ->
-                !run.session.isTerminal &&
-                    !run.session.controller.isCancelled &&
-                    !run.session.controller.isPaused
-            }
-        setKeepScreenOn(enabled)
+        val hasActiveRun = !destroyed && runs.all().any { run ->
+            !run.session.isTerminal &&
+                !run.session.controller.isCancelled &&
+                !run.session.controller.isPaused
+        }
+        setKeepScreenOn(hasActiveRun && Prefs.isEnabled(Prefs.Keys.AGENT_KEEP_SCREEN_ON_ENABLED))
+        setCpuKeepAlive(hasActiveRun && Prefs.isEnabled(Prefs.Keys.AGENT_SCREEN_OFF_KEEP_ALIVE_ENABLED))
     }
 
     private fun applyGuiControlState(guiState: GuiControlCoordinator.State) {
@@ -1154,6 +1157,24 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
         return AgentExternalArchivePayload.from(handoff.payload)
             ?.adapterPayload
             ?.let(ScheduledTaskRunContext::fromAdapterPayload)
+    }
+
+    @SuppressLint("WakelockTimeout")
+    private fun setCpuKeepAlive(enabled: Boolean) {
+        if (enabled) {
+            val wakeLock = cpuWakeLock ?: runCatching {
+                getSystemService(PowerManager::class.java)
+                    ?.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, CPU_WAKE_LOCK_TAG)
+                    ?.apply { setReferenceCounted(false) }
+            }.getOrNull()?.also { cpuWakeLock = it }
+            if (wakeLock != null && !wakeLock.isHeld) {
+                runCatching { wakeLock.acquire() }
+            }
+        } else {
+            cpuWakeLock?.let { wakeLock ->
+                if (wakeLock.isHeld) runCatching { wakeLock.release() }
+            }
+        }
     }
 
     @SuppressLint("WakelockTimeout")
@@ -1308,6 +1329,7 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
 
         private const val ACTION_KEEP_ALIVE = "io.github.mangi.eta.agent.runtime.KEEP_ALIVE"
         private const val WAKE_LOCK_TAG = "Eta:AgentRun"
+        private const val CPU_WAKE_LOCK_TAG = "Eta2:ScreenOffRunKeepAlive"
         private const val LEGACY_STOPPED_ERROR = "已停止"
         private const val SYNTHETIC_STOPPED_ERROR = "eta_status:stopped"
         private const val HIDE_DELAY_MS = 2_500L

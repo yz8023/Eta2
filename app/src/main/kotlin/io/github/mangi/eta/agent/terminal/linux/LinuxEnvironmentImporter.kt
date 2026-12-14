@@ -33,7 +33,7 @@ internal object LinuxEnvironmentImporter {
             BoundedRootCommandExecutor(AndroidAgentLogger).use { executor ->
                 executor.execute(
                     command = "ls -d /data/data/*/files/terminal/*/rootfs " +
-                        "/data/data/*/files/terminal-user/proot/*/rootfs 2>/dev/null",
+                        "/data/data/*/files/terminal-user/proot/*/rootfs 2>/dev/null || true",
                     timeoutMillis = SCAN_TIMEOUT_MILLIS,
                     maxOutputBytes = 256 * 1024,
                 )

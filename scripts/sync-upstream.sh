@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# 一键同步上游 Eta 更新；本地新增内容会保留，若上游改动同一处会提示冲突。
+# 一键同步上游 Eta 更新；Eta2 自己新增的内容会保留。
 set -euo pipefail
 
 cd "$(dirname "$0")/.."
@@ -10,6 +10,20 @@ fi
 
 git config rerere.enabled true
 git fetch upstream
+
+echo "上游新增提交："
+git log --oneline HEAD..upstream/main || true
+
 git merge --no-edit upstream/main
 
-echo "上游同步完成。如有冲突，解决后执行 git add -A && git commit。"
+UPSTREAM_COMMIT="$(git rev-parse upstream/main)"
+cat > UPSTREAM_BASE <<BASE
+upstream=Mangi-11/Eta
+branch=main
+commit=$UPSTREAM_COMMIT
+version=$(git describe --tags --abbrev=0 upstream/main 2>/dev/null || echo unknown)
+synced_at=$(date +%F)
+BASE
+
+echo "同步完成，当前上游基线：$UPSTREAM_COMMIT"
+echo "如有冲突，请解决后执行 git add -A && git commit。"

@@ -7,7 +7,10 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
 import io.github.mangi.eta.R
+import io.github.mangi.eta.agent.skill.ExternalSkillImporter
+import io.github.mangi.eta.agent.skill.ExternalSkillScanOutcome
 import io.github.mangi.eta.agent.skill.SkillRuntime
+import io.github.mangi.eta.ui.model.ExternalSkillAppUi
 import io.github.mangi.eta.ui.model.AgentSkillsUiState
 import io.github.mangi.eta.ui.model.SkillItemUi
 import io.github.mangi.eta.ui.model.SkillNoticeUi
@@ -176,6 +179,81 @@ internal class AgentSkillsStore(
             expectedReplacementId = null,
             expectedArchiveSha256 = null,
         )
+    }
+
+    fun scanExternalSkills(packageName: String?) {
+        if (skillsState.isImporting || skillsState.busySkillId != null) return
+        skillsState = skillsState.copy(
+            isScanningExternal = true,
+            externalRootRequired = false,
+            notice = null,
+        )
+        scope.launch(Dispatchers.IO) {
+            val outcome = ExternalSkillImporter.scan(appContext, packageName)
+            withContext(Dispatchers.Main) {
+                skillsState = when (outcome) {
+                    is ExternalSkillScanOutcome.Success -> skillsState.copy(
+                        isScanningExternal = false,
+                        externalRootRequired = false,
+                        externalApps = outcome.apps.map { app ->
+                            ExternalSkillAppUi(
+                                packageName = app.packageName,
+                                appLabel = app.appLabel,
+                                skillCount = app.skillDirectories.size,
+                                skillNames = app.skillNames,
+                            )
+                        },
+                    )
+                    ExternalSkillScanOutcome.RootRequired -> skillsState.copy(
+                        isScanningExternal = false,
+                        externalRootRequired = true,
+                        externalApps = emptyList(),
+                    )
+                    is ExternalSkillScanOutcome.Failed -> skillsState.copy(
+                        isScanningExternal = false,
+                        notice = newSkillNotice(
+                            title = appContext.getString(R.string.skills_external_scan_failed),
+                            message = appContext.getString(R.string.skills_external_scan_failed_summary),
+                            isError = true,
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    fun importExternalSkills(packageName: String) {
+        if (skillsState.isImporting || skillsState.busySkillId != null) return
+        skillsState = skillsState.copy(isImporting = true, notice = null)
+        scope.launch(Dispatchers.IO) {
+            val result = ExternalSkillImporter.import(appContext, packageName)
+            withContext(Dispatchers.Main) {
+                skillsState = skillsState.copy(
+                    isImporting = false,
+                    notice = result.fold(
+                        onSuccess = { imported ->
+                            newSkillNotice(
+                                title = appContext.getString(R.string.skills_external_imported),
+                                message = appContext.getString(
+                                    R.string.skills_external_imported_summary,
+                                    imported.imported.size,
+                                    imported.skipped.size,
+                                ),
+                                isError = false,
+                            )
+                        },
+                        onFailure = {
+                            newSkillNotice(
+                                title = appContext.getString(R.string.skills_external_import_failed),
+                                message = appContext.getString(R.string.skills_external_import_failed_summary),
+                                isError = true,
+                            )
+                        },
+                    ),
+                )
+                if (result.isSuccess) refreshSkills()
+            }
+        }
     }
 
     fun confirmSkillZipReplacement() {

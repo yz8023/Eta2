@@ -1,10 +1,21 @@
 package io.github.mangi.eta.ui.screens.skills
 
+import android.graphics.Bitmap
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
+import androidx.compose.foundation.Image
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
@@ -13,8 +24,12 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import io.github.mangi.eta.R
 import io.github.mangi.eta.ui.components.DialogActions
 import io.github.mangi.eta.ui.components.ListEmptyState
@@ -22,6 +37,7 @@ import io.github.mangi.eta.ui.components.ScaffoldPage
 import io.github.mangi.eta.ui.components.currentGlassOverlayBackdrop
 import io.github.mangi.eta.ui.model.AgentSkillsAction
 import io.github.mangi.eta.ui.model.AgentSkillsUiState
+import io.github.mangi.eta.ui.model.ExternalSkillAppUi
 import io.github.mangi.eta.ui.model.SkillItemUi
 import io.github.mangi.eta.ui.model.canDeleteUserSkill
 import top.yukonga.miuix.kmp.basic.BasicComponent
@@ -33,6 +49,7 @@ import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDialogButton
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
+import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Compress
 import top.yukonga.miuix.kmp.preference.ArrowPreference
@@ -67,6 +84,7 @@ fun AgentSkillsScreen(
         )
     }
 
+    val packageState = remember { TextFieldState() }
     val installed = state.skills.filter { it.installed }
     val builtinInstalled = installed.filter { it.source == "builtin" }
     val userInstalled = installed.filter { it.canDeleteUserSkill }
@@ -172,6 +190,91 @@ fun AgentSkillsScreen(
             }
         }
 
+        item(key = "external-import") {
+            SmallTitle(stringResource(R.string.skills_import_from_other_apps))
+            Card(
+                modifier = Modifier
+                    .padding(horizontal = 12.dp)
+                    .padding(bottom = 12.dp),
+            ) {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 16.dp, vertical = 14.dp),
+                    verticalArrangement = Arrangement.spacedBy(12.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.skills_import_from_other_apps_summary),
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        GlassTextField(
+                            state = packageState,
+                            lineLimits = TextFieldLineLimits.SingleLine,
+                            label = stringResource(R.string.skills_external_package_hint),
+                            enabled = !operationPending && !state.isScanningExternal,
+                            modifier = Modifier.weight(1f),
+                        )
+                        Spacer(Modifier.width(8.dp))
+                        TextButton(
+                            text = stringResource(R.string.skills_scan),
+                            enabled = !operationPending && !state.isScanningExternal,
+                            onClick = {
+                                val packageName = packageState.text.toString().trim()
+                                onAction(
+                                    AgentSkillsAction.ScanExternalSkills(
+                                        packageName.takeIf(String::isNotBlank),
+                                    ),
+                                )
+                            },
+                        )
+                    }
+                    if (state.isScanningExternal) {
+                        Row(
+                            verticalAlignment = Alignment.CenterVertically,
+                            horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        ) {
+                            InfiniteProgressIndicator(size = 20.dp)
+                            Text(
+                                text = stringResource(R.string.skills_external_scanning),
+                                style = MiuixTheme.textStyles.footnote1,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                            )
+                        }
+                    }
+                    if (state.externalRootRequired) {
+                        Text(
+                            text = stringResource(R.string.skills_external_root_required),
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = MiuixTheme.colorScheme.error,
+                        )
+                    }
+                    if (!state.isScanningExternal && !state.externalRootRequired &&
+                        state.externalApps.isEmpty()
+                    ) {
+                        Text(
+                            text = stringResource(R.string.skills_external_not_found),
+                            style = MiuixTheme.textStyles.footnote1,
+                            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        )
+                    }
+                    state.externalApps.forEach { app ->
+                        ExternalSkillAppRow(
+                            app = app,
+                            enabled = !operationPending && !state.isScanningExternal,
+                            onImport = {
+                                onAction(AgentSkillsAction.ImportExternalSkills(app.packageName))
+                            },
+                        )
+                    }
+                }
+            }
+        }
+
         if (builtinInstalled.isNotEmpty()) {
             item(key = "builtin") {
                 SmallTitle(stringResource(R.string.ui_built_in_skills_1ceedf))
@@ -269,5 +372,67 @@ fun AgentSkillsScreen(
                 )
             }
         }
+    }
+}
+
+@Composable
+private fun ExternalSkillAppRow(
+    app: ExternalSkillAppUi,
+    enabled: Boolean,
+    onImport: () -> Unit,
+) {
+    Row(
+        modifier = Modifier.fillMaxWidth(),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        ExternalSkillAppIcon(packageName = app.packageName)
+        Spacer(Modifier.width(10.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = app.appLabel,
+                style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = app.packageName,
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+            Text(
+                text = stringResource(R.string.skills_external_count, app.skillCount),
+                style = MiuixTheme.textStyles.footnote1.copy(fontSize = 12.sp),
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+        }
+        TextButton(
+            text = stringResource(R.string.skills_import),
+            enabled = enabled,
+            onClick = onImport,
+        )
+    }
+}
+
+@Composable
+private fun ExternalSkillAppIcon(packageName: String) {
+    val context = LocalContext.current
+    val icon = remember(packageName) {
+        runCatching {
+            val drawable = context.packageManager.getApplicationIcon(packageName)
+            val size = 96
+            val bitmap = Bitmap.createBitmap(size, size, Bitmap.Config.ARGB_8888)
+            val canvas = android.graphics.Canvas(bitmap)
+            drawable.setBounds(0, 0, size, size)
+            drawable.draw(canvas)
+            bitmap.asImageBitmap()
+        }.getOrNull()
+    }
+    if (icon != null) {
+        Image(
+            bitmap = icon,
+            contentDescription = null,
+            modifier = Modifier
+                .size(40.dp)
+                .clip(CircleShape),
+        )
     }
 }

@@ -655,6 +655,14 @@ private fun SettingsPageContent(
                     key = Prefs.Keys.AGENT_KEEP_SCREEN_ON_ENABLED,
                     history = enhancementHistory,
                 )
+                SwitchPref(
+                    context = context,
+                    prefs = agentPrefs,
+                    title = stringResource(R.string.settings_screen_off_keep_alive),
+                    summary = stringResource(R.string.settings_screen_off_keep_alive_summary),
+                    key = Prefs.Keys.AGENT_SCREEN_OFF_KEEP_ALIVE_ENABLED,
+                    history = enhancementHistory,
+                )
                 ArrowPreference(
                     title = stringResource(R.string.data_backup_title),
                     onClick = { onNavigate(AppRoute.DataBackup) },

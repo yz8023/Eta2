@@ -42,7 +42,7 @@ internal object ExternalConversationRepository {
         val result = runCatching {
             BoundedRootCommandExecutor(AndroidAgentLogger).use { executor ->
                 executor.execute(
-                    command = "ls -1 /data/data/*/databases/eta.db 2>/dev/null",
+                    command = "ls -1 /data/data/*/databases/eta.db 2>/dev/null || true",
                     timeoutMillis = 10_000L,
                     maxOutputBytes = 64 * 1024,
                 )

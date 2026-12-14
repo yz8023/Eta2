@@ -60,6 +60,8 @@ sealed interface AgentSkillsAction {
     data class ToggleSkill(val skillId: String, val enabled: Boolean) : AgentSkillsAction
     data class DeleteSkill(val skillId: String) : AgentSkillsAction
     data class ReinstallBuiltin(val skillId: String) : AgentSkillsAction
+    data class ScanExternalSkills(val packageName: String?) : AgentSkillsAction
+    data class ImportExternalSkills(val packageName: String) : AgentSkillsAction
 }
 
 sealed interface AgentSystemEnhanceAction {
