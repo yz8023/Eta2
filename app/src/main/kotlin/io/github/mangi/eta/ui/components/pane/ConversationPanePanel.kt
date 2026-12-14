@@ -1750,6 +1750,7 @@ private fun ConversationHistoryRow(
         val exportText = stringResource(R.string.action_export)
         val multiSelectText = stringResource(R.string.action_multi_select)
         val deleteText = stringResource(R.string.action_delete)
+        val conversationIdCopiedText = stringResource(R.string.conversation_id_copied)
         val overlayBackdrop = currentGlassOverlayBackdrop() ?: backdrop
         val menuContent: @Composable ColumnScope.() -> Unit = {
             GlassPopupItem(
@@ -1779,7 +1780,7 @@ private fun ConversationHistoryRow(
                     )
                     Toast.makeText(
                         context,
-                        context.getString(R.string.conversation_id_copied),
+                        conversationIdCopiedText,
                         Toast.LENGTH_SHORT,
                     ).show()
                 },

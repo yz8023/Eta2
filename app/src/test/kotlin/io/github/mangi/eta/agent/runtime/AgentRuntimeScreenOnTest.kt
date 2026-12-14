@@ -173,7 +173,10 @@ class AgentRuntimeScreenOnTest {
         val context = RuntimeEnvironment.getApplication()
         Prefs.initLocal(context)
         val prefs = checkNotNull(Prefs.localAgentPreferences())
-        prefs.edit().putBoolean(Prefs.Keys.AGENT_KEEP_SCREEN_ON_ENABLED, false).commit()
+        prefs.edit()
+            .putBoolean(Prefs.Keys.AGENT_KEEP_SCREEN_ON_ENABLED, false)
+            .putBoolean(Prefs.Keys.AGENT_SCREEN_OFF_KEEP_ALIVE_ENABLED, false)
+            .commit()
 
         val serviceController = Robolectric.buildService(AgentRuntimeService::class.java).create()
         try {
@@ -194,7 +197,10 @@ class AgentRuntimeScreenOnTest {
             assertFalse(AgentRuntimeService.keepScreenOn.value)
             assertFalse(wakeLock.isHeld)
         } finally {
-            prefs.edit().remove(Prefs.Keys.AGENT_KEEP_SCREEN_ON_ENABLED).commit()
+            prefs.edit()
+                .remove(Prefs.Keys.AGENT_KEEP_SCREEN_ON_ENABLED)
+                .remove(Prefs.Keys.AGENT_SCREEN_OFF_KEEP_ALIVE_ENABLED)
+                .commit()
             serviceController.destroy()
         }
     }

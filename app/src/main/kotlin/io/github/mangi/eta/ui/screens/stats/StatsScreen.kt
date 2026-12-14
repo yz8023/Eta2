@@ -32,6 +32,7 @@ import androidx.compose.ui.geometry.RoundRect
 import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
@@ -55,7 +56,6 @@ import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
 import java.time.temporal.TemporalAdjusters
-import java.util.Locale
 import kotlin.math.min
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
@@ -251,7 +251,7 @@ private fun ChatHeatmap(requestsPerDay: Map<LocalDate, Int>) {
                                 } else {
                                     labelDate.month.getDisplayName(
                                         java.time.format.TextStyle.SHORT,
-                                        Locale.getDefault(),
+                                        LocalLocale.current.platformLocale,
                                     )
                                 },
                                 style = MiuixTheme.textStyles.footnote2.copy(fontSize = 8.sp),
