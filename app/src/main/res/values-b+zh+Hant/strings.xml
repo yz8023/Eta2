@@ -1104,6 +1104,7 @@
   <string name="chat_skills_marked_title">已標記 Skills（%1$d）· 傳送時呼叫</string>
   <string name="chat_skills_clear">清除</string>
   <string name="skills_requesting_root">正在請求 Root 授權…</string>
+  <string name="history_no_external_sources">未發現其他應用程式</string>
   <string name="history_request_root">請求 Root</string>
   <string name="history_source_local_summary">Eta2 本機對話</string>
   <string name="history_request_root_summary">授權後讀取其他應用對話</string>

@@ -1116,6 +1116,7 @@
   <string name="chat_skills_marked_title">已标记 Skills（%1$d）· 发送时调用</string>
   <string name="chat_skills_clear">清空</string>
   <string name="skills_requesting_root">正在请求 Root 授权…</string>
+  <string name="history_no_external_sources">未发现其他应用</string>
   <string name="history_request_root">请求 Root</string>
   <string name="history_source_local_summary">Eta2 本机对话</string>
   <string name="history_request_root_summary">授权后读取其他应用对话</string>

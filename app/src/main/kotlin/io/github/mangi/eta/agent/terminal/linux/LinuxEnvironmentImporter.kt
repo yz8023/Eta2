@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.pm.PackageManager
 import android.os.Process
 import io.github.mangi.eta.agent.device.BoundedRootCommandExecutor
+import io.github.mangi.eta.agent.device.ExternalDataPaths
 import io.github.mangi.eta.agent.device.RootAccess
 import io.github.mangi.eta.agent.device.RootShell
 import io.github.mangi.eta.agent.terminal.LinuxDistribution
@@ -36,10 +37,17 @@ internal object LinuxEnvironmentImporter {
         // - dsh-Go: files/runtime/rootfs
         // - 原版 Eta: files/terminal/<distro>/rootfs 或 files/terminal-user/proot/<distro>/rootfs
         // 通过 /etc 标记识别发行版，避免依赖目录名。
-        val command = "for d in /data/data/*/files/rootfs " +
-            "/data/data/*/files/rootfs_* /data/data/*/files/terminal/*/rootfs " +
-            "/data/data/*/files/terminal-user/proot/*/rootfs " +
-            "/data/data/*/files/runtime/rootfs /data/data/*/files/dsh/rootfs; do " +
+        val rootfsCandidates = ExternalDataPaths.rootsFor(null).flatMap { root ->
+            listOf(
+                "$root/files/rootfs",
+                "$root/files/rootfs_*",
+                "$root/files/terminal/*/rootfs",
+                "$root/files/terminal-user/proot/*/rootfs",
+                "$root/files/runtime/rootfs",
+                "$root/files/dsh/rootfs",
+            )
+        }.joinToString(" ")
+        val command = "for d in $rootfsCandidates; do " +
             "[ -d \"\$d\" ] || continue; " +
             "if [ -f \"\$d/etc/alpine-release\" ] || " +
             "grep -qi '^ID=alpine' \"\$d/etc/os-release\" 2>/dev/null; then " +
@@ -60,7 +68,8 @@ internal object LinuxEnvironmentImporter {
             output = runCatching {
                 BoundedRootCommandExecutor(AndroidAgentLogger).use { executor ->
                     executor.execute(
-                        command = "for d in \$(find /data/data/*/files -maxdepth 5 -type d -name rootfs 2>/dev/null); do " +
+                        command = "for d in \$(find /data/data/*/files /data/user/*/*/files " +
+                            "/data/user_de/*/*/files -maxdepth 5 -type d -name rootfs 2>/dev/null); do " +
                             "[ -d \"\$d\" ] || continue; " +
                             "if [ -f \"\$d/etc/alpine-release\" ] || grep -qi '^ID=alpine' \"\$d/etc/os-release\" 2>/dev/null; then " +
                             "echo \"\$d|alpine\"; " +
@@ -83,9 +92,9 @@ internal object LinuxEnvironmentImporter {
                 val distributionName = line.substringAfter('|').trim()
                 val rootfsName = path.substringAfterLast('/')
                 val isRootfs = rootfsName == "rootfs" || rootfsName.startsWith("rootfs_")
-                if (!path.startsWith("/data/data/") || !isRootfs) return@mapNotNull null
-                val packageName = path.removePrefix("/data/data/").substringBefore('/')
-                if (packageName.isBlank() || packageName == ownPackage) return@mapNotNull null
+                if (!ExternalDataPaths.isExternalDataPath(path) || !isRootfs) return@mapNotNull null
+                val packageName = ExternalDataPaths.packageName(path) ?: return@mapNotNull null
+                if (packageName == ownPackage) return@mapNotNull null
                 val distribution = when (distributionName) {
                     "alpine" -> LinuxDistribution.ALPINE
                     "debian" -> LinuxDistribution.DEBIAN

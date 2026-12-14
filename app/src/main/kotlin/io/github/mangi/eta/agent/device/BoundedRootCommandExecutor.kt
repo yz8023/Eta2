@@ -41,7 +41,9 @@ internal class BoundedRootCommandExecutor(
         val ioPool = Executors.newFixedThreadPool(if (input == null) 2 else 3)
         return try {
             val stdoutFuture = ioPool.submit<BoundedOutput> {
-                process.inputStream.use { it.readBounded(maxOutputBytes) }
+                process.inputStream.use {
+                    it.readBounded(maxOutputBytes.coerceIn(1, MAX_MAX_OUTPUT_BYTES) + envelope.markerBytes)
+                }
             }
             val stderrFuture = ioPool.submit<BoundedOutput> {
                 process.errorStream.use {
@@ -63,7 +65,7 @@ internal class BoundedRootCommandExecutor(
             val stdout = stdoutRead ?: BoundedOutput.EMPTY
             val stderrRead = runCatching { stderrFuture.get(IO_JOIN_TIMEOUT_MS, TimeUnit.MILLISECONDS) }.getOrNull()
             val stderr = stderrRead ?: BoundedOutput.EMPTY
-            val rootOutput = envelope.inspect(stderr.text)
+            val rootOutput = envelope.inspect(stdout.text, stderr.text)
             val inputWritten = inputFuture == null || runCatching { inputFuture.get(IO_JOIN_TIMEOUT_MS, TimeUnit.MILLISECONDS) }.isSuccess
             if (stderrRead != null && rootOutput.denied(completed)) {
                 RootAccess.markDenied()
@@ -72,7 +74,7 @@ internal class BoundedRootCommandExecutor(
             }
             Result(
                 exitCode = if (completed) runCatching { process.exitValue() }.getOrDefault(-1) else -2,
-                stdout = stdout.text,
+                stdout = rootOutput.stdout,
                 stderr = rootOutput.stderr,
                 timedOut = !completed,
                 truncated = stdout.truncated || stderr.truncated,

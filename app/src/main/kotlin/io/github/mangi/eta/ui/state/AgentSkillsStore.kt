@@ -289,10 +289,18 @@ internal class AgentSkillsStore(
                             )
                         },
                     )
-                    ExternalSkillScanOutcome.RootRequired -> skillsState.copy(
+                    is ExternalSkillScanOutcome.RootRequired -> skillsState.copy(
                         isScanningExternal = false,
                         externalRootRequired = true,
                         externalApps = emptyList(),
+                        notice = newSkillNotice(
+                            title = appContext.getString(R.string.skills_external_root_required),
+                            message = listOfNotNull(
+                                appContext.getString(R.string.skills_external_scan_failed_summary),
+                                outcome.detail,
+                            ).filter(String::isNotBlank).joinToString("\n"),
+                            isError = true,
+                        ),
                     )
                     is ExternalSkillScanOutcome.Failed -> skillsState.copy(
                         isScanningExternal = false,

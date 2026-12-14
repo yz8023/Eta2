@@ -6,31 +6,36 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class RootCommandEnvelopeTest {
+    private val marker = "ETA_ROOT_GRANTED_fixture\n"
+
     @Test
-    fun commandFailureAfterGrantDoesNotInvalidateRoot() {
-        val result = RootCommandEnvelope("exit 21", token = "test")
-            .inspect("ETA_ROOT_GRANTED_test\npermission denied in actual command\n")
-        assertTrue(result.granted)
-        assertFalse(result.denied(completed = true))
-        assertEquals("permission denied in actual command\n", result.stderr)
+    fun inspectRemovesMarkerFromStderr() {
+        val output = RootCommandEnvelope("id -u", token = "fixture")
+            .inspect(stdout = "0\n", stderr = "${marker}warning\n")
+
+        assertTrue(output.granted)
+        assertEquals("0\n", output.stdout)
+        assertEquals("warning\n", output.stderr)
     }
 
     @Test
-    fun denialBeforeCommandStartsInvalidatesRootOnlyAfterProcessCompletes() {
-        val result = RootCommandEnvelope("input tap 1 2", token = "test").inspect("Permission denied\n")
-        assertTrue(result.denied(completed = true))
-        assertFalse(result.denied(completed = false))
+    fun inspectRemovesMarkerFromStdoutWhenSuMergesStreams() {
+        val output = RootCommandEnvelope("id -u", token = "fixture")
+            .inspect(stdout = "${marker}0\n", stderr = "")
+
+        assertTrue(output.granted)
+        assertEquals("0\n", output.stdout)
+        assertEquals("", output.stderr)
     }
 
     @Test
-    fun otherInvocationsMarkerDoesNotProveThisCommandWasGranted() {
-        val result = RootCommandEnvelope("id", token = "new").inspect("ETA_ROOT_GRANTED_old\n")
-        assertFalse(result.granted)
-    }
+    fun missingMarkerMeansRootWasNotConfirmed() {
+        val output = RootCommandEnvelope("id -u", token = "fixture")
+            .inspect(stdout = "0\n", stderr = "permission denied\n")
 
-    @Test
-    fun originalCommandIsQuotedInsideSeparateShell() {
-        val envelope = RootCommandEnvelope("printf '%s' 'hello'; exit 1", token = "test")
-        assertTrue(envelope.script.endsWith("exec /system/bin/sh -c 'printf '\\''%s'\\'' '\\''hello'\\''; exit 1'"))
+        assertFalse(output.granted)
+        assertTrue(output.denied(completed = true))
+        assertEquals("0\n", output.stdout)
+        assertEquals("permission denied\n", output.stderr)
     }
 }

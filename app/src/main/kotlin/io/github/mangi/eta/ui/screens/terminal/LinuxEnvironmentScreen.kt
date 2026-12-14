@@ -32,6 +32,7 @@ import io.github.mangi.eta.agent.terminal.linux.DebianInstallResult
 import io.github.mangi.eta.agent.terminal.linux.DebianInstallStage
 import io.github.mangi.eta.agent.terminal.linux.LinuxApkAnalysisInstaller
 import io.github.mangi.eta.agent.device.RootAccess
+import io.github.mangi.eta.agent.device.RootDiagnostics
 import io.github.mangi.eta.agent.terminal.LinuxDistribution
 import io.github.mangi.eta.agent.terminal.LinuxExecutionBackend
 import io.github.mangi.eta.agent.terminal.linux.LinuxPackageProfile
@@ -371,7 +372,8 @@ internal fun LinuxEnvironmentScreen(
                 } else if (importCandidates.isEmpty()) {
                     BasicComponent(
                         title = stringResource(R.string.linux_import_title),
-                        summary = stringResource(R.string.linux_import_empty),
+                        summary = stringResource(R.string.linux_import_empty) +
+                            "\n" + RootDiagnostics.describe(),
                     )
                 } else {
                     importCandidates.forEach { candidate ->

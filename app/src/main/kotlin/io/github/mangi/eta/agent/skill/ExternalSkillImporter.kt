@@ -3,6 +3,8 @@ package io.github.mangi.eta.agent.skill
 import android.content.Context
 import android.content.pm.PackageManager
 import io.github.mangi.eta.agent.device.BoundedRootCommandExecutor
+import io.github.mangi.eta.agent.device.ExternalDataPaths
+import io.github.mangi.eta.agent.device.RootDiagnostics
 import io.github.mangi.eta.agent.device.RootAccess
 import io.github.mangi.eta.agent.device.RootShell
 import io.github.mangi.eta.core.AndroidAgentLogger
@@ -23,7 +25,7 @@ internal data class ExternalSkillApp(
 
 internal sealed interface ExternalSkillScanOutcome {
     data class Success(val apps: List<ExternalSkillApp>) : ExternalSkillScanOutcome
-    data object RootRequired : ExternalSkillScanOutcome
+    data class RootRequired(val detail: String? = null) : ExternalSkillScanOutcome
     data class Failed(val message: String?) : ExternalSkillScanOutcome
 }
 
@@ -43,7 +45,11 @@ internal object ExternalSkillImporter {
         packageName: String? = null,
     ): ExternalSkillScanOutcome = withContext(Dispatchers.IO) {
         RootAccess.awaitOrRetryIfPreviouslyGranted(context)
-        if (!RootAccess.isGranted) return@withContext ExternalSkillScanOutcome.RootRequired
+        if (!RootAccess.isGranted) {
+            return@withContext ExternalSkillScanOutcome.RootRequired(
+                detail = RootDiagnostics.describe(),
+            )
+        }
         val targetPackage = packageName?.trim()?.takeIf(String::isNotBlank)
         if (targetPackage != null && !PACKAGE_PATTERN.matches(targetPackage)) {
             return@withContext ExternalSkillScanOutcome.Failed("invalid package name")
@@ -69,7 +75,8 @@ internal object ExternalSkillImporter {
             output = runCatching {
                 BoundedRootCommandExecutor(AndroidAgentLogger).use { executor ->
                     executor.execute(
-                        command = "find /data/data/*/files -maxdepth 9 -type f -name SKILL.md 2>/dev/null || true",
+                        command = "find /data/data/*/files /data/user/*/*/files /data/user_de/*/*/files " +
+                            "-maxdepth 9 -type f -name SKILL.md 2>/dev/null || true",
                         timeoutMillis = SCAN_TIMEOUT_MILLIS,
                         maxOutputBytes = 1024 * 1024,
                     )
@@ -93,16 +100,15 @@ internal object ExternalSkillImporter {
         val ownPackage = context.packageName
         val grouped = output.stdout.lineSequence()
             .map(String::trim)
-            .filter { it.startsWith("/data/data/") && it.endsWith("/SKILL.md") }
+            .filter { ExternalDataPaths.isExternalDataPath(it) && it.endsWith("/SKILL.md") }
             .mapNotNull { path ->
                 val skillDirectory = path.removeSuffix("/SKILL.md")
-                val sourcePackage = path.removePrefix("/data/data/").substringBefore('/')
-                if (sourcePackage.isBlank() || sourcePackage == ownPackage) return@mapNotNull null
-                val allowedPrefixes = listOf(
-                    "/data/data/$sourcePackage/files/",
-                    "/data/data/$sourcePackage/app_flutter/skills/",
-                )
-                if (allowedPrefixes.none(skillDirectory::startsWith)) return@mapNotNull null
+                val sourcePackage = ExternalDataPaths.packageName(path) ?: return@mapNotNull null
+                if (sourcePackage == ownPackage) return@mapNotNull null
+                val pathAfterPackage = skillDirectory.substringAfter(sourcePackage)
+                val allowed = pathAfterPackage.startsWith("/files/") ||
+                    pathAfterPackage.startsWith("/app_flutter/skills/")
+                if (!allowed) return@mapNotNull null
                 sourcePackage to skillDirectory
             }
             .groupBy({ it.first }, { it.second })
@@ -210,7 +216,6 @@ internal object ExternalSkillImporter {
      * 也避免遍历 rootfs 里成千上万个无关文件导致超时。
      */
     private fun buildSkillScanCommand(packageName: String?): String {
-        val root = if (packageName == null) "*" else packageName
         val patterns = listOf(
             "files/skills/*/SKILL.md",
             "files/skills/*/*/SKILL.md",
@@ -238,7 +243,9 @@ internal object ExternalSkillImporter {
             "files/home/.claude/skills/*/SKILL.md",
             "files/home/.agents/skills/*/SKILL.md",
         )
-        val globs = patterns.joinToString(" ") { "/data/data/$root/$it" }
+        val globs = ExternalDataPaths.rootsFor(packageName).flatMap { root ->
+            patterns.map { pattern -> "$root/$pattern" }
+        }.joinToString(" ")
         // 末尾 true 保证「没有任何匹配」时退出码仍为 0，避免被误判为 Root/执行失败。
         return "for f in $globs; do [ -f \"\$f\" ] && echo \"\$f\"; done; true"
     }

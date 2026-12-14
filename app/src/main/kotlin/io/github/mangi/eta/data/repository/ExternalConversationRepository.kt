@@ -3,6 +3,7 @@ package io.github.mangi.eta.data.repository
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
 import io.github.mangi.eta.agent.device.BoundedRootCommandExecutor
+import io.github.mangi.eta.agent.device.ExternalDataPaths
 import io.github.mangi.eta.agent.device.RootAccess
 import io.github.mangi.eta.core.AndroidAgentLogger
 import io.github.mangi.eta.data.db.EtaDatabase
@@ -68,7 +69,8 @@ internal object ExternalConversationRepository {
             result = runCatching {
                 BoundedRootCommandExecutor(AndroidAgentLogger).use { executor ->
                     executor.execute(
-                        command = "find /data/data/*/databases -maxdepth 1 -type f 2>/dev/null || true",
+                        command = "find /data/data/*/databases /data/user/*/*/databases " +
+                            "/data/user_de/*/*/databases -maxdepth 1 -type f 2>/dev/null || true",
                         timeoutMillis = 10_000L,
                         maxOutputBytes = 256 * 1024,
                     )
@@ -78,13 +80,13 @@ internal object ExternalConversationRepository {
         val paths = result?.stdout?.takeIf { result.ok || it.isNotBlank() }
             ?.lineSequence()
             ?.map(String::trim)
-            ?.filter { it.startsWith("/data/data/") }
+            ?.filter { ExternalDataPaths.isExternalDataPath(it) }
             ?.toList()
             .orEmpty()
         val ownPackage = context.packageName
         paths.mapNotNull { path ->
-            val packageName = path.removePrefix("/data/data/").substringBefore('/')
-            if (packageName.isBlank() || packageName == ownPackage) return@mapNotNull null
+            val packageName = ExternalDataPaths.packageName(path) ?: return@mapNotNull null
+            if (packageName == ownPackage) return@mapNotNull null
             val kind = kindForDatabase(path) ?: return@mapNotNull null
             ExternalHistorySource(
                 id = "$packageName:${kind.name}",
@@ -374,7 +376,9 @@ internal object ExternalConversationRepository {
             "rikka_hub",
             "rikka_hub.db",
         )
-        val globs = names.joinToString(" ") { "/data/data/*/databases/$it" }
+        val globs = ExternalDataPaths.rootsFor(null).flatMap { root ->
+            names.map { name -> "$root/databases/$name" }
+        }.joinToString(" ")
         // 末尾 true：glob 循环最后一个候选不存在时仍保持退出码 0。
         return "for f in $globs; do [ -f \"\$f\" ] && echo \"\$f\"; done; true"
     }

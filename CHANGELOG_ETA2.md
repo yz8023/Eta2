@@ -7,6 +7,12 @@
 - 运行 `./scripts/sync-upstream.sh` 时会先列出上游新增提交，再执行合并。
 - 同步前建议先提交或暂存本地改动，合并后运行一次 Release 构建确认无冲突。
 
+## v4.0.9-eta2（2026-12-14）
+
+- 修复部分 Root 方案（su 合并 stdout/stderr）下已授权命令被误判为「未授权」：Root 确认标记现在同时写入两个流，并从实际出现的流中移除，修复其他应用 Skills、对话记录、Linux 环境全部读取失败的问题。
+- 外部数据扫描扩展到 `/data/user/<id>/<pkg>` 与 `/data/user_de/<id>/<pkg>`，覆盖多用户、分身和二改系统的数据目录。
+- 历史记录来源为空时显示「未发现其他应用」及 Root 诊断信息；Skills 读取失败时显示具体 Root 状态与 su 路径；Linux 导入为空时显示 Root 诊断信息。
+
 ## v4.0.8-eta2（2026-12-14）
 
 - 服务商设置新增「客户端身份」预设：完整覆盖 Codex Desktop/TUI/VSCode/CLI、OpenCode、DeepSeek Harness、ZCode、pi、omp、Cursor、Cline、Roo Code、Kilo Code、Trae、GitHub Copilot、Grok CLI，自动配置 User-Agent、身份请求头与线协议，并生成会话级请求头。

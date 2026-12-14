@@ -92,6 +92,7 @@ import androidx.navigationevent.compose.rememberNavigationEventState
 import io.github.mangi.eta.R
 import io.github.mangi.eta.ui.model.ConversationPaneUiState
 import io.github.mangi.eta.agent.device.RootAccess
+import io.github.mangi.eta.agent.device.RootDiagnostics
 import io.github.mangi.eta.ui.model.ExternalHistorySourceUi
 import io.github.mangi.eta.ui.model.ConversationSummaryUi
 import io.github.mangi.eta.ui.model.ProjectSummaryUi
@@ -894,6 +895,15 @@ private fun HistorySourceRow(
                         selected = selectedSource?.id == source.id,
                         enabled = enabled,
                         onClick = { onSelect(if (selectedSource?.id == source.id) null else source) },
+                    )
+                }
+                if (rootState.isGranted && sources.isEmpty()) {
+                    HistorySourceListRow(
+                        label = stringResource(R.string.history_no_external_sources),
+                        summary = RootDiagnostics.describe(),
+                        selected = false,
+                        enabled = false,
+                        onClick = {},
                     )
                 }
             }
