@@ -37,12 +37,14 @@ import androidx.compose.foundation.layout.requiredSize
 import androidx.compose.foundation.layout.safeDrawing
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.LaunchedEffect
@@ -121,6 +123,7 @@ import top.yukonga.miuix.kmp.icon.symbol.ExpandList
 import top.yukonga.miuix.kmp.icon.symbol.Folder
 import top.yukonga.miuix.kmp.icon.symbol.More
 import top.yukonga.miuix.kmp.icon.symbol.NewMessage
+import top.yukonga.miuix.kmp.icon.symbol.Ok
 import top.yukonga.miuix.kmp.icon.symbol.MoveFile
 import top.yukonga.miuix.kmp.icon.symbol.MultiSelect
 import top.yukonga.miuix.kmp.icon.symbol.Processor
@@ -797,88 +800,182 @@ private fun HistorySourceRow(
     val colors = MiuixTheme.colorScheme
     val context = LocalContext.current
     val rootState by RootAccess.state.collectAsState()
+    var expanded by rememberSaveable { mutableStateOf(false) }
+    val cardColor = conversationPaneCardColor()
+    val chevronRotation by animateFloatAsState(
+        targetValue = if (expanded) 180f else 0f,
+        animationSpec = tween(220),
+        label = "historySourceChevron",
+    )
+    val selectedLabel = selectedSource?.label ?: "Eta2"
+    // 与上方快捷入口保持同一张 Miuix 圆角卡片，点击整行展开来源列表，替代原先的小胶囊。
     Column(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(
-                horizontal = ConversationPanelMetrics.PaneHorizontalPadding,
-                vertical = 4.dp,
+            .padding(horizontal = ConversationPanelMetrics.PaneHorizontalPadding)
+            .squircleSurface(
+                color = cardColor,
+                cornerRadius = ConversationPanelMetrics.ShortcutCardCornerRadius,
             ),
     ) {
-        Text(
-            text = stringResource(R.string.conversation_history_sources),
-            style = MiuixTheme.textStyles.body2,
-            color = colors.onSurface.copy(alpha = 0.58f),
-        )
-        Spacer(modifier = Modifier.height(6.dp))
-        LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-            item(key = "history-source-local") {
-                HistorySourceChip(
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(ConversationPanelMetrics.ShortcutRowHeight)
+                .clickable(enabled = enabled, role = Role.Button) { expanded = !expanded }
+                .padding(horizontal = ConversationPanelMetrics.RowHorizontalPadding),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                painter = rememberSymbolPainter(MiuixIcons.Symbol.Computer),
+                contentDescription = null,
+                modifier = Modifier.size(ConversationPanelMetrics.ShortcutIconSize),
+                tint = colors.onSurface.copy(alpha = 0.88f),
+            )
+            Spacer(Modifier.width(ConversationPanelMetrics.ShortcutIconGap))
+            Text(
+                text = stringResource(R.string.conversation_history_sources),
+                style = MiuixTheme.textStyles.body1.copy(fontSize = 15.5.sp),
+                fontWeight = FontWeight.Normal,
+                color = colors.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
+            )
+            Text(
+                text = selectedLabel,
+                style = MiuixTheme.textStyles.footnote1,
+                color = colors.onSurfaceVariantSummary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.widthIn(max = 104.dp),
+            )
+            Spacer(Modifier.width(4.dp))
+            Icon(
+                painter = rememberSymbolPainter(MiuixIcons.Symbol.ChevronForward),
+                contentDescription = null,
+                modifier = Modifier
+                    .size(14.dp)
+                    .graphicsLayer { rotationZ = chevronRotation },
+                tint = colors.onSurfaceVariantActions,
+            )
+        }
+        if (expanded) {
+            HorizontalDivider(
+                modifier = Modifier.padding(
+                    start = ConversationPanelMetrics.RowHorizontalPadding,
+                    end = ConversationPanelMetrics.RowHorizontalPadding,
+                ),
+                thickness = 0.5.dp,
+                color = colors.dividerLine.copy(alpha = 0.45f),
+            )
+            Column(modifier = Modifier.padding(vertical = 6.dp)) {
+                HistorySourceListRow(
                     label = "Eta2",
-                    packageName = null,
+                    summary = stringResource(R.string.history_source_local_summary),
                     selected = selectedSource == null,
                     enabled = enabled,
                     onClick = { onSelect(null) },
                 )
-            }
-            if (!rootState.isGranted) {
-                item(key = "history-source-root") {
-                    HistorySourceChip(
+                if (!rootState.isGranted) {
+                    HistorySourceListRow(
                         label = stringResource(R.string.history_request_root),
-                        packageName = null,
+                        summary = stringResource(R.string.history_request_root_summary),
                         selected = false,
                         enabled = enabled,
                         onClick = { RootAccess.request(context) },
                     )
                 }
-            }
-            items(sources, key = { it.id }) { source ->
-                HistorySourceChip(
-                    label = source.label,
-                    packageName = source.packageName,
-                    selected = selectedSource?.id == source.id,
-                    enabled = enabled,
-                    onClick = { onSelect(if (selectedSource?.id == source.id) null else source) },
-                )
+                sources.forEach { source ->
+                    HistorySourceListRow(
+                        label = source.label,
+                        summary = source.packageName,
+                        packageName = source.packageName,
+                        selected = selectedSource?.id == source.id,
+                        enabled = enabled,
+                        onClick = { onSelect(if (selectedSource?.id == source.id) null else source) },
+                    )
+                }
             }
         }
     }
 }
 
 @Composable
-private fun HistorySourceChip(
+private fun HistorySourceListRow(
     label: String,
-    packageName: String?,
+    summary: String?,
     selected: Boolean,
     enabled: Boolean,
     onClick: () -> Unit,
+    packageName: String? = null,
 ) {
     val colors = MiuixTheme.colorScheme
     val isDark = colors.background.luminance() < 0.5f
-    // 与页面内其他筛选胶囊保持同一套 Monet 语义：未选中柔和半透灰，选中实心 primary。
     val background = if (selected) {
-        colors.primary
+        colors.primary.copy(alpha = if (isDark) 0.20f else 0.12f)
     } else {
-        colors.onSurface.copy(alpha = if (isDark) 0.09f else 0.059f)
+        Color.Transparent
     }
-    val contentColor = if (selected) colors.onPrimary else colors.onSurfaceSecondary
     Row(
-        verticalAlignment = Alignment.CenterVertically,
         modifier = Modifier
-            .clip(CircleShape)
+            .fillMaxWidth()
+            .padding(horizontal = 8.dp, vertical = 1.dp)
+            .clip(RoundedCornerShape(12.dp))
             .background(background)
-            .clickable(enabled = enabled, onClick = onClick)
-            .padding(horizontal = 12.dp, vertical = 7.dp),
+            .clickable(enabled = enabled, role = Role.RadioButton, onClick = onClick)
+            .padding(
+                horizontal = ConversationPanelMetrics.RowHorizontalPadding,
+                vertical = 9.dp,
+            ),
+        verticalAlignment = Alignment.CenterVertically,
     ) {
         if (packageName != null) {
             HistorySourceIcon(packageName = packageName)
-            Spacer(Modifier.width(6.dp))
+        } else {
+            Box(
+                modifier = Modifier
+                    .size(18.dp)
+                    .clip(CircleShape)
+                    .background(colors.primary.copy(alpha = 0.14f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Computer),
+                    contentDescription = null,
+                    modifier = Modifier.size(12.dp),
+                    tint = colors.primary,
+                )
+            }
         }
-        Text(
-            text = label,
-            style = MiuixTheme.textStyles.body2,
-            color = contentColor,
-        )
+        Spacer(Modifier.width(10.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = label,
+                style = MiuixTheme.textStyles.body2,
+                color = colors.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            if (summary != null) {
+                Text(
+                    text = summary,
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = colors.onSurfaceVariantSummary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+        }
+        if (selected) {
+            Spacer(Modifier.width(6.dp))
+            Icon(
+                painter = rememberSymbolPainter(MiuixIcons.Symbol.Ok),
+                contentDescription = null,
+                modifier = Modifier.size(15.dp),
+                tint = colors.primary,
+            )
+        }
     }
 }
 

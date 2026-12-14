@@ -741,6 +741,7 @@ fun AgentAppRoot(
                         is AgentSkillsAction.SetAllSkillsEnabled -> skills.setAllSkillsEnabled(action.enabled)
                         AgentSkillsAction.DeleteAllUserSkills -> skills.deleteAllUserSkills()
                         is AgentSkillsAction.ReinstallBuiltin -> skills.reinstallBuiltin(action.skillId)
+                        AgentSkillsAction.ReinstallAllBuiltins -> skills.reinstallAllBuiltins()
                         AgentSkillsAction.RequestRootAndScanExternalSkills -> skills.requestRootAndRescan()
                         is AgentSkillsAction.ScanExternalSkills -> skills.scanExternalSkills(action.packageName)
                         is AgentSkillsAction.ImportExternalSkills -> skills.importExternalSkills(action.packageName)

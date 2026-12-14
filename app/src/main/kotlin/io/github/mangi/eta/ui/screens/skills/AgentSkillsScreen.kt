@@ -354,7 +354,20 @@ fun AgentSkillsScreen(
 
         if (builtinInstalled.isNotEmpty()) {
             item(key = "builtin") {
-                SmallTitle(stringResource(R.string.ui_built_in_skills_1ceedf))
+                Row(
+                    modifier = Modifier.fillMaxWidth(),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    SmallTitle(
+                        text = stringResource(R.string.ui_built_in_skills_1ceedf),
+                        modifier = Modifier.weight(1f),
+                    )
+                    TextButton(
+                        text = stringResource(R.string.skills_restore_defaults),
+                        enabled = !operationPending,
+                        onClick = { onAction(AgentSkillsAction.ReinstallAllBuiltins) },
+                    )
+                }
                 Card(
                     modifier = Modifier
                         .padding(horizontal = 12.dp)

@@ -45,6 +45,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
 import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.text.input.rememberTextFieldState
 import androidx.compose.foundation.text.input.setTextAndPlaceCursorAtEnd
@@ -107,6 +108,7 @@ import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Close1
 import top.yukonga.miuix.kmp.icon.symbol.Compress
+import top.yukonga.miuix.kmp.icon.symbol.Search
 import top.yukonga.miuix.kmp.icon.symbol.Send
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.material.GlassDefaults
@@ -809,12 +811,33 @@ private fun SkillPickerChip(
                     }
                 },
             ) {
-                GlassPopupItem(
-                    text = stringResource(R.string.chat_skills_picker_title),
-                    selected = false,
-                    onClick = { },
+                // 顶部改为搜索框：内置技能较多时不再需要逐条翻找。
+                val searchState = rememberTextFieldState()
+                val query = searchState.text.toString()
+                val filteredSkills = remember(selectableSkills, query) {
+                    val normalized = query.trim().lowercase()
+                    if (normalized.isEmpty()) {
+                        selectableSkills
+                    } else {
+                        selectableSkills.filter { skill ->
+                            skill.name.lowercase().contains(normalized) ||
+                                skill.id.lowercase().contains(normalized)
+                        }
+                    }
+                }
+                SkillPickerSearchField(
+                    state = searchState,
+                    onClear = { searchState.clearText() },
                 )
-                selectableSkills.forEach { skill ->
+                if (filteredSkills.isEmpty()) {
+                    GlassPopupItem(
+                        text = stringResource(R.string.chat_skills_search_empty),
+                        selected = false,
+                        enabled = false,
+                        onClick = { },
+                    )
+                }
+                filteredSkills.forEach { skill ->
                     val isSelected = skill.id in pendingSkillIds
                     GlassPopupItem(
                         text = skill.name,
@@ -842,6 +865,66 @@ private fun SkillPickerChip(
                     },
                 )
             }
+        }
+    }
+}
+
+@Composable
+private fun SkillPickerSearchField(
+    state: TextFieldState,
+    onClear: () -> Unit,
+) {
+    val colors = MiuixTheme.colorScheme
+    val isDark = colors.surface.luminance() < 0.5f
+    val query = state.text.toString()
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 12.dp, vertical = 6.dp)
+            .clip(CircleShape)
+            .background(
+                colors.onSurface.copy(alpha = if (isDark) 0.08f else 0.055f),
+                CircleShape,
+            )
+            .padding(horizontal = 10.dp, vertical = 7.dp),
+    ) {
+        Icon(
+            painter = rememberSymbolPainter(MiuixIcons.Symbol.Search),
+            contentDescription = null,
+            modifier = Modifier.size(14.dp),
+            tint = colors.onSurfaceVariantSummary,
+        )
+        Spacer(Modifier.width(8.dp))
+        Box(modifier = Modifier.weight(1f)) {
+            if (query.isEmpty()) {
+                Text(
+                    text = stringResource(R.string.chat_skills_picker_title),
+                    style = MiuixTheme.textStyles.body2,
+                    color = colors.onSurfaceVariantSummary,
+                    maxLines = 1,
+                )
+            }
+            BasicTextField(
+                state = state,
+                modifier = Modifier.fillMaxWidth(),
+                textStyle = MiuixTheme.textStyles.body2.copy(color = colors.onSurface),
+                cursorBrush = SolidColor(colors.primary),
+                lineLimits = TextFieldLineLimits.SingleLine,
+            )
+        }
+        if (query.isNotEmpty()) {
+            Spacer(Modifier.width(6.dp))
+            Icon(
+                painter = rememberSymbolPainter(MiuixIcons.Symbol.Close1),
+                contentDescription = null,
+                modifier = Modifier
+                    .size(14.dp)
+                    .clip(CircleShape)
+                    .clickable(onClick = onClear)
+                    .padding(1.dp),
+                tint = colors.onSurfaceVariantSummary,
+            )
         }
     }
 }

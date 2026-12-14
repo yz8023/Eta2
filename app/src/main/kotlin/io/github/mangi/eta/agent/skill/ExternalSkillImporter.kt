@@ -76,7 +76,8 @@ internal object ExternalSkillImporter {
                 }
             }.getOrNull() ?: output
         }
-        if (output == null || !output.ok) {
+        // glob 循环在最后一个候选路径不存在时会返回 1；只要 stdout 有结果就说明扫描成功。
+        if (output == null || (!output.ok && output.stdout.isBlank())) {
             val detail = output?.let { result ->
                 buildString {
                     append("exit=").append(result.exitCode)
@@ -97,7 +98,11 @@ internal object ExternalSkillImporter {
                 val skillDirectory = path.removeSuffix("/SKILL.md")
                 val sourcePackage = path.removePrefix("/data/data/").substringBefore('/')
                 if (sourcePackage.isBlank() || sourcePackage == ownPackage) return@mapNotNull null
-                if (!skillDirectory.startsWith("/data/data/$sourcePackage/files/")) return@mapNotNull null
+                val allowedPrefixes = listOf(
+                    "/data/data/$sourcePackage/files/",
+                    "/data/data/$sourcePackage/app_flutter/skills/",
+                )
+                if (allowedPrefixes.none(skillDirectory::startsWith)) return@mapNotNull null
                 sourcePackage to skillDirectory
             }
             .groupBy({ it.first }, { it.second })
@@ -210,21 +215,32 @@ internal object ExternalSkillImporter {
             "files/skills/*/SKILL.md",
             "files/skills/*/*/SKILL.md",
             "files/aicode/skills/*/SKILL.md",
+            "files/aicode/projects/*/.aicode/skills/*/SKILL.md",
             "files/AiVerse/skills/*/SKILL.md",
             "files/aiverse/skills/*/SKILL.md",
+            "files/aiverse/projects/*/.aiverse/skills/*/SKILL.md",
             "files/rootfs/root/.aicode/skills/*/SKILL.md",
+            "files/rootfs/root/.aiverse/skills/*/SKILL.md",
             "files/rootfs/root/.dsh/skills/*/SKILL.md",
             "files/rootfs/root/.claude/skills/*/SKILL.md",
             "files/rootfs/root/.agents/skills/*/SKILL.md",
             "files/rootfs_*/root/.aicode/skills/*/SKILL.md",
+            "files/rootfs_*/root/.aiverse/skills/*/SKILL.md",
             "files/rootfs_*/root/.dsh/skills/*/SKILL.md",
             "files/runtime/rootfs/root/.aicode/skills/*/SKILL.md",
+            "files/runtime/rootfs/root/.aiverse/skills/*/SKILL.md",
             "files/runtime/rootfs/root/.dsh/skills/*/SKILL.md",
+            "files/runtime/rootfs/root/workspace/*/.dsh/skills/*/SKILL.md",
             "files/runtime/rootfs/root/.claude/skills/*/SKILL.md",
             "files/runtime/rootfs/root/.agents/skills/*/SKILL.md",
+            // Kelivo / Termux 等衍生应用
+            "app_flutter/skills/*/SKILL.md",
+            "files/home/.claude/skills/*/SKILL.md",
+            "files/home/.agents/skills/*/SKILL.md",
         )
         val globs = patterns.joinToString(" ") { "/data/data/$root/$it" }
-        return "for f in $globs; do [ -f \"\$f\" ] && echo \"\$f\"; done"
+        // 末尾 true 保证「没有任何匹配」时退出码仍为 0，避免被误判为 Root/执行失败。
+        return "for f in $globs; do [ -f \"\$f\" ] && echo \"\$f\"; done; true"
     }
 
     private fun escape(value: String): String = value.replace("'", "'\\''")

@@ -102,7 +102,9 @@ internal class AgentExecutionService : Service() {
             ensureForeground()
             refreshNotification()
         }
-        return START_NOT_STICKY
+        // 有存活任务时允许系统重建服务，避免熄屏/后台回收后前台生命周期丢失导致会话中断；
+        // 无任务时仍按 NOT_STICKY 立即自停，避免无意义常驻。
+        return if (leases.count() > 0) START_STICKY else START_NOT_STICKY
     }
 
     override fun onBind(intent: Intent?): IBinder? = null

@@ -673,6 +673,19 @@ private fun SettingsPageContent(
                     history = enhancementHistory,
                 )
                 ArrowPreference(
+                    title = stringResource(R.string.settings_battery_optimization),
+                    summary = stringResource(R.string.settings_battery_optimization_summary),
+                    onClick = {
+                        runCatching {
+                            context.startActivity(
+                                Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS).apply {
+                                    data = Uri.parse("package:${context.packageName}")
+                                },
+                            )
+                        }
+                    },
+                )
+                ArrowPreference(
                     title = stringResource(R.string.data_backup_title),
                     onClick = { onNavigate(AppRoute.DataBackup) },
                     holdDownState = selectedRoute.matchesSettingsEntry(AppRoute.DataBackup),

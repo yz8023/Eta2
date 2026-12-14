@@ -1140,7 +1140,16 @@
   <string name="chat_skills_clear">Clear</string>
   <string name="skills_requesting_root">Requesting root access…</string>
   <string name="history_request_root">Request root</string>
+  <string name="history_source_local_summary">Conversations stored in Eta2</string>
+  <string name="history_request_root_summary">Grant root to read other apps</string>
   <string name="chat_skills_picker_title">Choose a Skill to inject</string>
+  <string name="chat_skills_search_empty">No matching Skill</string>
+  <string name="skills_restore_defaults">Restore defaults</string>
+  <string name="skills_restore_defaults_done">Default Skills restored</string>
+  <string name="skills_restore_defaults_failed">Unable to restore default Skills</string>
+  <string name="skills_restore_defaults_done_summary">%1$d built-in Skills restored</string>
+  <string name="settings_battery_optimization">Allow background running</string>
+  <string name="settings_battery_optimization_summary">Exclude Eta2 from battery optimization so sessions are not interrupted when the screen is off</string>
   <string name="chat_skills_empty">No enabled Skills</string>
   <string name="chat_skills_injected">Skill instruction inserted. Add your task and send.</string>
   <string name="skills_choose_zip">Choose ZIP skill package</string>

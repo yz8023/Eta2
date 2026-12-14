@@ -75,7 +75,7 @@ internal object ExternalConversationRepository {
                 }
             }.getOrNull() ?: result
         }
-        val paths = result?.stdout?.takeIf { result.ok }
+        val paths = result?.stdout?.takeIf { result.ok || it.isNotBlank() }
             ?.lineSequence()
             ?.map(String::trim)
             ?.filter { it.startsWith("/data/data/") }
@@ -368,19 +368,21 @@ internal object ExternalConversationRepository {
     private fun buildDatabaseScanCommand(): String {
         val names = listOf(
             "eta.db",
+            "milkcode.db",
             "aicode_agent_db",
             "aiverse_agent_db",
             "rikka_hub",
             "rikka_hub.db",
         )
         val globs = names.joinToString(" ") { "/data/data/*/databases/$it" }
-        return "for f in $globs; do [ -f \"\$f\" ] && echo \"\$f\"; done"
+        // 末尾 true：glob 循环最后一个候选不存在时仍保持退出码 0。
+        return "for f in $globs; do [ -f \"\$f\" ] && echo \"\$f\"; done; true"
     }
 
     private fun kindForDatabase(path: String): ExternalHistoryKind? {
         val name = File(path).name
         return when {
-            name == "eta.db" -> ExternalHistoryKind.ETA
+            name == "eta.db" || name == "milkcode.db" -> ExternalHistoryKind.ETA
             name == "aicode_agent_db" || name == "aicode_agent_db.db" -> ExternalHistoryKind.AICODE
             name == "aiverse_agent_db" || name == "aiverse_agent_db.db" -> ExternalHistoryKind.AIVERSE
             name == "rikka_hub" || name == "rikka_hub.db" -> ExternalHistoryKind.RIKKAHUB

@@ -27,6 +27,8 @@ import kotlinx.coroutines.withContext
 import kotlinx.coroutines.withTimeoutOrNull
 import java.util.concurrent.atomic.AtomicLong
 
+private const val BUILTIN_RESTORE_BUSY_ID = "__builtin_restore_all__"
+
 /** Skills 管理页状态：列表、开关、删除与本地 ZIP 安装的二次确认流程。 */
 internal class AgentSkillsStore(
     context: Context,
@@ -548,6 +550,45 @@ internal class AgentSkillsStore(
                 )
             }
             if (succeeded) refreshSkills()
+        }
+    }
+
+    /** 一键恢复全部内置 Skills：重新落盘并重新启用所有内置条目。 */
+    fun reinstallAllBuiltins() {
+        if (skillsState.isImporting || skillsState.busySkillId != null) return
+        skillsState = skillsState.copy(busySkillId = BUILTIN_RESTORE_BUSY_ID)
+        scope.launch(Dispatchers.IO) {
+            val service = SkillRuntime.createIndexService(appContext)
+            val builtinIds = runCatching {
+                service.listSkillsForManagement(forceRefresh = true)
+                    .filter { it.source == io.github.mangi.eta.agent.skill.BUILTIN_SKILL_SOURCE }
+                    .map { it.id }
+                    .distinct()
+            }.getOrDefault(emptyList())
+            val restored = builtinIds.count { id ->
+                runCatching { service.installBuiltinSkill(id) }.isSuccess
+            }
+            withContext(Dispatchers.Main) {
+                skillsState = skillsState.copy(
+                    busySkillId = null,
+                    notice = newSkillNotice(
+                        title = appContext.getString(
+                            if (restored > 0) {
+                                R.string.skills_restore_defaults_done
+                            } else {
+                                R.string.skills_restore_defaults_failed
+                            },
+                        ),
+                        message = if (restored > 0) {
+                            appContext.getString(R.string.skills_restore_defaults_done_summary, restored)
+                        } else {
+                            appContext.getString(R.string.state_the_built_in_skills_have_not_changed_please_try_agai_34e5e3)
+                        },
+                        isError = restored == 0,
+                    ),
+                )
+            }
+            if (restored > 0) refreshSkills()
         }
     }
 

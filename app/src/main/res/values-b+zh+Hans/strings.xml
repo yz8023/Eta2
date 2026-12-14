@@ -1117,7 +1117,16 @@
   <string name="chat_skills_clear">清空</string>
   <string name="skills_requesting_root">正在请求 Root 授权…</string>
   <string name="history_request_root">请求 Root</string>
+  <string name="history_source_local_summary">Eta2 本机对话</string>
+  <string name="history_request_root_summary">授权后读取其他应用对话</string>
   <string name="chat_skills_picker_title">选择要注入的 Skill</string>
+  <string name="chat_skills_search_empty">没有匹配的 Skill</string>
+  <string name="skills_restore_defaults">恢复默认</string>
+  <string name="skills_restore_defaults_done">已恢复默认 Skills</string>
+  <string name="skills_restore_defaults_failed">无法恢复默认 Skills</string>
+  <string name="skills_restore_defaults_done_summary">已恢复 %1$d 个内置 Skill</string>
+  <string name="settings_battery_optimization">允许后台运行</string>
+  <string name="settings_battery_optimization_summary">将 Eta2 加入电池优化白名单，避免熄屏后会话被系统中断</string>
   <string name="chat_skills_empty">没有已启用的 Skill</string>
   <string name="chat_skills_injected">已插入 Skill 指令，请补充你的任务后发送</string>
   <string name="skills_choose_zip">选择 ZIP Skill 包</string>

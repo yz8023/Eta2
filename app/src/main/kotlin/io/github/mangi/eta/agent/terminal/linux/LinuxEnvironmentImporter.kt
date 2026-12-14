@@ -46,7 +46,7 @@ internal object LinuxEnvironmentImporter {
             "echo \"\$d|alpine\"; " +
             "elif [ -f \"\$d/etc/debian_version\" ] || " +
             "grep -qi '^ID=debian' \"\$d/etc/os-release\" 2>/dev/null; then " +
-            "echo \"\$d|debian\"; fi; done"
+            "echo \"\$d|debian\"; fi; done; true"
         var output = runCatching {
             BoundedRootCommandExecutor(AndroidAgentLogger).use { executor ->
                 executor.execute(
@@ -65,14 +65,15 @@ internal object LinuxEnvironmentImporter {
                             "if [ -f \"\$d/etc/alpine-release\" ] || grep -qi '^ID=alpine' \"\$d/etc/os-release\" 2>/dev/null; then " +
                             "echo \"\$d|alpine\"; " +
                             "elif [ -f \"\$d/etc/debian_version\" ] || grep -qi '^ID=debian' \"\$d/etc/os-release\" 2>/dev/null; then " +
-                            "echo \"\$d|debian\"; fi; done",
+                            "echo \"\$d|debian\"; fi; done; true",
                         timeoutMillis = SCAN_TIMEOUT_MILLIS,
                         maxOutputBytes = 256 * 1024,
                     )
                 }
             }.getOrNull() ?: output
         }
-        if (output == null || !output.ok) return@withContext emptyList()
+        // 循环最后一个候选目录不存在会返回 1；有输出即视为扫描成功。
+        if (output == null || (!output.ok && output.stdout.isBlank())) return@withContext emptyList()
         val ownPackage = context.packageName
         output.stdout.lineSequence()
             .map(String::trim)
