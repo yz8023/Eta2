@@ -26,6 +26,7 @@ class PrefsDefaultsTest {
                 Prefs.Keys.AGENT_VIRTUAL_DISPLAY_ENABLED to true,
                 Prefs.Keys.AGENT_KEEP_SCREEN_ON_ENABLED to true,
                 Prefs.Keys.AGENT_SCREEN_OFF_KEEP_ALIVE_ENABLED to true,
+                Prefs.Keys.AGENT_REA_ENABLED to true,
             ),
             Prefs.Keys.BOOLEAN_DEFAULTS,
         )
@@ -48,6 +49,7 @@ class PrefsDefaultsTest {
                 Prefs.Keys.AGENT_VIRTUAL_DISPLAY_ENABLED,
                 Prefs.Keys.AGENT_KEEP_SCREEN_ON_ENABLED,
                 Prefs.Keys.AGENT_SCREEN_OFF_KEEP_ALIVE_ENABLED,
+                Prefs.Keys.AGENT_REA_ENABLED,
             ),
             Prefs.Keys.LOCAL_AGENT_KEYS,
         )
