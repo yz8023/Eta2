@@ -325,7 +325,12 @@ internal object ReaRuntimeManager {
         } catch (throwable: Throwable) {
             runCatching { started.close() }
             if (throwable is McpStdioException) {
-                throw ReaNotReadyException("REA_START_FAILED", "REA 启动失败：${throwable.message}")
+                val nodeHint = if (managedNodeVersion(rootfs) == null) {
+                    "；未检测到 Eta2 安装的 Node 24.22.1，请检查网络后在「Linux 环境」中重新安装 Node"
+                } else {
+                    ""
+                }
+                throw ReaNotReadyException("REA_START_FAILED", "REA 启动失败：${throwable.message}$nodeHint")
             }
             throw throwable
         }
