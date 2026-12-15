@@ -87,9 +87,9 @@ internal object ExternalConversationRepository {
         paths.mapNotNull { path ->
             val packageName = ExternalDataPaths.packageName(path) ?: return@mapNotNull null
             if (packageName == ownPackage) return@mapNotNull null
-            val kind = kindForDatabase(path)
+            val kind: ExternalHistoryKind? = kindForDatabase(path)
                 ?: if (isLikelyHistoryDatabase(path)) detectKindBySchema(context, path) else null
-                ?: return@mapNotNull null
+            if (kind == null) return@mapNotNull null
             ExternalHistorySource(
                 id = "$packageName:${kind.name}",
                 label = labelFor(context, packageName, kind),
