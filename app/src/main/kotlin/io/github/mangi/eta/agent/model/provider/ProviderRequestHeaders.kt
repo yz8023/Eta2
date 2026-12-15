@@ -31,6 +31,12 @@ internal object ProviderRequestHeaders {
         builder.set("User-Agent", "Eta")
         CustomHeaderFilter.mergeInto(builder, customHeaders)
         applyClientSessionHeaders(builder, preset, sessionId)
+        if (preset == ProviderClientPreset.CODEX_COMPAT || preset == ProviderClientPreset.CODEX_CLI) {
+            // Keyruo 等站点校验「最新官方 Codex」版本，旧版 UA 会被 403 client_not_allowed 拒绝。
+            builder.removeAll("OpenAI-Beta")
+            builder.removeAll("session-id")
+            builder.set("User-Agent", CodexClientVersion.userAgent())
+        }
         if (profile == ProviderConnectionProfile.XAI_GROK) {
             builder.set("X-XAI-Token-Auth", "xai-grok-cli")
             builder.set("x-grok-client-version", GROK_PROTOCOL_VERSION)
@@ -39,7 +45,7 @@ internal object ProviderRequestHeaders {
         if (profile == ProviderConnectionProfile.OPENAI_CODEX) {
             builder.set("originator", CodexOAuth.ORIGINATOR)
             builder.set("OpenAI-Beta", "responses=experimental")
-            builder.set("session-id", sessionId)
+            builder.set("session_id", sessionId)
         }
         if (baseUrl.toHttpUrlOrNull()?.host == "opencode.ai") {
             // 会话头由 Runtime 持有，避免固定自定义值把所有对话合并到同一路由。
@@ -66,11 +72,13 @@ internal object ProviderRequestHeaders {
         sessionId: String,
     ) {
         when (preset) {
+            ProviderClientPreset.CODEX_COMPAT,
             ProviderClientPreset.CODEX_DESKTOP,
             ProviderClientPreset.CODEX_TUI,
             ProviderClientPreset.CODEX_VSCODE,
-            ProviderClientPreset.CODEX_CLI -> if (builder["session-id"] == null) {
-                builder.set("session-id", sessionId)
+            ProviderClientPreset.CODEX_CLI -> if (builder["session_id"] == null) {
+                // 官方 Codex 使用下划线 session_id；中转站据此保持同一会话的缓存亲和。
+                builder.set("session_id", sessionId)
             }
             ProviderClientPreset.OPENCODE -> {
                 // 官方 CLI 还会携带项目标识，补齐后更容易被中转站识别为真实客户端。
@@ -110,6 +118,7 @@ internal object ProviderRequestHeaders {
         return CustomHeaderFilter.isForbidden(normalized) ||
             normalized in setOf(
                 "cookie", "proxy-authorization", "api-key", "user-agent", "origin", "referer", "originator", "session-id",
+                "session_id",
             ) || normalized.startsWith("x-grok-") || normalized.startsWith("x-xai-") ||
             normalized.startsWith("openai-") || normalized.startsWith("x-openai-") ||
             normalized.startsWith("chatgpt-") || normalized == "x-authenticateresponse"

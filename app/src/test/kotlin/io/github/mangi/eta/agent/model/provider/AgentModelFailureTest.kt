@@ -63,4 +63,41 @@ class AgentModelFailureTest {
         val failure = AgentModelFailure.http(400, """{"error":{"code":"invalid_request"}}""")
         assertEquals(AgentModelFailure.http(400, "{}").message, failure.message)
     }
+
+    @Test
+    fun clientNotAllowedExplainsIdentityAndVersionGate() {
+        val failure = AgentModelFailure.http(
+            403,
+            """{"error":{"code":"client_not_allowed","type":"permission_error",
+                "message":"请升级客户端至最新版本后重试"}}""",
+        )
+        assertEquals("CLIENT_NOT_ALLOWED", failure.code)
+        assertFalse(failure.retryable)
+        assertTrue(failure.message.orEmpty().contains("Codex CLI"))
+        assertTrue(failure.message.orEmpty().contains("Responses"))
+        assertTrue(failure.message.orEmpty().contains("请升级客户端"))
+    }
+
+    @Test
+    fun chatCompletionsDisabledExplainsResponsesSwitch() {
+        val failure = AgentModelFailure.http(
+            400,
+            """{"error":{"code":"chat_completions_disabled","type":"invalid_request_error",
+                "message":"Use /v1/responses instead."}}""",
+        )
+        assertEquals("CHAT_COMPLETIONS_DISABLED", failure.code)
+        assertFalse(failure.retryable)
+        assertTrue(failure.message.orEmpty().contains("Chat Completions"))
+        assertTrue(failure.message.orEmpty().contains("Responses"))
+    }
+
+    @Test
+    fun topLevelClientGateCodeIsRecognized() {
+        val failure = AgentModelFailure.http(
+            403,
+            """{"code":"client_not_allowed","message":"client not allowed"}""",
+        )
+        assertEquals("CLIENT_NOT_ALLOWED", failure.code)
+        assertTrue(failure.message.orEmpty().contains("client not allowed"))
+    }
 }

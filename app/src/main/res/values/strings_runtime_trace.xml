@@ -751,6 +751,8 @@
     <string name="model_err_timeout">Model request timed out (connection/write timeout, or response wait exceeded %1$d min).</string>
     <string name="model_err_connection_failed">Model connection was interrupted or could not be established. Check your network and provider status.</string>
     <string name="model_err_auth_failed">Model API authentication failed. Check your API key.</string>
+    <string name="model_err_client_not_allowed">The relay rejected this client identity. Switch the client identity to “Codex CLI” and use the Responses API; Keyruo and similar relays also require the latest client version.</string>
+    <string name="model_err_chat_completions_disabled">This relay has disabled the Chat Completions endpoint. Switch the client identity to “Codex CLI” and use the Responses API.</string>
 
     <!-- AgentContextCompactor & AgentContextSummarizer errors -->
     <string name="compactor_err_no_complete_batch">No complete history batch is available to compact safely.</string>

@@ -120,7 +120,7 @@
   <string name="provider_client_identity_compat_summary">Only adds originator: codex_cli_rs and keeps the default Eta User-Agent (legacy compatibility mode).</string>
   <string name="provider_client_identity_generic_summary">Sends no client identity headers; works with most OpenAI-compatible relays (recommended)</string>
   <string name="provider_client_identity_other_summary">Impersonates the %1$s client; only use it when the relay explicitly requires it</string>
-  <string name="provider_client_identity_hint">Keep "Generic" for ordinary relays; try another identity only when the relay reports an unsupported client.</string>
+  <string name="provider_client_identity_hint">Keep “Generic” for ordinary relays. For strict relays such as Keyruo, choose “Codex CLI”: it uses the Responses API, a latest-version client identity and streaming requests.</string>
   <string name="provider_client_identity_show_all">Show all %1$d client identities</string>
   <string name="provider_client_identity_hide_all">Collapse client identities</string>
   <string name="provider_headers_identity_managed_hint">Client identity headers are managed by "Client identity" above and are hidden here.</string>

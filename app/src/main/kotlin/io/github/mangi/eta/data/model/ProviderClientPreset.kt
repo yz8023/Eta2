@@ -24,7 +24,8 @@ internal enum class ProviderClientPreset(
         id = "codex_compat",
         displayName = "Codex CLI 兼容（旧版单请求头）",
         protocol = ApiProtocol.OPENAI_RESPONSES,
-        // 保持 Eta 默认 User-Agent，只携带中转站识别 Codex 客户端所需的最小请求头。
+        // 保存时只保留最小身份头，请求时由运行时补齐最新版 Codex User-Agent；
+        // Keyruo 等站点会校验版本，旧版 0.150.x 已返回 403 client_not_allowed。
         userAgent = "",
         headers = listOf(CustomHeader("originator", "codex_cli_rs")),
     ),
@@ -40,14 +41,14 @@ internal enum class ProviderClientPreset(
         displayName = "Codex TUI",
         protocol = ApiProtocol.OPENAI_RESPONSES,
         // 真实 TUI 运行在桌面系统，中转站会校验 UA 的系统与终端特征。
-        userAgent = "codex-tui/0.150.0 (Windows 10.0.19045; x86_64) WindowsTerminal",
+        userAgent = "codex-tui/0.177.4 (Windows 11; x86_64) codex-cli",
         headers = listOf(CustomHeader("originator", "codex-tui")),
     ),
     CODEX_VSCODE(
         id = "codex_vscode",
         displayName = "Codex VSCode",
         protocol = ApiProtocol.OPENAI_RESPONSES,
-        userAgent = "codex_vscode/0.150.0 (Windows NT 10.0; Win64; x64) vscode",
+        userAgent = "codex_vscode/0.177.4 (Windows 11; x86_64) vscode",
         headers = listOf(CustomHeader("originator", "codex_vscode")),
     ),
     CODEX_CLI(
@@ -55,7 +56,7 @@ internal enum class ProviderClientPreset(
         displayName = "Codex CLI",
         protocol = ApiProtocol.OPENAI_RESPONSES,
         // 与官方 CLI 的 UA 形状保持一致，避免被中转站判定为伪造客户端。
-        userAgent = "codex_cli_rs/0.150.0 (Windows 10.0.19045; x86_64) WindowsTerminal",
+        userAgent = "codex_cli_rs/0.177.4 (Windows 11; x86_64) codex-cli",
         headers = listOf(CustomHeader("originator", "codex_cli_rs")),
     ),
     OPENCODE(
@@ -71,9 +72,12 @@ internal enum class ProviderClientPreset(
         id = "deepseek_harness",
         displayName = "DeepSeek Harness",
         protocol = ApiProtocol.OPENAI_CHAT_COMPLETIONS,
-        // 官方 Harness 的固定归属 UA，服务端按前缀识别。
+        // 同时保留 originator 与 X-Client-Type，兼容按旧标识放行的中转站。
         userAgent = "deepseek-harness/1.0.0 (+https://github.com/deepseek-ai/deepseek-harness)",
-        headers = emptyList(),
+        headers = listOf(
+            CustomHeader("originator", "dsh"),
+            CustomHeader("X-Client-Type", "deepseek-harness"),
+        ),
     ),
     ZCODE(
         id = "zcode",
@@ -81,6 +85,8 @@ internal enum class ProviderClientPreset(
         protocol = ApiProtocol.OPENAI_CHAT_COMPLETIONS,
         userAgent = "ZCode/3.18.0",
         headers = listOf(
+            CustomHeader("originator", "zcode"),
+            CustomHeader("X-Client-Type", "zcode"),
             CustomHeader("X-ZCode-App-Version", "3.18.0"),
             CustomHeader("X-ZCode-Agent", "glm"),
             CustomHeader("HTTP-Referer", "https://zcode.z.ai"),

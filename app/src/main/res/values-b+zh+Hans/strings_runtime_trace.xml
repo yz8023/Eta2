@@ -692,6 +692,8 @@
     <string name="model_err_timeout">模型请求等待超时（连接或写入超时，或读取响应等待超过 %1$d 分钟）。</string>
     <string name="model_err_connection_failed">模型连接中断或暂时无法建立，请检查网络与服务商状态。</string>
     <string name="model_err_auth_failed">模型接口认证失败，请检查 API Key。</string>
+    <string name="model_err_client_not_allowed">中转站拒绝了当前客户端标识。请把客户端身份切换为「Codex CLI」并使用 Responses API；Keyruo 等站点还要求最新版客户端。</string>
+    <string name="model_err_chat_completions_disabled">该中转站已关闭 Chat Completions 接口。请把客户端身份切换为「Codex CLI」并使用 Responses API。</string>
 
     <!-- AgentContextCompactor & AgentContextSummarizer errors -->
     <string name="compactor_err_no_complete_batch">没有可安全压缩的完整历史批次。</string>

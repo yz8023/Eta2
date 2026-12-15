@@ -118,7 +118,7 @@
   <string name="provider_client_identity_compat_summary">仅添加 originator: codex_cli_rs，保留 Eta 默认 User-Agent（旧版兼容模式）。</string>
   <string name="provider_client_identity_generic_summary">不添加客户端身份头，适用于大多数 OpenAI 兼容中转站（推荐）</string>
   <string name="provider_client_identity_other_summary">模拟 %1$s 客户端；仅在中转站明确要求时选择</string>
-  <string name="provider_client_identity_hint">普通中转站保持「通用（推荐）」即可；只有提示客户端不支持时再尝试其它身份。</string>
+  <string name="provider_client_identity_hint">普通中转站保持「通用（推荐）」即可。Keyruo 等严格中转站请选择「Codex CLI」：使用 Responses API、最新版客户端标识与流式请求。</string>
   <string name="provider_client_identity_show_all">显示全部 %1$d 个客户端身份</string>
   <string name="provider_client_identity_hide_all">收起客户端身份列表</string>
   <string name="provider_headers_identity_managed_hint">客户端身份请求头由上方「客户端身份」统一管理，不在这里重复显示。</string>

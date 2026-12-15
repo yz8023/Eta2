@@ -36,6 +36,7 @@ internal class AgentModelFailure(
                 null
             }
             authenticationFailure(error)?.let { return it }
+            clientGateFailure(error, body)?.let { return it }
             if (isContextOverflow(error)) return AgentModelFailure(
                 "CONTEXT_OVERFLOW",
                 false,
@@ -154,6 +155,59 @@ internal class AgentModelFailure(
                 )
             } else null
         }
+
+        /**
+         * 中转站的客户端门禁错误：Keyruo 等站点关闭 Chat Completions 或只放行最新版官方客户端。
+         * 这两类错误必须给出可操作的提示，不能只显示笼统的 HTTP 400/403。
+         */
+        private fun clientGateFailure(error: JSONObject?, body: String): AgentModelFailure? {
+            val code = error?.optString("code").orEmpty().ifBlank { topLevelString(body, "code") }
+                .trim().lowercase()
+            if (code != "client_not_allowed" && code != "chat_completions_disabled") return null
+            val rawMessage = error?.optString("message").orEmpty().ifBlank { topLevelString(body, "message") }
+                .trim()
+            val detail = listOfNotNull(
+                providerDetail(error).takeIf { it.isNotBlank() },
+                providerMessage(rawMessage).takeIf { it.isNotBlank() },
+            )
+                .joinToString(", ")
+            return if (code == "client_not_allowed") {
+                AgentModelFailure(
+                    "CLIENT_NOT_ALLOWED",
+                    false,
+                    appendDetail(
+                        AppStrings.get(
+                            R.string.model_err_client_not_allowed,
+                            "中转站拒绝了当前客户端标识。请在服务商设置中把客户端身份切换为「Codex CLI」并使用 Responses API；Keyruo 等站点还要求最新版客户端。",
+                        ),
+                        detail,
+                    ),
+                )
+            } else {
+                AgentModelFailure(
+                    "CHAT_COMPLETIONS_DISABLED",
+                    false,
+                    appendDetail(
+                        AppStrings.get(
+                            R.string.model_err_chat_completions_disabled,
+                            "该中转站已关闭 Chat Completions 接口。请把客户端身份切换为「Codex CLI」并使用 Responses API。",
+                        ),
+                        detail,
+                    ),
+                )
+            }
+        }
+
+        private fun topLevelString(body: String, key: String): String =
+            try {
+                JSONObject(body).optString(key).orEmpty()
+            } catch (_: org.json.JSONException) {
+                ""
+            }
+
+        /** 只保留中转站错误说明，限制长度并压平空白，避免把响应正文整段回显。 */
+        private fun providerMessage(message: String): String =
+            message.replace(Regex("\\s+"), " ").trim().take(200)
 
         private fun isPermanent(error: JSONObject?, body: String): Boolean =
             error?.optString("code")?.lowercase() in permanentCodes ||

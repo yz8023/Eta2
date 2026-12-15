@@ -7,6 +7,13 @@
 - 运行 `./scripts/sync-upstream.sh` 时会先列出上游新增提交，再执行合并。
 - 同步前建议先提交或暂存本地改动，合并后运行一次 Release 构建确认无冲突。
 
+## v4.1.4-eta2（2026-12-15）
+
+- 修复 Keyruo 等严格中转站一直连接失败：站点从 2026-12-14 起只放行「最新官方 Codex 客户端」，旧版 `codex_cli_rs/0.150.x` 会返回 `403 client_not_allowed`。Codex 身份现已升级到 0.177.4，并会在后台向 npm registry 协商最新版本，避免版本过期后再次被拒。
+- Codex 身份改用官方的 `session_id`（下划线）请求头，保持会话缓存亲和；「旧版单请求头」身份在保存时仍只保留 `originator`，请求时自动补齐最新版 User-Agent。
+- 新增明确的错误提示：`chat_completions_disabled` 会提示切换到 Responses API，`client_not_allowed` 会提示切换到「Codex CLI」身份；不再只显示笼统的 HTTP 400/403。
+- 恢复 DSH / ZCode 的 `originator` 与 `X-Client-Type` 标识，兼容按旧标识放行的中转站。
+
 ## v4.1.3-eta2（2026-12-15）
 
 - 修复部分中转站模型列表读取失败：Base URL 只填域名时，若根路径 `/models` 返回 404，会自动改用 `/v1/models` 重试，不再直接报「模型目录读取失败」。

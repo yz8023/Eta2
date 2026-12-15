@@ -20,6 +20,7 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import io.github.mangi.eta.R
+import io.github.mangi.eta.agent.model.provider.CodexClientVersion
 import io.github.mangi.eta.agent.model.provider.ProviderUrls
 import io.github.mangi.eta.data.model.ApiProtocol
 import io.github.mangi.eta.data.model.ProviderAuthModes
@@ -234,6 +235,10 @@ internal fun ProviderConnectionFields(
             summary = presetSummary,
             onSelectedIndexChange = { index ->
                 val selected = presets.getOrNull(index) ?: return@GlassSpinnerPreference
+                if (selected == ProviderClientPreset.CODEX_COMPAT || selected == ProviderClientPreset.CODEX_CLI) {
+                    // 选择 Codex 身份时预热最新版本，避免首次请求仍使用旧版 UA。
+                    CodexClientVersion.refreshAsync()
+                }
                 val headers = ProviderClientPreset.replaceHeaders(draft.headers.map { it.header }, selected)
                     .map { ProviderHeaderDraft(header = it) }
                 onDraftChange(

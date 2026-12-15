@@ -2,7 +2,7 @@
 
 Eta2 是 [Mangi-11/Eta](https://github.com/Mangi-11/Eta) 的增强分支，包名为 `io.github.mangi.eta2`，可与原版 Eta 同时安装。
 
-当前发布版本：[`v4.1.3-eta2`](https://github.com/yz8023/Eta2/releases/tag/v4.1.3-eta2)
+当前发布版本：[`v4.1.4-eta2`](https://github.com/yz8023/Eta2/releases/tag/v4.1.4-eta2)
 
 ## 主要改动
 
@@ -10,7 +10,8 @@ Eta2 是 [Mangi-11/Eta](https://github.com/Mangi-11/Eta) 的增强分支，包�
 - **内置 REA 逆向分析**：随包内置 REA 6.10.1（MIT，约 20 MB），首次使用自动解压到 Linux 环境的 `/opt/eta-rea`，通过 stdio MCP 启动并向模型提供 `rea_search_tools` / `rea_call_tool`，覆盖 APK、DEX、ELF、JavaScript 与 Web 静态分析；Android 分析工具按需下载 JADX 0.7.1 并自动配置 `JAVA_HOME`。REA 只做静态分析，不会运行目标应用。
 - **Root/chroot 兼容**：Root 环境的 rootfs 由 root 解压，App 无权直接写入；REA 与 JADX 会先在 App 缓存中解压，再通过 su 复制到 `/opt/eta-rea`，PRoot 环境仍直接写入。
 - **Node 版本升级**：固定 Node 从 26.8.1 调整为 24.22.1，满足 REA 6.10.1 的版本要求；Debian 与 Alpine 都会自动安装（Alpine 使用 musl 构建），REA 启动时优先使用该版本。
-- **中转站客户端身份**：服务商设置中新增「客户端身份」预设，覆盖 Codex Desktop/TUI/VSCode/CLI、OpenCode、DeepSeek Harness、ZCode、pi、omp、Cursor、Cline、Roo Code、Kilo Code、Trae、GitHub Copilot、Grok CLI。选择后自动配置对应的 User-Agent、身份请求头与线协议（Responses / Chat Completions），并按会话生成 `session-id`、`x-opencode-session` 等动态请求头；适用于只允许特定编程客户端的中转站（例如 `api.keyruo.com`）。另保留「Codex CLI 兼容（旧版单请求头）」预设：只发送 `originator: codex_cli_rs` 并使用 Eta 默认 User-Agent，与 v4.0.2 的兼容模式一致（用户实测可用）。
+- **中转站客户端身份**：服务商设置中新增「客户端身份」预设，覆盖 Codex Desktop/TUI/VSCode/CLI、OpenCode、DeepSeek Harness、ZCode、pi、omp、Cursor、Cline、Roo Code、Kilo Code、Trae、GitHub Copilot、Grok CLI。选择后自动配置对应的 User-Agent、身份请求头与线协议（Responses / Chat Completions），并按会话生成 `session_id`、`x-opencode-session` 等动态请求头；适用于只允许特定编程客户端的中转站（例如 `api.keyruo.com`）。
+- **Keyruo 等严格中转站**：Keyruo 从 2026-12-14 起只放行「最新官方 Codex 客户端」，`codex_cli_rs/0.150.x` 会返回 `403 client_not_allowed`。Eta2 的 Codex 身份使用 `0.177.4` 基线，并在后台向 npm registry 协商最新版本；「Codex CLI 兼容（旧版单请求头）」保存时仍只保留 `originator: codex_cli_rs`，请求时自动补齐最新版 User-Agent 与 `session_id`。
 - **剪贴板配置导入/导出**：数据备份页新增「复制服务商配置」和「粘贴导入服务商配置」，配置以 `ETA2CFG1.` 开头的字符串传输，包含服务商、模型与 API Key。
 - **原版 Eta 数据同步（Root）**：首次启动检测到 Root 时自动读取原版 Eta 的数据库并导入服务商/模型；没有 Root 时直接使用 Eta2 自己的配置。也可以在数据备份页手动触发「从原版 Eta 同步（Root）」。
 - **按对话轮数自动压缩**：全局可配置任意轮数（默认 100，0 表示关闭），也可以在服务商设置中单独配置（优先于全局）；按 token 使用量压缩仍然保留，两者取先触发者。
