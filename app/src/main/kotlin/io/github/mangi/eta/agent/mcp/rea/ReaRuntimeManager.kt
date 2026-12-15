@@ -203,6 +203,7 @@ internal object ReaRuntimeManager {
             return
         }
         val distribution = executionContext.linuxEnvironment.linuxDistribution
+            ?: throw ReaNotReadyException("LINUX_ENVIRONMENT_NOT_INSTALLED", "无法识别当前 Linux 发行版")
         // 直接对当前 rootfs 安装，避免默认 rootfs 与导入的 rootfs 不一致时装错位置。
         if (distribution == LinuxDistribution.DEBIAN) {
             runCatching {
