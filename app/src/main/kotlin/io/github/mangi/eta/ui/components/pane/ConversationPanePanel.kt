@@ -688,6 +688,9 @@ internal fun ConversationPanePanel(
                                     ConversationHistoryRow(
                                         conversation = conversation,
                                         isCurrentConversation = conversation.id == state.selectedConversationId,
+                                        onContinueInNewConversation = {
+                                            onContinueInNewConversation(conversation.id)
+                                        },
                                         showProjectBadge = isSearching,
                                         selectionMode = selectionMode,
                                         keepSelectionSlot = isSelectionTransitionActive,
@@ -1544,7 +1547,7 @@ private fun ConversationHistoryRow(
     checked: Boolean,
     backdrop: Backdrop?,
     onClick: () -> Unit,
-    onContinueInNewConversation: () -> Unit = {},
+    onContinueInNewConversation: () -> Unit,
     onTogglePin: () -> Unit,
     onRename: () -> Unit,
     onMoveToProject: () -> Unit,
