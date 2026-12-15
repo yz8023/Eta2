@@ -35,12 +35,38 @@ class ExternalDataPathsTest {
                 "/data/data/com.example.app",
                 "/data/user/*/com.example.app",
                 "/data/user_de/*/com.example.app",
+                "/storage/emulated/0/Android/data/com.example.app",
+                "/sdcard/Android/data/com.example.app",
+                "/data/media/0/Android/data/com.example.app",
             ),
             ExternalDataPaths.rootsFor("com.example.app"),
         )
         assertEquals(
-            listOf("/data/data/*", "/data/user/*/*", "/data/user_de/*/*"),
+            listOf(
+                "/data/data/*",
+                "/data/user/*/*",
+                "/data/user_de/*/*",
+                "/storage/emulated/0/Android/data/*",
+                "/sdcard/Android/data/*",
+                "/data/media/0/Android/data/*",
+            ),
             ExternalDataPaths.rootsFor(null),
+        )
+    }
+
+    @Test
+    fun parsesPackageNameFromSharedStorage() {
+        assertEquals(
+            "com.example.app",
+            ExternalDataPaths.packageName(
+                "/storage/emulated/0/Android/data/com.example.app/files/skills/demo/SKILL.md",
+            ),
+        )
+        assertEquals(
+            "com.example.app",
+            ExternalDataPaths.packageName(
+                "/sdcard/Android/data/com.example.app/files/rootfs/etc/os-release",
+            ),
         )
     }
 }
