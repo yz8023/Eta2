@@ -32,6 +32,7 @@ import io.github.mangi.eta.agent.subagent.SubagentExecutor
 import io.github.mangi.eta.agent.subagent.SubagentSessionStore
 import io.github.mangi.eta.agent.mcp.McpRunSnapshot
 import io.github.mangi.eta.agent.mcp.McpToolExecutor
+import io.github.mangi.eta.agent.mcp.McpToolExposure
 import io.github.mangi.eta.agent.mcp.RoutingToolExecutor
 import io.github.mangi.eta.agent.overlay.AgentOverlayVisibilityPolicy
 import io.github.mangi.eta.agent.skill.SkillCompatibilityChecker
@@ -222,7 +223,18 @@ internal class AgentRuntimeRunExecutor(
                     }
                 }
             }
-            val mcpTools = JSONArray().also(mcpSnapshot::appendModelTools)
+            val mcpSearchMode = McpToolExposure.useSearch(
+                preference = Prefs.mcpToolExposureMode(),
+                toolCount = mcpSnapshot.tools.size,
+            )
+            val mcpTools = JSONArray().also { destination ->
+                if (mcpSearchMode) {
+                    mcpSnapshot.appendMetaTools(destination)
+                } else {
+                    mcpSnapshot.appendModelTools(destination)
+                }
+            }
+            val reaToolsEnabled = Prefs.isEnabled(Prefs.Keys.AGENT_REA_ENABLED)
             val browserKey = AgentConversationIdentity.fromHandoff(request.handoff, request.runId)
             browserBinding = BrowserSessionRegistry.acquireRun(browserKey, request.runId)
             guiRun = guiControl.openRun(request.runId, runController) { status ->
@@ -318,6 +330,7 @@ internal class AgentRuntimeRunExecutor(
             val routingExecutor = RoutingToolExecutor(
                 local = executor,
                 mcp = McpToolExecutor(mcpSnapshot),
+                rea = if (reaToolsEnabled) io.github.mangi.eta.agent.mcp.rea.ReaToolExecutor(appContext) else null,
             )
             toolExecutor = routingExecutor
             toolsBinding = runController.register(routingExecutor::close)
@@ -390,6 +403,7 @@ internal class AgentRuntimeRunExecutor(
                     supportsHistoryTool(request.operation),
                 includeScheduledSelfRunTools = scheduledRunContext != null,
                 includeImageGenTool = imageGenEnabled,
+                includeReaTools = reaToolsEnabled,
             )
             val scheduledToolFilter: ((JSONArray) -> JSONArray)? =
                 if (scheduledRunContext != null && !scheduledRunContext.capabilities.guiTools) {
@@ -458,6 +472,11 @@ internal class AgentRuntimeRunExecutor(
                     val childRouting = RoutingToolExecutor(
                         local = childLocalTools,
                         mcp = McpToolExecutor(mcpSnapshot),
+                        rea = if (reaToolsEnabled) {
+                            io.github.mangi.eta.agent.mcp.rea.ReaToolExecutor(appContext)
+                        } else {
+                            null
+                        },
                     )
                     resourceScope.attachCloseable(childRouting)
                     AgentModelClient.ToolExecutor { subCall ->
@@ -787,7 +806,11 @@ internal class AgentRuntimeRunExecutor(
             includeScheduledManageTool: Boolean = false,
             includeScheduledSelfRunTools: Boolean = false,
             includeImageGenTool: Boolean = false,
+            includeReaTools: Boolean = false,
         ): JSONArray = JSONArray(mcpTools.toString()).also { tools ->
+            if (includeReaTools) {
+                io.github.mangi.eta.agent.mcp.rea.ReaToolCatalog.appendTo(tools)
+            }
             if (subagentAllowed) AgentSubagentToolCatalog.appendSchemas(tools)
             if (includeHistoryTool) tools.put(AgentConversationToolCatalog.schema())
             if (includeScheduledManageTool) ScheduledTaskToolCatalog.appendManageTool(tools)

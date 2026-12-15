@@ -47,8 +47,11 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.mcp.McpServerManager
+import io.github.mangi.eta.agent.mcp.McpToolExposure
+import io.github.mangi.eta.agent.mcp.rea.ReaRuntimeManager
 import io.github.mangi.eta.agent.mcp.server.EtaMcpServerHost
 import io.github.mangi.eta.agent.mcp.validateMcpEndpoint
+import io.github.mangi.eta.config.Prefs
 import io.github.mangi.eta.data.model.McpAuthorizationType
 import io.github.mangi.eta.data.model.McpDiscoveryTruncation
 import io.github.mangi.eta.data.model.McpProtocolMode
@@ -73,6 +76,7 @@ import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
 import top.yukonga.miuix.kmp.basic.Card
+import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Switch
@@ -281,6 +285,134 @@ internal fun McpServersScreen(
                     },
                     onClick = { onNavigate(AppRoute.McpServerHost) },
                 )
+            }
+        }
+        item(key = "exposure") {
+            var exposureMode by remember { mutableStateOf(Prefs.mcpToolExposureMode()) }
+            SmallTitle(stringResource(R.string.mcp_group_tool_exposure))
+            Card(
+                modifier = Modifier
+                    .padding(horizontal = 12.dp)
+                    .padding(bottom = 12.dp),
+            ) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(12.dp),
+                ) {
+                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                        ExposureOption(
+                            title = stringResource(R.string.mcp_exposure_direct),
+                            summary = stringResource(R.string.mcp_exposure_direct_summary),
+                            selected = exposureMode == McpToolExposure.DIRECT,
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                exposureMode = McpToolExposure.DIRECT
+                                Prefs.setMcpToolExposureMode(McpToolExposure.DIRECT)
+                            },
+                        )
+                        ExposureOption(
+                            title = stringResource(R.string.mcp_exposure_search),
+                            summary = stringResource(R.string.mcp_exposure_search_summary),
+                            selected = exposureMode == McpToolExposure.SEARCH,
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                exposureMode = McpToolExposure.SEARCH
+                                Prefs.setMcpToolExposureMode(McpToolExposure.SEARCH)
+                            },
+                        )
+                        ExposureOption(
+                            title = stringResource(R.string.mcp_exposure_auto),
+                            summary = stringResource(
+                                R.string.mcp_exposure_auto_summary,
+                                McpToolExposure.AUTO_SEARCH_THRESHOLD,
+                            ),
+                            selected = exposureMode == McpToolExposure.AUTO,
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                exposureMode = McpToolExposure.AUTO
+                                Prefs.setMcpToolExposureMode(McpToolExposure.AUTO)
+                            },
+                        )
+                    }
+                }
+            }
+        }
+        item(key = "rea") {
+            var reaStatus by remember { mutableStateOf(ReaRuntimeManager.status(context)) }
+            var reaEnabled by remember { mutableStateOf(Prefs.isEnabled(Prefs.Keys.AGENT_REA_ENABLED)) }
+            var preparing by remember { mutableStateOf(false) }
+            SmallTitle(stringResource(R.string.mcp_group_rea))
+            Card(
+                modifier = Modifier
+                    .padding(horizontal = 12.dp)
+                    .padding(bottom = 12.dp),
+            ) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(12.dp),
+                ) {
+                    Row(verticalAlignment = Alignment.CenterVertically) {
+                        Column(modifier = Modifier.weight(1f)) {
+                            Text(
+                                text = stringResource(R.string.mcp_rea_title),
+                                style = MiuixTheme.textStyles.body1,
+                                fontWeight = FontWeight.Medium,
+                            )
+                            Text(
+                                text = stringResource(R.string.mcp_rea_switch_summary),
+                                style = MiuixTheme.textStyles.body2,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                            )
+                            Text(
+                                text = reaStatusText(reaStatus),
+                                style = MiuixTheme.textStyles.body2,
+                                color = if (reaStatus.linuxReady && reaStatus.runtimeVersion != null && reaStatus.nodeReady) {
+                                    MiuixTheme.colorScheme.primary
+                                } else {
+                                    MiuixTheme.colorScheme.onSurfaceVariantActions
+                                },
+                            )
+                        }
+                        Switch(
+                            checked = reaEnabled,
+                            onCheckedChange = { enabled ->
+                                reaEnabled = enabled
+                                Prefs.localAgentPreferences()
+                                    ?.edit()
+                                    ?.putBoolean(Prefs.Keys.AGENT_REA_ENABLED, enabled)
+                                    ?.apply()
+                            },
+                        )
+                    }
+                    TextButton(
+                        text = if (preparing) {
+                            stringResource(R.string.mcp_rea_preparing)
+                        } else {
+                            stringResource(R.string.mcp_rea_action_prepare)
+                        },
+                        onClick = {
+                            if (preparing) return@TextButton
+                            scope.launch {
+                                preparing = true
+                                runCatching {
+                                    withContext(Dispatchers.IO) { ReaRuntimeManager.prepare(context) }
+                                }.onSuccess { status ->
+                                    reaStatus = status
+                                }.onFailure { failure ->
+                                    Toast.makeText(
+                                        context,
+                                        resources.getString(
+                                            R.string.mcp_rea_prepare_failed,
+                                            failure.message ?: failure.javaClass.simpleName,
+                                        ),
+                                        Toast.LENGTH_LONG,
+                                    ).show()
+                                }
+                                preparing = false
+                            }
+                        },
+                    )
+                }
             }
         }
         item(key = "servers") {
@@ -839,4 +971,57 @@ private fun McpDiscoveryTruncation.summaryRes(): Int = when (this) {
     McpDiscoveryTruncation.PAGE_LIMIT -> R.string.mcp_tools_truncated_page_limit
     McpDiscoveryTruncation.SIZE_LIMIT -> R.string.mcp_tools_truncated_size_limit
     McpDiscoveryTruncation.CURSOR_LOOP -> R.string.mcp_tools_truncated_cursor_loop
+}
+
+@Composable
+private fun ExposureOption(
+    title: String,
+    summary: String,
+    selected: Boolean,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
+    Card(
+        modifier = modifier.clickable(onClick = onClick),
+        colors = CardDefaults.defaultColors(
+            color = if (selected) {
+                MiuixTheme.colorScheme.primary.copy(alpha = 0.14f)
+            } else {
+                MiuixTheme.colorScheme.surfaceVariant
+            },
+        ),
+    ) {
+        Column(modifier = Modifier.padding(10.dp)) {
+            Text(
+                text = title,
+                style = MiuixTheme.textStyles.body2,
+                fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+                color = if (selected) {
+                    MiuixTheme.colorScheme.primary
+                } else {
+                    MiuixTheme.colorScheme.onSurface
+                },
+            )
+            Text(
+                text = summary,
+                style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.onSurfaceVariantActions,
+            )
+        }
+    }
+}
+
+@Composable
+private fun reaStatusText(status: ReaRuntimeManager.Status): String {
+    val base = when {
+        !status.linuxReady -> stringResource(R.string.mcp_rea_status_missing_env)
+        status.runtimeVersion == null -> stringResource(R.string.mcp_rea_status_missing_runtime)
+        !status.nodeReady -> stringResource(R.string.mcp_rea_status_missing_node)
+        else -> stringResource(R.string.mcp_rea_status_ready, status.runtimeVersion)
+    }
+    return if (status.running) {
+        "$base · ${stringResource(R.string.mcp_rea_status_running)}"
+    } else {
+        base
+    }
 }

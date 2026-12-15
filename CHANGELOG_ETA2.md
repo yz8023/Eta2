@@ -7,6 +7,14 @@
 - 运行 `./scripts/sync-upstream.sh` 时会先列出上游新增提交，再执行合并。
 - 同步前建议先提交或暂存本地改动，合并后运行一次 Release 构建确认无冲突。
 
+## v4.1.0-eta2（2026-12-15）
+
+- MCP 工具新增「工具暴露方式」：直接暴露 / 仅搜索 / 自动（默认，超过 16 个工具自动切换）。搜索模式只向模型暴露 `mcp_search_tools` 与 `mcp_call_tool`，先检索准确名称再调用，避免大型 MCP 目录占满上下文或被 64 个上限截断。
+- 内置 REA 6.10.1（逆向一切）运行时：通过手机 Linux 环境的 stdio MCP 启动 `node /opt/eta-rea/runtime/scripts/rea.mjs mcp`，向模型提供 `rea_search_tools` / `rea_call_tool`，覆盖 APK、DEX、二进制、JavaScript 与 Web 分析。
+- REA 运行时随 APK 内置（约 20 MB，MIT 许可），首次使用自动解压到 `/opt/eta-rea/runtime`；Android 分析工具按需下载并校验 JADX 0.7.1，自动检测 JDK 并设置 `JAVA_HOME`。
+- Node 固定版本升级到 `24.22.1`，满足 REA 6.10.1 的 `^22.23.4 || ^24.22.1 || >=26.12.1` 要求；缺少 Node 时会尝试自动安装（Debian），否则给出明确提示。
+- MCP 设置页新增「内置 REA」卡片：显示 Linux 环境、运行时与 Node 状态，支持一键安装/更新；REA 进程空闲 10 分钟自动回收。
+
 ## v4.0.12-eta2（2026-12-15）
 
 - 修复普通历史列表（非置顶、非项目分组）长按「新建续聊」完全无反应：该列表的行没有接入续聊回调，菜单虽然显示，但点击执行的是空实现。现在普通列表、置顶列表、项目分组列表都会创建新对话并自动发送续聊请求。

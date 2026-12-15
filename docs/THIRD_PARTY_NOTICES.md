@@ -127,6 +127,14 @@ SOFTWARE.
 
 OpenAI、Anthropic、Claude、阿里云百炼、Qwen、DeepSeek、Kimi、Xiaomi MiMo、MiniMax、StepFun、Z.ai、ChatGLM、Gemini、Gemma、Grok、Meta、Mistral、豆包、混元、Yi、硅基流动和 OpenRouter 的名称、图标及其他品牌标识归各自权利人所有。Eta 展示这些图标仅用于准确标识用户正在配置的模型服务，不表示这些厂商对 Eta 的赞助、认可或合作关系。OpenAI 图标的使用还应遵循其[品牌规范](https://openai.com/brand/)。
 
+## 内置 REA 逆向分析运行时
+
+Eta2 随 APK 内置 [REA（Reverse Engineer Anything）](https://github.com/morluto/rea) 6.10.1 的运行时归档 `assets/rea/rea-runtime-6.10.1.tar.xz`，首次使用时解压到用户当前 Linux 环境的 `/opt/eta-rea/runtime`。REA 采用 [MIT License](https://github.com/morluto/rea/blob/main/LICENSE)，版权归 © 2026 morluto；许可全文随 APK 保存在 [`assets/rea/LICENSE`](../app/src/main/assets/rea/LICENSE)。REA 仅在用户设备本地执行静态分析，不运行被分析的应用。
+
+## 可选 Android 分析组件
+
+REA 的 Android 分析工具按需下载 [jadx-headless-mcp](https://github.com/1013503897/jadx-headless-mcp) 0.7.1（Apache License 2.0），保存到当前 Linux 环境的 `/opt/eta-rea/providers/` 并校验 SHA-256。该组件保留各自许可证，Eta2 仅提供下载、校验与启动入口。
+
 ## 可选语言运行时
 
 Eta 不把 uv 或 Node.js 打包进 APK。用户主动安装对应 profile 时，Eta 下载当前固定的最新正式版制品；Debian 使用 Node.js 官方 Linux glibc 发行包，Alpine 使用其稳定仓库中的 `nodejs-current`，uv 按所选发行版下载官方 glibc 或 musl 制品。

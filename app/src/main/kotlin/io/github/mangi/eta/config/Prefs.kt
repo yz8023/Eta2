@@ -54,6 +54,9 @@ internal object Prefs {
         const val AGENT_SCREEN_OFF_KEEP_ALIVE_ENABLED = "agent_screen_off_keep_alive_enabled"
         const val AGENT_RUNTIME_CONFIG_JSON = "agent_runtime_config_json"
         const val AGENT_DISABLED_TOOLS_JSON = "agent_disabled_tools_json"
+        const val AGENT_MCP_TOOL_EXPOSURE_MODE = "agent_mcp_tool_exposure_mode"
+        const val DEFAULT_MCP_TOOL_EXPOSURE_MODE = "auto"
+        const val AGENT_REA_ENABLED = "agent_rea_enabled"
 
         /** 全部布尔开关及其默认值。 */
         val BOOLEAN_DEFAULTS: Map<String, Boolean> = mapOf(
@@ -71,6 +74,7 @@ internal object Prefs {
             AGENT_VIRTUAL_DISPLAY_ENABLED to true,
             AGENT_KEEP_SCREEN_ON_ENABLED to true,
             AGENT_SCREEN_OFF_KEEP_ALIVE_ENABLED to true,
+            AGENT_REA_ENABLED to true,
         )
 
         /** 由 Eta Runtime 最终裁决、不要求 Xposed 框架在线的开关。 */
@@ -85,8 +89,24 @@ internal object Prefs {
             AGENT_VIRTUAL_DISPLAY_ENABLED,
             AGENT_KEEP_SCREEN_ON_ENABLED,
             AGENT_SCREEN_OFF_KEEP_ALIVE_ENABLED,
+            AGENT_REA_ENABLED,
         )
     }
+
+    /** MCP 工具暴露方式：direct 全量直出、search 仅搜索、auto 按数量自动。 */
+    fun mcpToolExposureMode(preferences: SharedPreferences? = localAgent): String =
+        runCatching {
+            preferences?.getString(Keys.AGENT_MCP_TOOL_EXPOSURE_MODE, null)
+        }.getOrNull()?.takeIf { it in MCP_TOOL_EXPOSURE_MODES }
+            ?: Keys.DEFAULT_MCP_TOOL_EXPOSURE_MODE
+
+    fun setMcpToolExposureMode(mode: String) {
+        val normalized = mode.takeIf { it in MCP_TOOL_EXPOSURE_MODES }
+            ?: Keys.DEFAULT_MCP_TOOL_EXPOSURE_MODE
+        localAgent?.edit()?.putString(Keys.AGENT_MCP_TOOL_EXPOSURE_MODE, normalized)?.apply()
+    }
+
+    private val MCP_TOOL_EXPOSURE_MODES = setOf("direct", "search", "auto")
 
     /** Hook 进程缓存的只读 remote preferences，由 ModuleMain 在 onModuleLoaded 注入。 */
     @Volatile

@@ -174,7 +174,8 @@ internal class PinnedLinuxToolInstaller(
 
 internal object PinnedLinuxToolArtifacts {
     private const val UV_VERSION = "0.12.7"
-    private const val NODE_VERSION = "26.8.1"
+    // REA 6.10.1 要求 Node ^22.23.4 || ^24.22.1 || >=26.12.1。
+    private const val NODE_VERSION = "24.22.1"
     private const val GITHUB_PROXY_PREFIX = "https://gh-proxy.com/"
 
     fun artifactFor(
@@ -246,13 +247,13 @@ internal object PinnedLinuxToolArtifacts {
             when (abi) {
                 "arm64-v8a" -> nodeArtifact(
                     architecture = "arm64",
-                    sha256 = "23c1b4d19e2f12a7d06fe8aa3d6e0e4923cf77a47e13c5ccdf32fadaa33960f2",
-                    sizeBytes = 32_709_132L,
+                    sha256 = "dbabf7a1cbf947e6059ffad2c27b80041db97dea1e553b62afdee7f13fca336e",
+                    sizeBytes = 30_978_868L,
                 )
                 "x86_64" -> nodeArtifact(
                     architecture = "x64",
-                    sha256 = "3e301118d7df53d563b7e96c1617545f26e2f76f9724be668d6cab65c15dda5d",
-                    sizeBytes = 33_703_524L,
+                    sha256 = "6c172a9ab6718f7b801fb5a7bd486af2ee5e32758086a04b84fcce2aa77095e6",
+                    sizeBytes = 32_026_916L,
                 )
                 else -> null
             }

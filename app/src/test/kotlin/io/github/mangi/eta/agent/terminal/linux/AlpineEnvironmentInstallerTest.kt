@@ -168,7 +168,7 @@ class AlpineEnvironmentInstallerTest {
         assertTrue(alpineUv.fileName.contains("musl"))
         assertEquals("0.12.7", debianUv.version)
         assertTrue(debianUv.fileName.contains("gnu"))
-        assertEquals("26.8.1", debianNode.version)
+        assertEquals("24.22.1", debianNode.version)
         assertTrue(debianNode.url.startsWith("https://nodejs.org/"))
         assertTrue(debianNode.preferredUrls.single().startsWith("https://cdn.npmmirror.com/"))
         assertNull(
