@@ -13,6 +13,7 @@
 - 内置 REA 6.10.1（逆向一切）运行时：通过手机 Linux 环境的 stdio MCP 启动 `node /opt/eta-rea/runtime/scripts/rea.mjs mcp`，向模型提供 `rea_search_tools` / `rea_call_tool`，覆盖 APK、DEX、二进制、JavaScript 与 Web 分析。
 - REA 运行时随 APK 内置（约 20 MB，MIT 许可），首次使用自动解压到 `/opt/eta-rea/runtime`；Android 分析工具按需下载并校验 JADX 0.7.1，自动检测 JDK 并设置 `JAVA_HOME`。
 - Node 固定版本升级到 `24.22.1`，满足 REA 6.10.1 的 `^22.23.4 || ^24.22.1 || >=26.12.1` 要求；缺少 Node 时会尝试自动安装（Debian），否则给出明确提示。
+- REA 进程异常退出时自动重启一次，并把 stderr 尾部带入错误信息，便于定位启动失败原因；启动前会校验 Linux 环境中的 Node 版本，不满足 REA engines 时给出明确提示。
 - MCP 设置页新增「内置 REA」卡片：显示 Linux 环境、运行时与 Node 状态，支持一键安装/更新；REA 进程空闲 10 分钟自动回收。
 
 ## v4.0.12-eta2（2026-12-15）

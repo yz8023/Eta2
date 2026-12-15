@@ -90,6 +90,53 @@ internal object ReaToolCatalog {
         tools.put(searchSchema())
         tools.put(callSchema())
     }
+
+    /** 纯搜索逻辑，便于在不启动 REA 进程的情况下单测排序与分页。 */
+    fun search(tools: JSONArray, query: String, offset: Int, limit: Int): JSONObject {
+        val safeOffset = offset.coerceAtLeast(0)
+        val safeLimit = limit.coerceIn(1, MAX_SEARCH_PAGE)
+        val tokens = query.trim().lowercase().split(Regex("\\s+")).filter(String::isNotBlank)
+        val ranked = (0 until tools.length()).mapNotNull { index ->
+            val tool = tools.optJSONObject(index) ?: return@mapNotNull null
+            val name = tool.optString("name")
+            if (name.isBlank()) return@mapNotNull null
+            val haystack = buildString {
+                append(name.lowercase()).append(' ')
+                append(tool.optString("title").lowercase()).append(' ')
+                append(tool.optString("description").lowercase())
+            }
+            if (tokens.isNotEmpty() && tokens.any { haystack.contains(it).not() }) return@mapNotNull null
+            val score = when {
+                tokens.isEmpty() -> 0
+                name.lowercase() == tokens.joinToString(" ") -> 4
+                tokens.all { name.lowercase().contains(it) } -> 3
+                name.lowercase().startsWith(tokens[0]) -> 2
+                else -> 1
+            }
+            Triple(score, index, tool)
+        }.sortedWith(compareByDescending<Triple<Int, Int, JSONObject>> { it.first }.thenBy { it.second })
+
+        val page = ranked.drop(safeOffset).take(safeLimit)
+        val payload = JSONObject()
+            .put("ok", true)
+            .put("totalTools", tools.length())
+            .put("matchedTools", ranked.size)
+            .put("query", query)
+            .put("offset", safeOffset)
+            .put("limit", safeLimit)
+        if (safeOffset + page.size < ranked.size) payload.put("nextOffset", safeOffset + page.size)
+        val items = JSONArray()
+        page.forEach { (_, _, tool) ->
+            items.put(
+                JSONObject()
+                    .put("name", tool.optString("name"))
+                    .put("title", tool.optString("title"))
+                    .put("description", tool.optString("description"))
+                    .put("inputSchema", tool.optJSONObject("inputSchema") ?: JSONObject()),
+            )
+        }
+        return payload.put("tools", items)
+    }
 }
 
 /** 把 REA 的 stdio MCP 服务接到模型工具执行链。 */
@@ -123,47 +170,9 @@ internal class ReaToolExecutor(
         val limit = arguments.optInt("limit", ReaToolCatalog.MAX_SEARCH_PAGE)
             .coerceIn(1, ReaToolCatalog.MAX_SEARCH_PAGE)
         val tools = ReaRuntimeManager.tools(context)
-        val tokens = query.trim().lowercase().split(Regex("\\s+")).filter(String::isNotBlank)
-        val ranked = (0 until tools.length()).mapNotNull { index ->
-            val tool = tools.optJSONObject(index) ?: return@mapNotNull null
-            val name = tool.optString("name")
-            if (name.isBlank()) return@mapNotNull null
-            val haystack = buildString {
-                append(name.lowercase()).append(' ')
-                append(tool.optString("title").lowercase()).append(' ')
-                append(tool.optString("description").lowercase())
-            }
-            if (tokens.isNotEmpty() && tokens.any { haystack.contains(it).not() }) return@mapNotNull null
-            val score = when {
-                tokens.isEmpty() -> 0
-                name.lowercase() == tokens.joinToString(" ") -> 4
-                tokens.all { name.lowercase().contains(it) } -> 3
-                name.lowercase().startsWith(tokens[0]) -> 2
-                else -> 1
-            }
-            Triple(score, index, tool)
-        }.sortedWith(compareByDescending<Triple<Int, Int, JSONObject>> { it.first }.thenBy { it.second })
-
-        val page = ranked.drop(offset).take(limit)
-        val payload = JSONObject()
-            .put("ok", true)
-            .put("totalTools", tools.length())
-            .put("matchedTools", ranked.size)
-            .put("query", query)
-            .put("offset", offset)
-            .put("limit", limit)
-        if (offset + page.size < ranked.size) payload.put("nextOffset", offset + page.size)
-        val items = JSONArray()
-        page.forEach { (_, _, tool) ->
-            items.put(
-                JSONObject()
-                    .put("name", tool.optString("name"))
-                    .put("title", tool.optString("title"))
-                    .put("description", tool.optString("description"))
-                    .put("inputSchema", tool.optJSONObject("inputSchema") ?: JSONObject()),
-            )
-        }
-        return AgentModelClient.ToolResult(content = payload.put("tools", items).toString())
+        return AgentModelClient.ToolResult(
+            content = ReaToolCatalog.search(tools, query, offset, limit).toString(),
+        )
     }
 
     private suspend fun call(arguments: JSONObject): AgentModelClient.ToolResult {

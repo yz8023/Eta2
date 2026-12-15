@@ -6,6 +6,7 @@ import io.github.mangi.eta.agent.mcp.McpStdioException
 import io.github.mangi.eta.agent.terminal.ShellProcessSupervisor
 import io.github.mangi.eta.agent.terminal.TerminalExecutionContext
 import io.github.mangi.eta.agent.terminal.LinuxDistribution
+import io.github.mangi.eta.agent.terminal.linux.InstallerShellRunner
 import io.github.mangi.eta.agent.terminal.linux.ManagedLinuxTool
 import io.github.mangi.eta.agent.terminal.linux.PinnedLinuxToolInstaller
 import io.github.mangi.eta.agent.terminal.shellQuote
@@ -25,6 +26,7 @@ internal class ReaNotReadyException(val code: String, override val message: Stri
  */
 internal object ReaRuntimeManager {
     private const val IDLE_SHUTDOWN_MS = 10 * 60 * 1000L
+    private val RETRYABLE_EXIT_CODES = setOf("MCP_STDIO_CLOSED", "MCP_STDIO_FAILED")
 
     data class Status(
         val linuxReady: Boolean,
@@ -96,17 +98,37 @@ internal object ReaRuntimeManager {
     suspend fun tools(context: Context, androidTools: Boolean = false): JSONArray {
         val current = acquire(context, androidTools)
         cachedTools?.let { return it }
-        val listed = runCatching { current.listTools() }
-            .getOrElse { throwable ->
-                closeQuietly()
-                throw throwable
-            }
+        val listed = try {
+            current.listTools()
+        } catch (throwable: Throwable) {
+            closeQuietly()
+            if (throwable !is McpStdioException || throwable.code !in RETRYABLE_EXIT_CODES) throw throwable
+            AndroidAgentLogger.warn("REA process exited while listing tools (${throwable.code}), restarting once")
+            acquire(context, androidTools).listTools()
+        }
         val tools = listed.optJSONArray("tools") ?: JSONArray()
         cachedTools = tools
         return tools
     }
 
     suspend fun callTool(
+        context: Context,
+        name: String,
+        arguments: org.json.JSONObject,
+        androidTools: Boolean,
+    ): org.json.JSONObject {
+        lastUsedAt = System.currentTimeMillis()
+        return try {
+            callToolOnce(context, name, arguments, androidTools)
+        } catch (throwable: McpStdioException) {
+            if (throwable.code !in RETRYABLE_EXIT_CODES) throw throwable
+            AndroidAgentLogger.warn("REA process exited (${throwable.code}), restarting once")
+            closeQuietly()
+            callToolOnce(context, name, arguments, androidTools)
+        }
+    }
+
+    private suspend fun callToolOnce(
         context: Context,
         name: String,
         arguments: org.json.JSONObject,
@@ -164,22 +186,44 @@ internal object ReaRuntimeManager {
         executionContext: TerminalExecutionContext,
         rootfs: File,
     ) {
-        if (nodeAvailable(rootfs)) return
+        if (nodeAvailable(rootfs)) {
+            val version = nodeVersion(executionContext)
+            // 读不到版本时按可用处理，避免 PRoot 下探测失败反而阻断 REA。
+            if (version == null || ReaNodeRequirement.supports(version)) return
+        }
         val distribution = executionContext.linuxEnvironment.linuxDistribution
         if (distribution == LinuxDistribution.DEBIAN) {
             val installed = runCatching {
                 PinnedLinuxToolInstaller(context).install(ManagedLinuxTool.NODE, distribution, rootfs) { _, _ -> }
             }.getOrDefault(false)
-            if (installed && nodeAvailable(rootfs)) return
+            if (installed && nodeAvailable(rootfs)) {
+                val installedVersion = nodeVersion(executionContext)
+                if (installedVersion == null || ReaNodeRequirement.supports(installedVersion)) return
+            }
         }
         throw ReaNotReadyException(
-            "LINUX_TOOLS_NOT_INSTALLED",
-            "当前 Linux 环境缺少 Node.js，REA 无法启动。请先在「Linux 环境」中安装 Node.js 工具。",
+            "LINUX_NODE_UNSUPPORTED",
+            "当前 Linux 环境的 Node.js 不满足 REA 6.10.1 的要求（需要 ^22.23.4、^24.22.1 或 >=26.12.1）。" +
+                "请先在「Linux 环境」中安装或更新 Node.js 工具。",
         )
     }
 
     private fun nodeAvailable(rootfs: File): Boolean =
         listOf("usr/local/bin/node", "usr/bin/node").any { File(rootfs, it).canExecute() }
+
+    private suspend fun nodeVersion(executionContext: TerminalExecutionContext): String? =
+        runCatching {
+            InstallerShellRunner.run(
+                command = "node --version",
+                timeoutSeconds = 15,
+                environment = executionContext.linuxEnvironment,
+                linuxRootfsPath = executionContext.linuxRootfsPath,
+            )
+        }.getOrNull()
+            ?.takeIf { it.exitCode == 0 }
+            ?.output
+            ?.trim()
+            ?.removePrefix("v")
 
     private fun start(
         executionContext: TerminalExecutionContext,

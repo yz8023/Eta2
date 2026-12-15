@@ -33,8 +33,10 @@ internal class McpStdioClient(
     },
 ) : AutoCloseable {
     private val writeLock = Any()
+    private val stderrLock = Any()
     private val pending = ConcurrentHashMap<Long, CompletableFuture<JSONObject>>()
     private val requestCounter = AtomicLong()
+    private val stderrTailLines = ArrayDeque<String>()
     private val writer: BufferedWriter
 
     @Volatile
@@ -77,6 +79,9 @@ internal class McpStdioClient(
         request("tools/call", JSONObject().put("name", name).put("arguments", arguments))
 
     fun ping(): JSONObject = request("ping", JSONObject())
+
+    /** 进程最近输出的 stderr，用于在 REA 启动失败或崩溃时给出可定位的原因。 */
+    fun stderrTail(): String = synchronized(stderrLock) { stderrTailLines.joinToString("\n") }
 
     private fun request(method: String, params: JSONObject): JSONObject {
         if (closed) throw McpStdioException("MCP_STDIO_CLOSED", "MCP 连接已关闭")
@@ -145,13 +150,18 @@ internal class McpStdioClient(
                 }
             }
         }.onFailure { failPending(it) }
-        failPending(IOException("MCP 服务进程已退出"))
+        failPending(processExitedFailure())
     }
 
     private fun drainStderr() {
         runCatching {
             BufferedReader(InputStreamReader(process.errorStream, Charsets.UTF_8)).useLines { lines ->
-                lines.forEach { line -> if (line.isNotBlank()) onStderr(line) }
+                lines.forEach { line ->
+                    if (line.isNotBlank()) {
+                        recordStderr(line)
+                        onStderr(line)
+                    }
+                }
             }
         }
     }
@@ -159,7 +169,25 @@ internal class McpStdioClient(
     private fun awaitExit() {
         runCatching { process.waitFor() }
         closed = true
-        failPending(IOException("MCP 服务进程已退出"))
+        failPending(processExitedFailure())
+    }
+
+    private fun recordStderr(line: String) {
+        synchronized(stderrLock) {
+            stderrTailLines.addLast(line)
+            while (stderrTailLines.size > MAX_STDERR_TAIL_LINES) stderrTailLines.removeFirst()
+        }
+    }
+
+    private fun processExitedFailure(): IOException {
+        val tail = stderrTail().trim()
+        return IOException(
+            if (tail.isEmpty()) {
+                "MCP 服务进程已退出"
+            } else {
+                "MCP 服务进程已退出：${tail.take(MAX_STDERR_TAIL_CHARS)}"
+            },
+        )
     }
 
     private fun failPending(cause: Throwable) {
@@ -182,5 +210,7 @@ internal class McpStdioClient(
     companion object {
         const val DEFAULT_PROTOCOL_VERSION = "2026-07-28"
         const val DEFAULT_REQUEST_TIMEOUT_MS = 180_000L
+        private const val MAX_STDERR_TAIL_LINES = 40
+        private const val MAX_STDERR_TAIL_CHARS = 2_000
     }
 }

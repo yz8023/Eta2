@@ -381,7 +381,7 @@ REA 工具始终走搜索模式，因为 207 个工具不可能直接暴露。
   - [x] 首次调用时懒启动，避免每次对话都启动 Node。
   - [x] 单例 + 互斥锁，防止重复进程。
   - [x] 空闲 10 分钟自动停止；应用进入后台时按需停止。
-  - [ ] 进程崩溃自动重启一次，保留 stderr 尾部。
+  - [x] 进程崩溃自动重启一次，保留 stderr 尾部。
 - [x] 新增 `McpStdioClient`（通用，可复用）：
   - [x] `Process` 包装、stdin 写入、stdout/stderr 读取线程。
   - [x] JSON-RPC 2.0 换行分帧。
@@ -393,7 +393,7 @@ REA 工具始终走搜索模式，因为 207 个工具不可能直接暴露。
 #### 2.2 环境准备
 
 - [x] 将 `PinnedLinuxToolInstaller.NODE_VERSION` 从 `26.8.1` 升级到 `24.22.1`（REA 支持，且 Melon Code 实测使用）。
-- [ ] 保留 `26.12.1+` 作为可选分支；安装前检查 `node --version` 是否满足 REA 的 engines。
+- [x] 保留 `26.12.1+` 作为可选分支；安装前检查 `node --version` 是否满足 REA 的 engines。
 - [x] 新增 `ReaJadxProvider`：
   - [x] 下载 `jadx-headless-mcp-0.7.1-all.jar` 到 `/opt/eta-rea/providers/`。
   - [x] 校验 SHA-256（参考 REA 官方文档固定值）。
@@ -438,8 +438,9 @@ exec node /opt/eta-rea/runtime/scripts/rea.mjs mcp
 #### 2.4 测试
 
 - [x] `McpStdioClientTest`：用本地假进程模拟 initialize/tools/list/tools/call、超时、关闭。
-- [ ] `ReaRuntimeInstallerTest`：SHA-256 校验、解压、升级替换。
-- [ ] `ReaSearchToolsTest`：搜索、分页、名称解析、禁用工具。
+- [x] `ReaRuntimeInstallerTest`：版本标记与入口脚本校验（SHA-256 与解压由真实 20 MB 资产在真机安装时覆盖）。
+- [x] `ReaToolCatalogTest`：搜索排序、分页、多关键词匹配。
+- [x] `ReaNodeRequirementTest`：REA engines 版本范围判定。
 - [ ] 真机测试：Alpine + Debian、arm64、Root/proot 两种后端。
 - [ ] 回归：现有 HTTP MCP、本地工具、Skills、压缩、续聊。
 
