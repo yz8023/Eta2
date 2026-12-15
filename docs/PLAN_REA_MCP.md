@@ -394,6 +394,7 @@ REA 工具始终走搜索模式，因为 207 个工具不可能直接暴露。
 
 - [x] 将 `PinnedLinuxToolInstaller.NODE_VERSION` 从 `26.8.1` 升级到 `24.22.1`（REA 支持，且 Melon Code 实测使用）。
 - [x] 保留 `26.12.1+` 作为可选分支；安装前检查 `node --version` 是否满足 REA 的 engines。
+- [x] Alpine 补充 musl 版 Node 24.22.1；REA 启动时优先使用 `/opt/eta/node/*/bin`，避免系统旧版 Node 抢占 PATH。
 - [x] 新增 `ReaJadxProvider`：
   - [x] 下载 `jadx-headless-mcp-0.7.1-all.jar` 到 `/opt/eta-rea/providers/`。
   - [x] 校验 SHA-256（参考 REA 官方文档固定值）。

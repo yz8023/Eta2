@@ -75,7 +75,9 @@ internal object LinuxPackageProfiles {
         revision = AlpineEnvironmentPaths.NODE_TOOLS_REVISION,
         specs = mapOf(
             LinuxDistribution.ALPINE to LinuxPackageSpec(
-                packages = listOf("nodejs-current", "npm"),
+                // 官方 musl 构建由 PinnedLinuxToolInstaller 安装到 /opt/eta/node，
+                // 避免 apk 的 nodejs-current 版本落后于 REA 的 engines 要求。
+                managedTool = ManagedLinuxTool.NODE,
             ),
             LinuxDistribution.DEBIAN to LinuxPackageSpec(
                 // Node 官方 arm64 二进制链接 libatomic.so.1，归档安装不含系统依赖，需补装。

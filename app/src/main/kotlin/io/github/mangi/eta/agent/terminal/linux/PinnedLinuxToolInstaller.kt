@@ -242,18 +242,35 @@ internal object PinnedLinuxToolArtifacts {
         distribution: LinuxDistribution,
         abis: List<String>,
     ): VerifiedArtifact? {
-        if (distribution != LinuxDistribution.DEBIAN) return null
+        val musl = distribution == LinuxDistribution.ALPINE
+        val baseUrl = if (musl) {
+            "https://unofficial-builds.nodejs.org/download/release/v$NODE_VERSION/"
+        } else {
+            "https://nodejs.org/download/release/v$NODE_VERSION/"
+        }
         return abis.firstNotNullOfOrNull { abi ->
             when (abi) {
                 "arm64-v8a" -> nodeArtifact(
                     architecture = "arm64",
-                    sha256 = "dbabf7a1cbf947e6059ffad2c27b80041db97dea1e553b62afdee7f13fca336e",
-                    sizeBytes = 30_978_868L,
+                    musl = musl,
+                    sha256 = if (musl) {
+                        "1938774185b35e42f0b064f0998dd7a32fa912bba5bfa8422779df9be5c21c29"
+                    } else {
+                        "dbabf7a1cbf947e6059ffad2c27b80041db97dea1e553b62afdee7f13fca336e"
+                    },
+                    sizeBytes = if (musl) 32_850_816L else 30_978_868L,
+                    baseUrl = baseUrl,
                 )
                 "x86_64" -> nodeArtifact(
                     architecture = "x64",
-                    sha256 = "6c172a9ab6718f7b801fb5a7bd486af2ee5e32758086a04b84fcce2aa77095e6",
-                    sizeBytes = 32_026_916L,
+                    musl = musl,
+                    sha256 = if (musl) {
+                        "c9c0685740bbb89e836ff81af64d8582db53916cdf09131db482d1dc20f59c70"
+                    } else {
+                        "6c172a9ab6718f7b801fb5a7bd486af2ee5e32758086a04b84fcce2aa77095e6"
+                    },
+                    sizeBytes = if (musl) 33_396_200L else 32_026_916L,
+                    baseUrl = baseUrl,
                 )
                 else -> null
             }
@@ -262,18 +279,24 @@ internal object PinnedLinuxToolArtifacts {
 
     private fun nodeArtifact(
         architecture: String,
+        musl: Boolean,
         sha256: String,
         sizeBytes: Long,
+        baseUrl: String,
     ): VerifiedArtifact {
-        val fileName = "node-v$NODE_VERSION-linux-$architecture.tar.xz"
+        val fileName = "node-v$NODE_VERSION-linux-$architecture${if (musl) "-musl" else ""}.tar.xz"
         return VerifiedArtifact(
-            id = "node-$architecture",
+            id = "node-$architecture${if (musl) "-musl" else ""}",
             version = NODE_VERSION,
             fileName = fileName,
-            url = "https://nodejs.org/download/release/v$NODE_VERSION/$fileName",
+            url = baseUrl + fileName,
             sha256 = sha256,
             sizeBytes = sizeBytes,
-            preferredUrls = listOf("https://cdn.npmmirror.com/binaries/node/v$NODE_VERSION/$fileName"),
+            preferredUrls = if (musl) {
+                listOf(baseUrl + fileName)
+            } else {
+                listOf("https://cdn.npmmirror.com/binaries/node/v$NODE_VERSION/$fileName")
+            },
         )
     }
 }

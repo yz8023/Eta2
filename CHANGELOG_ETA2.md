@@ -7,6 +7,13 @@
 - 运行 `./scripts/sync-upstream.sh` 时会先列出上游新增提交，再执行合并。
 - 同步前建议先提交或暂存本地改动，合并后运行一次 Release 构建确认无冲突。
 
+## v4.1.2-eta2（2026-12-15）
+
+- 修复 REA 报错「Node.js 不满足 REA 6.10.1 的要求」：此前只有 Debian 会自动安装 Node，Alpine 直接报错；现在 Debian 与 Alpine 都会自动安装固定的 Node 24.22.1（Alpine 使用 musl 构建），并在启动 REA 时优先使用 Eta2 安装的 Node，避免系统自带旧版 Node 抢占 PATH。
+- Alpine 的 Node 工具 profile 改为安装 musl 版 Node 24.22.1，不再依赖 `nodejs-current` 的版本。
+- Node 版本检查改为「建议范围」：自动安装失败但系统已有 Node 时继续启动 REA，由 REA 输出真实错误，不再在启动前直接阻断。
+- 内置 REA 设置页的 Node 状态现在会识别 Eta2 自己安装的 Node。
+
 ## v4.1.1-eta2（2026-12-15）
 
 - 修复 Root/chroot 环境下 REA 环境准备失败「无法创建 /opt/eta-rea」：这类 rootfs 由 root 解压，App 进程无权直接写入。现在 PRoot 保持直接解压；Root/chroot 先在 App 缓存中解压，再通过 su 复制到 `/opt/eta-rea`，并写入版本标记与许可证。

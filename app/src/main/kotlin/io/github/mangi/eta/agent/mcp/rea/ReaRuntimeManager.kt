@@ -7,6 +7,8 @@ import io.github.mangi.eta.agent.terminal.ShellProcessSupervisor
 import io.github.mangi.eta.agent.terminal.TerminalExecutionContext
 import io.github.mangi.eta.agent.terminal.LinuxDistribution
 import io.github.mangi.eta.agent.terminal.linux.InstallerShellRunner
+import io.github.mangi.eta.agent.terminal.linux.LinuxPackageProfileInstaller
+import io.github.mangi.eta.agent.terminal.linux.LinuxPackageProfiles
 import io.github.mangi.eta.agent.terminal.linux.ManagedLinuxTool
 import io.github.mangi.eta.agent.terminal.linux.PinnedLinuxToolInstaller
 import io.github.mangi.eta.agent.terminal.shellQuote
@@ -54,7 +56,7 @@ internal object ReaRuntimeManager {
         return Status(
             linuxReady = executionContext?.linuxReady == true,
             runtimeVersion = rootfs?.let(ReaRuntimeInstaller::installedVersion),
-            nodeReady = rootfs?.let(::nodeAvailable) == true,
+            nodeReady = rootfs?.let { managedNodeVersion(it) != null || nodeAvailable(it) } == true,
             running = client != null,
         )
     }
@@ -189,41 +191,78 @@ internal object ReaRuntimeManager {
         executionContext: TerminalExecutionContext,
         rootfs: File,
     ) {
-        if (nodeAvailable(rootfs)) {
-            val now = System.currentTimeMillis()
-            if (nodeCheckRootfs == rootfs.absolutePath && now - nodeCheckAt < NODE_CHECK_TTL_MS) return
-            val version = nodeVersion(executionContext)
-            // 读不到版本时按可用处理，避免 PRoot 下探测失败反而阻断 REA。
-            if (version == null || ReaNodeRequirement.supports(version)) {
-                nodeCheckRootfs = rootfs.absolutePath
-                nodeCheckAt = now
+        val now = System.currentTimeMillis()
+        if (nodeCheckRootfs == rootfs.absolutePath && now - nodeCheckAt < NODE_CHECK_TTL_MS) return
+        managedNodeVersion(rootfs)?.let { version ->
+            if (ReaNodeRequirement.supports(version)) {
+                cacheNodeCheck(rootfs)
                 return
             }
         }
-        nodeCheckRootfs = null
+        val systemVersion = if (nodeAvailable(rootfs)) nodeVersion(executionContext) else null
+        if (systemVersion != null && ReaNodeRequirement.supports(systemVersion)) {
+            cacheNodeCheck(rootfs)
+            return
+        }
         val distribution = executionContext.linuxEnvironment.linuxDistribution
-        if (distribution == LinuxDistribution.DEBIAN) {
-            val installed = runCatching {
+        runCatching {
+            LinuxPackageProfileInstaller(context, distribution, LinuxPackageProfiles.NODE).install()
+        }.onFailure { AndroidAgentLogger.warn("REA Node profile install failed: ${it.message}") }
+        // profile 标记可能已存在但仍是旧版 Node，直接安装固定版本兜底。
+        if (managedNodeVersion(rootfs) == null) {
+            runCatching {
                 PinnedLinuxToolInstaller(context).install(ManagedLinuxTool.NODE, distribution, rootfs) { _, _ -> }
-            }.getOrDefault(false)
-            if (installed && nodeAvailable(rootfs)) {
-                val installedVersion = nodeVersion(executionContext)
-                if (installedVersion == null || ReaNodeRequirement.supports(installedVersion)) {
-                    nodeCheckRootfs = rootfs.absolutePath
-                    nodeCheckAt = System.currentTimeMillis()
-                    return
-                }
             }
         }
+        if (managedNodeVersion(rootfs) == null && distribution == LinuxDistribution.ALPINE) {
+            runCatching {
+                InstallerShellRunner.run(
+                    command = "apk add --no-cache nodejs-current npm",
+                    timeoutSeconds = 300,
+                    environment = executionContext.linuxEnvironment,
+                    linuxRootfsPath = executionContext.linuxRootfsPath,
+                )
+            }
+        }
+        managedNodeVersion(rootfs)?.let { version ->
+            if (ReaNodeRequirement.supports(version)) {
+                cacheNodeCheck(rootfs)
+                return
+            }
+        }
+        val installedVersion = if (nodeAvailable(rootfs)) nodeVersion(executionContext) else null
+        if (installedVersion != null && ReaNodeRequirement.supports(installedVersion)) {
+            cacheNodeCheck(rootfs)
+            return
+        }
+        // engines 只是建议范围；Node 已存在时继续启动，由 REA 自己报告真实错误。
+        if (managedNodeVersion(rootfs) != null || nodeAvailable(rootfs)) {
+            AndroidAgentLogger.warn(
+                "REA Node version below recommended range, continuing: " +
+                    "system=$systemVersion installed=$installedVersion",
+            )
+            cacheNodeCheck(rootfs)
+            return
+        }
         throw ReaNotReadyException(
-            "LINUX_NODE_UNSUPPORTED",
-            "当前 Linux 环境的 Node.js 不满足 REA 6.10.1 的要求（需要 ^22.23.4、^24.22.1 或 >=26.12.1）。" +
-                "请先在「Linux 环境」中安装或更新 Node.js 工具。",
+            "LINUX_TOOLS_NOT_INSTALLED",
+            "当前 Linux 环境缺少 Node.js，且自动安装失败。请先在「Linux 环境」中安装 Node.js 工具后重试。",
         )
     }
 
     private fun nodeAvailable(rootfs: File): Boolean =
         listOf("usr/local/bin/node", "usr/bin/node").any { File(rootfs, it).canExecute() }
+
+    private fun managedNodeVersion(rootfs: File): String? =
+        File(rootfs, "opt/eta/node").listFiles()
+            ?.filter { it.isDirectory && File(it, "bin/node").isFile }
+            ?.maxByOrNull { it.name }
+            ?.name
+
+    private fun cacheNodeCheck(rootfs: File) {
+        nodeCheckRootfs = rootfs.absolutePath
+        nodeCheckAt = System.currentTimeMillis()
+    }
 
     private suspend fun nodeVersion(executionContext: TerminalExecutionContext): String? =
         runCatching {
@@ -249,6 +288,9 @@ internal object ReaRuntimeManager {
             appendLine("set -e")
             appendLine("mkdir -p /opt/eta-rea/tmp")
             appendLine("export TMPDIR=/opt/eta-rea/tmp")
+            appendLine("for rea_node_bin in /opt/eta/node/*/bin; do")
+            appendLine("  if [ -x \"\${'$'}rea_node_bin/node\" ]; then export PATH=\"\${'$'}rea_node_bin:\${'$'}PATH\"; fi")
+            appendLine("done")
             if (jadxReady && jadxPath != null) {
                 appendLine("export REA_JADX_MCP_JAR=${shellQuote(jadxPath)}")
             }
