@@ -374,7 +374,7 @@ REA 工具始终走搜索模式，因为 207 个工具不可能直接暴露。
   - [x] 从 assets 复制到 `filesDir/rea/runtime-6.10.1.tar.xz`。
   - [x] 校验 SHA-256 `b8f9e923...`。
   - [x] 解压到 `filesDir/rea/runtime/`。
-  - [x] 安装到 Linux 环境 `/opt/eta-rea/runtime/`（通过现有 proot/chroot 执行器）。
+  - [x] 安装到 Linux 环境 `/opt/eta-rea/runtime/`：PRoot 直接解压；Root/chroot 的 rootfs 归 root 所有，先解压到 App 缓存再通过 su 复制（v4.1.1 修复）。
   - [x] 写入版本标记，支持升级时替换。
 - [x] 新增 `ReaRuntimeManager`：
   - [x] 状态：以 `Status(linuxReady, runtimeVersion, nodeReady, running)` 表示（未安装 / 缺 Node / 就绪 / 运行中）。

@@ -26,6 +26,7 @@ internal class ReaNotReadyException(val code: String, override val message: Stri
  */
 internal object ReaRuntimeManager {
     private const val IDLE_SHUTDOWN_MS = 10 * 60 * 1000L
+    private const val NODE_CHECK_TTL_MS = 10 * 60 * 1000L
     private val RETRYABLE_EXIT_CODES = setOf("MCP_STDIO_CLOSED", "MCP_STDIO_FAILED")
 
     data class Status(
@@ -44,6 +45,8 @@ internal object ReaRuntimeManager {
     private var lastUsedAt: Long = 0L
 
     private var supervisor: ShellProcessSupervisor? = null
+    private var nodeCheckRootfs: String? = null
+    private var nodeCheckAt: Long = 0L
 
     fun status(context: Context): Status {
         val executionContext = runCatching { TerminalExecutionContext.capture(context) }.getOrNull()
@@ -60,7 +63,7 @@ internal object ReaRuntimeManager {
     suspend fun prepare(context: Context): Status {
         val executionContext = captureContext(context)
         val rootfs = requireRootfs(executionContext)
-        ReaRuntimeInstaller.install(context, rootfs)
+        ReaRuntimeInstaller.install(context, rootfs, force = true)
         ensureNode(context, executionContext, rootfs)
         return status(context)
     }
@@ -187,10 +190,17 @@ internal object ReaRuntimeManager {
         rootfs: File,
     ) {
         if (nodeAvailable(rootfs)) {
+            val now = System.currentTimeMillis()
+            if (nodeCheckRootfs == rootfs.absolutePath && now - nodeCheckAt < NODE_CHECK_TTL_MS) return
             val version = nodeVersion(executionContext)
             // 读不到版本时按可用处理，避免 PRoot 下探测失败反而阻断 REA。
-            if (version == null || ReaNodeRequirement.supports(version)) return
+            if (version == null || ReaNodeRequirement.supports(version)) {
+                nodeCheckRootfs = rootfs.absolutePath
+                nodeCheckAt = now
+                return
+            }
         }
+        nodeCheckRootfs = null
         val distribution = executionContext.linuxEnvironment.linuxDistribution
         if (distribution == LinuxDistribution.DEBIAN) {
             val installed = runCatching {
@@ -198,7 +208,11 @@ internal object ReaRuntimeManager {
             }.getOrDefault(false)
             if (installed && nodeAvailable(rootfs)) {
                 val installedVersion = nodeVersion(executionContext)
-                if (installedVersion == null || ReaNodeRequirement.supports(installedVersion)) return
+                if (installedVersion == null || ReaNodeRequirement.supports(installedVersion)) {
+                    nodeCheckRootfs = rootfs.absolutePath
+                    nodeCheckAt = System.currentTimeMillis()
+                    return
+                }
             }
         }
         throw ReaNotReadyException(

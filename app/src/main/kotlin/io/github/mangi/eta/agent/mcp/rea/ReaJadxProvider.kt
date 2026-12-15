@@ -1,8 +1,14 @@
 package io.github.mangi.eta.agent.mcp.rea
 
 import android.content.Context
+import io.github.mangi.eta.agent.terminal.LinuxExecutionBackend
+import io.github.mangi.eta.agent.terminal.TerminalEnvironment
+import io.github.mangi.eta.agent.terminal.linux.AndroidBusyBox
+import io.github.mangi.eta.agent.terminal.linux.InstallerShellRunner
+import io.github.mangi.eta.agent.terminal.linux.LinuxEnvironmentPaths
 import io.github.mangi.eta.agent.terminal.linux.VerifiedArtifact
 import io.github.mangi.eta.agent.terminal.linux.VerifiedArtifactDownloader
+import io.github.mangi.eta.agent.terminal.shellQuote
 import java.io.File
 
 /** REA 的 Android 分析依赖 jadx-headless-mcp，按需下载并校验。 */
@@ -34,14 +40,37 @@ internal object ReaJadxProvider {
         val downloader = VerifiedArtifactDownloader()
         if (!downloader.download(artifact, cacheFile)) return null
         val target = File(rootfs, INSTALL_PATH)
+        return if (LinuxEnvironmentPaths.backendOf(rootfs.absolutePath) == LinuxExecutionBackend.PROOT) {
+            installRootless(cacheFile, target)
+        } else {
+            installRootful(cacheFile, target)
+        }
+    }
+
+    private fun installRootless(cacheFile: File, target: File): File? = runCatching {
         target.parentFile?.mkdirs()
-        return runCatching {
-            if (target.exists()) target.delete()
-            if (!cacheFile.renameTo(target)) {
-                cacheFile.inputStream().use { input -> target.outputStream().use { input.copyTo(it) } }
-                cacheFile.delete()
-            }
-            target
-        }.getOrNull()
+        if (target.exists()) target.delete()
+        if (!cacheFile.renameTo(target)) {
+            cacheFile.inputStream().use { input -> target.outputStream().use { input.copyTo(it) } }
+            cacheFile.delete()
+        }
+        target
+    }.getOrNull()
+
+    /** Root/chroot 的 rootfs 归 root 所有，必须通过 su 复制。 */
+    private suspend fun installRootful(cacheFile: File, target: File): File? {
+        val command = """
+            ${AndroidBusyBox.discoveryScript()}
+            [ -n "${'$'}eta_busybox" ] || exit 127
+            "${'$'}eta_busybox" mkdir -p ${shellQuote(target.parentFile!!.absolutePath)} || exit 66
+            "${'$'}eta_busybox" cp ${shellQuote(cacheFile.absolutePath)} ${shellQuote(target.absolutePath)} || exit 67
+            "${'$'}eta_busybox" chmod 0644 ${shellQuote(target.absolutePath)} || exit 68
+        """.trimIndent()
+        val result = InstallerShellRunner.run(
+            command = command,
+            timeoutSeconds = 120,
+            environment = TerminalEnvironment.ANDROID,
+        )
+        return target.takeIf { result.exitCode == 0 && it.isFile && it.length() == SIZE_BYTES }
     }
 }
