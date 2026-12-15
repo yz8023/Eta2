@@ -7,8 +7,6 @@ import io.github.mangi.eta.agent.terminal.ShellProcessSupervisor
 import io.github.mangi.eta.agent.terminal.TerminalExecutionContext
 import io.github.mangi.eta.agent.terminal.LinuxDistribution
 import io.github.mangi.eta.agent.terminal.linux.InstallerShellRunner
-import io.github.mangi.eta.agent.terminal.linux.LinuxPackageProfileInstaller
-import io.github.mangi.eta.agent.terminal.linux.LinuxPackageProfiles
 import io.github.mangi.eta.agent.terminal.linux.ManagedLinuxTool
 import io.github.mangi.eta.agent.terminal.linux.PinnedLinuxToolInstaller
 import io.github.mangi.eta.agent.terminal.shellQuote
@@ -205,14 +203,22 @@ internal object ReaRuntimeManager {
             return
         }
         val distribution = executionContext.linuxEnvironment.linuxDistribution
-        runCatching {
-            LinuxPackageProfileInstaller(context, distribution, LinuxPackageProfiles.NODE).install()
-        }.onFailure { AndroidAgentLogger.warn("REA Node profile install failed: ${it.message}") }
-        // profile 标记可能已存在但仍是旧版 Node，直接安装固定版本兜底。
+        // 直接对当前 rootfs 安装，避免默认 rootfs 与导入的 rootfs 不一致时装错位置。
+        if (distribution == LinuxDistribution.DEBIAN) {
+            runCatching {
+                InstallerShellRunner.run(
+                    command = "/usr/local/bin/eta-apt install libatomic1 || " +
+                        "(apt-get update && apt-get install -y libatomic1)",
+                    timeoutSeconds = 300,
+                    environment = executionContext.linuxEnvironment,
+                    linuxRootfsPath = executionContext.linuxRootfsPath,
+                )
+            }.onFailure { AndroidAgentLogger.warn("REA libatomic install failed: ${it.message}") }
+        }
         if (managedNodeVersion(rootfs) == null) {
             runCatching {
                 PinnedLinuxToolInstaller(context).install(ManagedLinuxTool.NODE, distribution, rootfs) { _, _ -> }
-            }
+            }.onFailure { AndroidAgentLogger.warn("REA managed Node install failed: ${it.message}") }
         }
         if (managedNodeVersion(rootfs) == null && distribution == LinuxDistribution.ALPINE) {
             runCatching {
