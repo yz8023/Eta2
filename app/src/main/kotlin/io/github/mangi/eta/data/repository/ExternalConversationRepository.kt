@@ -87,7 +87,9 @@ internal object ExternalConversationRepository {
         paths.mapNotNull { path ->
             val packageName = ExternalDataPaths.packageName(path) ?: return@mapNotNull null
             if (packageName == ownPackage) return@mapNotNull null
-            val kind = kindForDatabase(path) ?: return@mapNotNull null
+            val kind = kindForDatabase(path)
+                ?: if (isLikelyHistoryDatabase(path)) detectKindBySchema(context, path) else null
+                ?: return@mapNotNull null
             ExternalHistorySource(
                 id = "$packageName:${kind.name}",
                 label = labelFor(context, packageName, kind),
@@ -372,9 +374,13 @@ internal object ExternalConversationRepository {
             "eta.db",
             "milkcode.db",
             "aicode_agent_db",
+            "aicode.db",
             "aiverse_agent_db",
+            "aiverse.db",
             "rikka_hub",
             "rikka_hub.db",
+            "rikkahub.db",
+            "dsh.db",
         )
         val globs = ExternalDataPaths.rootsFor(null).flatMap { root ->
             names.map { name -> "$root/databases/$name" }
@@ -388,9 +394,50 @@ internal object ExternalConversationRepository {
         return when {
             name == "eta.db" || name == "milkcode.db" -> ExternalHistoryKind.ETA
             name == "aicode_agent_db" || name == "aicode_agent_db.db" -> ExternalHistoryKind.AICODE
+            name == "aicode.db" -> ExternalHistoryKind.AICODE
             name == "aiverse_agent_db" || name == "aiverse_agent_db.db" -> ExternalHistoryKind.AIVERSE
+            name == "aiverse.db" -> ExternalHistoryKind.AIVERSE
             name == "rikka_hub" || name == "rikka_hub.db" -> ExternalHistoryKind.RIKKAHUB
+            name == "rikkahub.db" -> ExternalHistoryKind.RIKKAHUB
             else -> null
+        }
+    }
+
+    /** 目标应用可能自定义数据库名；只对疑似对话库做 schema 探测，避免遍历所有应用数据库。 */
+    private fun isLikelyHistoryDatabase(path: String): Boolean {
+        val name = File(path).name.lowercase()
+        val packageName = ExternalDataPaths.packageName(path)?.lowercase().orEmpty()
+        return listOf("chat", "conversation", "session", "agent", "message", "rikka", "aicode", "aiverse", "dsh")
+            .any { it in name || it in packageName }
+    }
+
+    /** 复制到私有目录后读取 sqlite_master，按表结构判断来源，兼容自定义库名。 */
+    private fun detectKindBySchema(context: Context, path: String): ExternalHistoryKind? {
+        val probe = File(context.cacheDir, "history-probe-${path.hashCode().toUInt()}.db")
+        deleteDatabaseFiles(probe)
+        if (!OriginalEtaDataSync.copyRootFile(path, probe)) return null
+        return try {
+            SQLiteDatabase.openDatabase(probe.absolutePath, null, SQLiteDatabase.OPEN_READONLY).use { database ->
+                val tables = database.rawQuery(
+                    "SELECT name FROM sqlite_master WHERE type = 'table'",
+                    null,
+                ).use { cursor ->
+                    buildSet {
+                        while (cursor.moveToNext()) add(cursor.getString(0).orEmpty())
+                    }
+                }
+                when {
+                    "ConversationEntity" in tables && "message_node" in tables -> ExternalHistoryKind.RIKKAHUB
+                    "chat_sessions" in tables && "agent_messages" in tables -> ExternalHistoryKind.AICODE
+                    "conversations" in tables && "messages" in tables -> ExternalHistoryKind.ETA
+                    else -> null
+                }
+            }
+        } catch (failure: Exception) {
+            AndroidAgentLogger.warn("External history schema probe failed: ${failure.message}")
+            null
+        } finally {
+            deleteDatabaseFiles(probe)
         }
     }
 

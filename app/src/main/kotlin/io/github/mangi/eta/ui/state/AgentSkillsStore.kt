@@ -289,6 +289,16 @@ internal class AgentSkillsStore(
                             )
                         },
                     )
+                    is ExternalSkillScanOutcome.NoApps -> skillsState.copy(
+                        isScanningExternal = false,
+                        externalRootRequired = false,
+                        externalApps = emptyList(),
+                        notice = newSkillNotice(
+                            title = appContext.getString(R.string.skills_external_not_found),
+                            message = outcome.detail,
+                            isError = false,
+                        ),
+                    )
                     is ExternalSkillScanOutcome.RootRequired -> skillsState.copy(
                         isScanningExternal = false,
                         externalRootRequired = true,

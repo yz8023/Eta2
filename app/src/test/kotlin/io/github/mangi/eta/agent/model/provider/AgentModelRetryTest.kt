@@ -1,6 +1,7 @@
 package io.github.mangi.eta.agent.model.provider
 
 import io.github.mangi.eta.agent.model.AgentMessage
+import io.github.mangi.eta.agent.runtime.ipc.AgentEvent
 import io.github.mangi.eta.agent.runtime.AgentRunCancelledException
 import io.github.mangi.eta.agent.runtime.AgentRunController
 import java.io.IOException
@@ -39,6 +40,28 @@ class AgentModelRetryTest {
         })
         assertEquals(2, result.round)
         assertEquals(listOf(2_000L), delays)
+    }
+
+    @Test
+    fun retryEventCarriesProviderFailureReason() {
+        val events = mutableListOf<AgentEvent>()
+        val retry = AgentModelRetry { _, _ -> }
+        assertThrows(AgentModelFailure::class.java) {
+            complete(
+                retry,
+                provider { _, _ ->
+                    throw AgentModelFailure.http(
+                        429,
+                        """{"error":{"code":"gateway_concurrency_limit","type":"rate_limit_error"}}""",
+                    )
+                },
+                onEvent = events::add,
+            )
+        }
+        val event = events.filterIsInstance<AgentEvent.ModelRetryScheduled>().first()
+        assertEquals("HTTP_429", event.reasonCode)
+        assertTrue(event.reason.contains("gateway_concurrency_limit"))
+        assertTrue(event.displayMessage.contains("gateway_concurrency_limit"))
     }
 
     @Test
@@ -95,6 +118,7 @@ class AgentModelRetryTest {
         provider: AgentProviderClient,
         controller: AgentRunController = AgentRunController(),
         onProviderEvent: (Int, ProviderEvent) -> Unit = { _, _ -> },
+        onEvent: (AgentEvent) -> Unit = {},
     ) = retry.complete(
         initialRound = 1,
         request = ProviderRequest(
@@ -108,7 +132,7 @@ class AgentModelRetryTest {
         ),
         provider = provider,
         controller = controller,
-        onEvent = {},
+        onEvent = onEvent,
         onProviderEvent = onProviderEvent,
         discardAttemptReasoning = {},
     )

@@ -236,7 +236,21 @@ internal object RemoteModelFetcher {
             )
             .get()
             .build()
-        val body = executeJson(request, provider, controller, client, credentials)
+        val body = try {
+            executeJson(request, provider, controller, client, credentials)
+        } catch (failure: AgentModelFailure) {
+            // 根路径只有对话接口、/models 返回 404 的中转站，自动改用 /v1/models。
+            val fallbackUrl = ProviderUrls.openAiModelsFallbackUrl(baseUrl)
+                ?.takeIf { failure.code == "HTTP_404" }
+                ?: throw failure
+            executeJson(
+                request.newBuilder().url(fallbackUrl).build(),
+                provider,
+                controller,
+                client,
+                credentials,
+            )
+        }
         return when (profile) {
             ProviderConnectionProfile.OPENAI_CODEX -> parseCodexModels(body)
             ProviderConnectionProfile.XAI_GROK -> parseGrokModels(body) { count ->

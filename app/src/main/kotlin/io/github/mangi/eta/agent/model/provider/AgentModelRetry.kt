@@ -55,7 +55,16 @@ internal class AgentModelRetry(
                 }
                 retries += 1
                 val delayMs = minOf(BASE_DELAY_MS shl (retries - 1), MAX_DELAY_MS)
-                onEvent(AgentEvent.ModelRetryScheduled(round, retries, MAX_RETRIES, delayMs.toInt(), classified.code))
+                onEvent(
+                    AgentEvent.ModelRetryScheduled(
+                        round = round,
+                        attempt = retries,
+                        maxAttempts = MAX_RETRIES,
+                        delayMs = delayMs.toInt(),
+                        reasonCode = classified.code,
+                        reason = classified.message.orEmpty(),
+                    ),
+                )
                 waitBeforeRetry(controller, delayMs)
                 controller.throwIfCancelled()
                 // 展示保留失败尝试，模型上下文与最终思考摘要只接纳成功尝试。

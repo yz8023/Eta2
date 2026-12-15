@@ -84,9 +84,14 @@ internal sealed interface AgentEvent {
         val maxAttempts: Int,
         val delayMs: Int,
         val reasonCode: String,
+        val reason: String = "",
     ) : AgentEvent {
         val displayMessage: String
-            get() = "模型请求暂时中断，${delayMs / 1000} 秒后重试（$attempt/$maxAttempts）；此前工具结果已保留。"
+            get() {
+                val detail = reason.trim().take(160).takeIf(String::isNotBlank)?.let { "：$it" }.orEmpty()
+                return "模型请求暂时中断$detail，${delayMs / 1000} 秒后重试（$attempt/$maxAttempts）；" +
+                    "此前工具结果已保留。"
+            }
 
         override fun toLogLine(): String =
             "model_retry_scheduled round=$round, attempt=$attempt, delay_ms=$delayMs, code=${reasonCode.toSafeLogToken()}"

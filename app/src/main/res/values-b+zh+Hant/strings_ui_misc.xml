@@ -115,16 +115,20 @@
   <string name="provider_i18n_cannot_open_browser">無法開啟瀏覽器，請檢查系統設定</string>
   <string name="provider_i18n_custom_headers">自訂請求標頭</string>
   <string name="provider_client_identity">用戶端身份</string>
-  <string name="provider_client_identity_summary">以 %1$s 身分傳送請求</string>
-  <string name="provider_client_identity_default_summary">使用 Eta 預設身分傳送請求</string>
   <string name="provider_client_identity_compat_summary">僅加入 originator: codex_cli_rs，保留 Eta 預設 User-Agent（舊版相容模式）。</string>
+  <string name="provider_client_identity_generic_summary">不新增用戶端身分標頭，適用於大多數 OpenAI 相容中轉站（推薦）</string>
+  <string name="provider_client_identity_other_summary">模擬 %1$s 用戶端；僅在中轉站明確要求時選擇</string>
+  <string name="provider_client_identity_hint">一般中轉站保持「通用（推薦）」即可；只有提示用戶端不支援時再嘗試其他身分。</string>
+  <string name="provider_client_identity_show_all">顯示全部 %1$d 個用戶端身分</string>
+  <string name="provider_client_identity_hide_all">收合用戶端身分清單</string>
+  <string name="provider_headers_identity_managed_hint">用戶端身分標頭由上方「用戶端身份」統一管理，不在這裡重複顯示。</string>
   <string name="provider_codex_compat_mode">Codex 相容模式</string>
   <string name="provider_codex_compat_summary">自動加入 originator: codex_cli_rs，用於只允許 Codex 用戶端的中轉站；介面類型請選擇 Responses API。</string>
   <string name="provider_i18n_headers_unset">未設定</string>
   <plurals name="provider_i18n_headers_count">
     <item quantity="other">已設定 %d 項</item>
   </plurals>
-  <string name="provider_i18n_headers_summary">可覆寫 User-Agent；認證與傳輸請求標頭由系統管理。</string>
+  <string name="provider_i18n_headers_summary">認證與傳輸請求標頭由系統管理；用戶端身分請使用上方「用戶端身份」選項。</string>
   <string name="provider_i18n_add_header">新增請求標頭</string>
   <string name="provider_i18n_header_name">名稱</string>
   <string name="provider_i18n_header_value">值</string>

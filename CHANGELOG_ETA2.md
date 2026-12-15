@@ -7,6 +7,17 @@
 - 运行 `./scripts/sync-upstream.sh` 时会先列出上游新增提交，再执行合并。
 - 同步前建议先提交或暂存本地改动，合并后运行一次 Release 构建确认无冲突。
 
+## v4.1.3-eta2（2026-12-15）
+
+- 修复部分中转站模型列表读取失败：Base URL 只填域名时，若根路径 `/models` 返回 404，会自动改用 `/v1/models` 重试，不再直接报「模型目录读取失败」。
+- 模型请求重试提示现在显示真实原因：除了「暂时中断」，还会带上 HTTP 状态与服务商返回的 `code` / `type`（例如 `gateway_concurrency_limit`、`rate_limit_error`），方便判断是限流、并发限制还是上游故障。
+- 中转站常见的 `gateway_concurrency_limit` 并发限制现在按可重试错误处理，流式响应中途收到该错误也会自动重试。
+- 精简「客户端身份」配置：默认只显示「通用（推荐）」「Codex CLI 兼容（旧版单请求头）」「Codex CLI」「OpenCode」，其余身份可点「显示全部客户端身份」展开；普通中转站保持「通用（推荐）」即可。
+- 「自定义请求头」不再重复显示由「客户端身份」管理的 `User-Agent`、`originator` 等请求头，避免两处配置互相覆盖；身份请求头仍会在请求中正常发送。
+- 跨应用历史记录改为按 SQLite 表结构识别来源：即使目标应用自定义了数据库名，只要包含 `chat_sessions`/`agent_messages`、`ConversationEntity`/`message_node` 或 `conversations`/`messages` 表，就能识别并读取。
+- Skills 与 Linux 环境扫描扩展到共享存储的 `Android/data/<包名>/files`，并补充 Claude Code、OpenCode、Cursor、Kilo、Roo、Codex、ZCode、Trae 等常见 Skills 目录。
+- Skills 扫描未发现结果时，提示中会显示 Root 状态、su 路径、退出码与输出行数，便于判断是权限、路径还是应用未安装。
+
 ## v4.1.2-eta2（2026-12-15）
 
 - 修复 REA 报错「Node.js 不满足 REA 6.10.1 的要求」：此前只有 Debian 会自动安装 Node，Alpine 直接报错；现在 Debian 与 Alpine 都会自动安装固定的 Node 24.22.1（Alpine 使用 musl 构建），并在启动 REA 时优先使用 Eta2 安装的 Node，避免系统自带旧版 Node 抢占 PATH。

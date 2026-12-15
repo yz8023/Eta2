@@ -15,7 +15,7 @@ internal enum class ProviderClientPreset(
 ) {
     ETA(
         id = "eta",
-        displayName = "Eta（默认）",
+        displayName = "通用（推荐）",
         protocol = ApiProtocol.OPENAI_CHAT_COMPLETIONS,
         userAgent = "Eta",
         headers = emptyList(),

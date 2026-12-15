@@ -188,6 +188,7 @@ internal object AgentRuntimeWire {
     private const val MAX_DRAIN_CONTENT_CHARS = 16_000
     private const val MAX_DRAIN_REASONING_CHARS = 4_000
     private const val MAX_COMPACTION_SUMMARY_WIRE_CHARS = 12_000
+    private const val MAX_RETRY_REASON_WIRE_CHARS = 400
     private const val TRUNCATED_SUFFIX = "\n\n[跨进程结果过长，已截断]"
     private const val MAX_START_REQUEST_PARCEL_BYTES = 768 * 1024
 
@@ -818,6 +819,7 @@ internal object AgentRuntimeWire {
                 putInt("max_attempts", event.maxAttempts)
                 putInt("delay_ms", event.delayMs)
                 putString("reason_code", event.reasonCode)
+                putString("reason", event.reason.take(MAX_RETRY_REASON_WIRE_CHARS))
             }
 
             is AgentEvent.ProviderRequestStarted -> {
@@ -1009,6 +1011,7 @@ internal object AgentRuntimeWire {
             maxAttempts = bundle.getInt("max_attempts", 8),
             delayMs = bundle.getInt("delay_ms", 2_000),
             reasonCode = bundle.getString("reason_code").orEmpty(),
+            reason = bundle.getString("reason").orEmpty(),
         )
 
         "provider_request_started" -> AgentEvent.ProviderRequestStarted(

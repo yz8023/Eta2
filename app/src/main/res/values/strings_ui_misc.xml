@@ -117,9 +117,13 @@
   <string name="provider_i18n_cannot_open_browser">Could not open browser. Check system settings</string>
   <string name="provider_i18n_custom_headers">Custom headers</string>
   <string name="provider_client_identity">Client identity</string>
-  <string name="provider_client_identity_summary">Send requests as %1$s</string>
-  <string name="provider_client_identity_default_summary">Use the default Eta identity</string>
   <string name="provider_client_identity_compat_summary">Only adds originator: codex_cli_rs and keeps the default Eta User-Agent (legacy compatibility mode).</string>
+  <string name="provider_client_identity_generic_summary">Sends no client identity headers; works with most OpenAI-compatible relays (recommended)</string>
+  <string name="provider_client_identity_other_summary">Impersonates the %1$s client; only use it when the relay explicitly requires it</string>
+  <string name="provider_client_identity_hint">Keep "Generic" for ordinary relays; try another identity only when the relay reports an unsupported client.</string>
+  <string name="provider_client_identity_show_all">Show all %1$d client identities</string>
+  <string name="provider_client_identity_hide_all">Collapse client identities</string>
+  <string name="provider_headers_identity_managed_hint">Client identity headers are managed by "Client identity" above and are hidden here.</string>
   <string name="provider_codex_compat_mode">Codex compatibility mode</string>
   <string name="provider_codex_compat_summary">Adds originator: codex_cli_rs for relays that only accept Codex clients. Use the Responses API.</string>
   <string name="provider_i18n_headers_unset">Not set</string>
@@ -127,7 +131,7 @@
     <item quantity="one">%d header set</item>
     <item quantity="other">%d headers set</item>
   </plurals>
-  <string name="provider_i18n_headers_summary">Can override User-Agent; authentication and transport headers are managed by the system.</string>
+  <string name="provider_i18n_headers_summary">Authentication and transport headers are managed by the system; use "Client identity" above for client identity.</string>
   <string name="provider_i18n_add_header">Add header</string>
   <string name="provider_i18n_header_name">Name</string>
   <string name="provider_i18n_header_value">Value</string>

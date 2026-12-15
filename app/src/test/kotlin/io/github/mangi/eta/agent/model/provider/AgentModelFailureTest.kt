@@ -7,6 +7,26 @@ import org.junit.Test
 
 class AgentModelFailureTest {
     @Test
+    fun concurrencyLimitStaysRetryableAndExposesReason() {
+        val failure = AgentModelFailure.http(
+            429,
+            """{"error":{"code":"gateway_concurrency_limit","type":"rate_limit_error",
+                "message":"Concurrency limit exceeded for user, please retry later"}}""",
+        )
+        assertTrue(failure.retryable)
+        assertTrue(failure.message.orEmpty().contains("code=gateway_concurrency_limit"))
+        assertTrue(failure.message.orEmpty().contains("type=rate_limit_error"))
+        assertTrue(
+            AgentModelFailure.stream(
+                org.json.JSONObject(
+                    """{"code":"gateway_concurrency_limit","type":"rate_limit_error"}""",
+                ),
+                "并发受限",
+            ).retryable,
+        )
+    }
+
+    @Test
     fun inactiveAccountShowsStructuredReasonWithoutEchoingMessage() {
         val failure = AgentModelFailure.http(
             401,

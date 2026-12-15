@@ -25,6 +25,7 @@ import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
+import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextField
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Add
@@ -36,6 +37,7 @@ import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import io.github.mangi.eta.data.model.ProviderClientPreset
 
 internal fun LazyListScope.providerHeadersEditor(
     headers: List<ProviderHeaderDraft>,
@@ -61,15 +63,31 @@ internal fun ProviderHeadersSection(
     onExpandedChange: (Boolean) -> Unit,
 ) {
     ProviderSection(title = stringResource(R.string.provider_i18n_custom_headers)) {
+        // 客户端身份头由上方「客户端身份」下拉框统一管理，这里只展示用户手工添加的请求头，
+        // 避免同一套 User-Agent / originator 在两个地方重复出现、互相覆盖。
+        val detectedPreset = remember(headers) {
+            ProviderClientPreset.fromHeaders(headers.map { it.header })
+        }
+        // 只隐藏当前身份真正接管的请求头；其它自定义请求头（例如手工添加的 Referer）仍要可见。
+        val managedNames = remember(detectedPreset) {
+            setOf("user-agent", "openai-beta", "originator") +
+                detectedPreset.headers.map { it.name.trim().lowercase() }
+        }
+        val managedHeaders = headers.filter { it.header.name.trim().lowercase() in managedNames }
+        val visibleHeaders = headers.filterNot { it.header.name.trim().lowercase() in managedNames }
+        fun updateHeaders(updated: List<ProviderHeaderDraft>) {
+            onHeadersChange(updated + managedHeaders)
+        }
         val chevronRotation by animateFloatAsState(if (expanded) 180f else 0f)
-        val headersCountTitle = if (headers.isEmpty()) {
+        val headersCountTitle = if (visibleHeaders.isEmpty()) {
             stringResource(R.string.provider_i18n_headers_unset)
         } else {
-            pluralStringResource(R.plurals.provider_i18n_headers_count, headers.size, headers.size)
+            pluralStringResource(R.plurals.provider_i18n_headers_count, visibleHeaders.size, visibleHeaders.size)
         }
         val headersSummary = stringResource(R.string.provider_i18n_headers_summary)
         val toggleDescription = stringResource(if (expanded) R.string.speech_collapse else R.string.speech_expand)
         val addHeaderTitle = stringResource(R.string.provider_i18n_add_header)
+        val identityManagedHint = stringResource(R.string.provider_headers_identity_managed_hint)
         BasicComponent(
             title = headersCountTitle,
             summary = headersSummary,
@@ -84,21 +102,29 @@ internal fun ProviderHeadersSection(
             onClick = { onExpandedChange(!expanded) },
         )
         if (expanded) {
-            headers.forEach { row ->
+            if (managedHeaders.isNotEmpty()) {
+                Text(
+                    text = identityManagedHint,
+                    style = MiuixTheme.textStyles.footnote2,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    modifier = Modifier.padding(start = 24.dp, end = 24.dp, top = 4.dp),
+                )
+            }
+            visibleHeaders.forEach { row ->
                 key(row.id) {
                     ProviderHeaderRow(
                         row = row,
                         onNameChange = { value ->
-                            onHeadersChange(headers.map {
+                            updateHeaders(visibleHeaders.map {
                                 if (it.id == row.id) it.copy(header = it.header.copy(name = value)) else it
                             })
                         },
                         onValueChange = { value ->
-                            onHeadersChange(headers.map {
+                            updateHeaders(visibleHeaders.map {
                                 if (it.id == row.id) it.copy(header = it.header.copy(value = value)) else it
                             })
                         },
-                        onRemove = { onHeadersChange(headers.filterNot { it.id == row.id }) },
+                        onRemove = { updateHeaders(visibleHeaders.filterNot { it.id == row.id }) },
                     )
                 }
             }
@@ -113,7 +139,7 @@ internal fun ProviderHeadersSection(
                         modifier = Modifier.padding(end = 8.dp),
                     )
                 },
-                onClick = { onHeadersChange(headers + ProviderHeaderDraft()) },
+                onClick = { updateHeaders(visibleHeaders + ProviderHeaderDraft()) },
             )
         }
     }

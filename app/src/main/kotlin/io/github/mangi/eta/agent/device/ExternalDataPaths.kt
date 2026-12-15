@@ -11,6 +11,11 @@ internal object ExternalDataPaths {
     private val dataPrefix = "/data/data/"
     private val userPrefix = "/data/user/"
     private val userDePrefix = "/data/user_de/"
+    private val androidDataPrefixes = listOf(
+        "/storage/emulated/0/Android/data/",
+        "/sdcard/Android/data/",
+        "/data/media/0/Android/data/",
+    )
 
     fun packageName(path: String): String? {
         val normalized = path.trim()
@@ -21,6 +26,10 @@ internal object ExternalDataPaths {
                 val withoutPrefix = normalized.removePrefix(userPrefix).removePrefix(userDePrefix)
                 val afterUser = withoutPrefix.substringAfter('/', "")
                 afterUser.substringBefore('/').takeIf(String::isNotBlank)
+            }
+            androidDataPrefixes.any { normalized.startsWith(it) } -> {
+                val prefix = androidDataPrefixes.first { normalized.startsWith(it) }
+                normalized.removePrefix(prefix).substringBefore('/').takeIf(String::isNotBlank)
             }
             else -> null
         }
@@ -35,6 +44,9 @@ internal object ExternalDataPaths {
             "/data/data/$packageSegment",
             "/data/user/*/$packageSegment",
             "/data/user_de/*/$packageSegment",
+            "/storage/emulated/0/Android/data/$packageSegment",
+            "/sdcard/Android/data/$packageSegment",
+            "/data/media/0/Android/data/$packageSegment",
         )
     }
 }

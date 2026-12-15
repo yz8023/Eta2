@@ -25,6 +25,7 @@ internal data class ExternalSkillApp(
 
 internal sealed interface ExternalSkillScanOutcome {
     data class Success(val apps: List<ExternalSkillApp>) : ExternalSkillScanOutcome
+    data class NoApps(val detail: String) : ExternalSkillScanOutcome
     data class RootRequired(val detail: String? = null) : ExternalSkillScanOutcome
     data class Failed(val message: String?) : ExternalSkillScanOutcome
 }
@@ -119,6 +120,19 @@ internal object ExternalSkillImporter {
                 skillDirectories = directories.distinct().sorted(),
             )
         }.sortedBy { it.appLabel.lowercase() }
+        if (apps.isEmpty()) {
+            return@withContext ExternalSkillScanOutcome.NoApps(
+                buildString {
+                    append("exit=").append(output.exitCode)
+                    append(" root=").append(RootAccess.isGranted)
+                    append(" su=").append(RootShell.suPath() ?: "none")
+                    append(" stdout=").append(output.stdout.lineSequence().count { it.isNotBlank() })
+                    output.stderr.trim().take(200).takeIf(String::isNotBlank)?.let {
+                        append(" stderr=").append(it)
+                    }
+                },
+            )
+        }
         ExternalSkillScanOutcome.Success(apps)
     }
 
@@ -229,6 +243,10 @@ internal object ExternalSkillImporter {
             "files/rootfs/root/.dsh/skills/*/SKILL.md",
             "files/rootfs/root/.claude/skills/*/SKILL.md",
             "files/rootfs/root/.agents/skills/*/SKILL.md",
+            "files/rootfs/root/.config/opencode/skills/*/SKILL.md",
+            "files/rootfs/home/*/.claude/skills/*/SKILL.md",
+            "files/rootfs/home/*/.agents/skills/*/SKILL.md",
+            "files/rootfs/home/*/.config/opencode/skills/*/SKILL.md",
             "files/rootfs_*/root/.aicode/skills/*/SKILL.md",
             "files/rootfs_*/root/.aiverse/skills/*/SKILL.md",
             "files/rootfs_*/root/.dsh/skills/*/SKILL.md",
@@ -242,6 +260,17 @@ internal object ExternalSkillImporter {
             "app_flutter/skills/*/SKILL.md",
             "files/home/.claude/skills/*/SKILL.md",
             "files/home/.agents/skills/*/SKILL.md",
+            "files/home/.config/opencode/skills/*/SKILL.md",
+            "files/.claude/skills/*/SKILL.md",
+            "files/.agents/skills/*/SKILL.md",
+            "files/.config/opencode/skills/*/SKILL.md",
+            "files/opencode/skills/*/SKILL.md",
+            "files/cursor/skills/*/SKILL.md",
+            "files/kilo/skills/*/SKILL.md",
+            "files/roo/skills/*/SKILL.md",
+            "files/codex/skills/*/SKILL.md",
+            "files/zcode/skills/*/SKILL.md",
+            "files/trae/skills/*/SKILL.md",
         )
         val globs = ExternalDataPaths.rootsFor(packageName).flatMap { root ->
             patterns.map { pattern -> "$root/$pattern" }

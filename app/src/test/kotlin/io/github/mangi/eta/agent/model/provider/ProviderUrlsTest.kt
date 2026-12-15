@@ -7,6 +7,20 @@ import org.junit.Test
 
 class ProviderUrlsTest {
     @Test
+    fun fallsBackToV1ModelsOnlyForRootBaseUrl() {
+        assertEquals(
+            "https://relay.example/v1/models",
+            ProviderUrls.openAiModelsFallbackUrl("https://relay.example"),
+        )
+        assertEquals(
+            "https://relay.example/v1/models",
+            ProviderUrls.openAiModelsFallbackUrl("https://relay.example/"),
+        )
+        assertNull(ProviderUrls.openAiModelsFallbackUrl("https://relay.example/v1"))
+        assertNull(ProviderUrls.openAiModelsFallbackUrl("https://relay.example/api"))
+    }
+
+    @Test
     fun appendsProviderSpecificPathsToRootBaseUrl() {
         assertEquals(
             "https://api.openai.com/v1/chat/completions",

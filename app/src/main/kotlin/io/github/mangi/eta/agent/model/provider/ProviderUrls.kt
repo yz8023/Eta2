@@ -30,6 +30,17 @@ internal object ProviderUrls {
     fun openAiModelsUrl(baseUrl: String): String =
         appendPath(baseUrl, "models")
 
+    /**
+     * 部分 OpenAI 兼容中转站只在 /v1 下提供 /models（根路径只有对话接口）。
+     * 当 Base URL 没有路径时，提供一个 /v1/models 兜底地址；已有路径则不重复添加。
+     */
+    fun openAiModelsFallbackUrl(baseUrl: String): String? {
+        val normalized = normalizeBaseUrl(baseUrl)
+        val parsed = normalized.toHttpUrlOrNull() ?: return null
+        if (parsed.encodedPath.trimEnd('/').isNotEmpty()) return null
+        return appendPath(normalized, "v1/models")
+    }
+
     fun openAiImagesGenerationsUrl(baseUrl: String): String =
         appendPath(baseUrl, "images/generations")
 

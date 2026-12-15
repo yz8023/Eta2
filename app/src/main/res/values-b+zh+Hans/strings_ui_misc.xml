@@ -115,16 +115,20 @@
   <string name="provider_i18n_cannot_open_browser">无法打开浏览器，请检查系统设置</string>
   <string name="provider_i18n_custom_headers">自定义请求头</string>
   <string name="provider_client_identity">客户端身份</string>
-  <string name="provider_client_identity_summary">以 %1$s 身份发送请求</string>
-  <string name="provider_client_identity_default_summary">使用 Eta 默认身份发送请求</string>
   <string name="provider_client_identity_compat_summary">仅添加 originator: codex_cli_rs，保留 Eta 默认 User-Agent（旧版兼容模式）。</string>
+  <string name="provider_client_identity_generic_summary">不添加客户端身份头，适用于大多数 OpenAI 兼容中转站（推荐）</string>
+  <string name="provider_client_identity_other_summary">模拟 %1$s 客户端；仅在中转站明确要求时选择</string>
+  <string name="provider_client_identity_hint">普通中转站保持「通用（推荐）」即可；只有提示客户端不支持时再尝试其它身份。</string>
+  <string name="provider_client_identity_show_all">显示全部 %1$d 个客户端身份</string>
+  <string name="provider_client_identity_hide_all">收起客户端身份列表</string>
+  <string name="provider_headers_identity_managed_hint">客户端身份请求头由上方「客户端身份」统一管理，不在这里重复显示。</string>
   <string name="provider_codex_compat_mode">Codex 兼容模式</string>
   <string name="provider_codex_compat_summary">自动添加 originator: codex_cli_rs，用于只允许 Codex 客户端的中转站；接口类型请选择 Responses API。</string>
   <string name="provider_i18n_headers_unset">未设置</string>
   <plurals name="provider_i18n_headers_count">
     <item quantity="other">已设置 %d 项</item>
   </plurals>
-  <string name="provider_i18n_headers_summary">可覆盖 User-Agent；认证与传输请求头由系统管理。</string>
+  <string name="provider_i18n_headers_summary">认证与传输请求头由系统管理；客户端身份请使用上方「客户端身份」选项。</string>
   <string name="provider_i18n_add_header">添加请求头</string>
   <string name="provider_i18n_header_name">名称</string>
   <string name="provider_i18n_header_value">值</string>

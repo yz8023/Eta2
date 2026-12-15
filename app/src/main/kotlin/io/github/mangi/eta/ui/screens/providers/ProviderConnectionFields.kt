@@ -5,12 +5,14 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
@@ -199,14 +201,30 @@ internal fun ProviderConnectionFields(
         val preset = remember(draft.headers) {
             ProviderClientPreset.fromHeaders(draft.headers.map { it.header })
         }
-        val presets = ProviderClientPreset.entries
+        var showAllPresets by rememberSaveable(provider.id) { mutableStateOf(false) }
+        val commonPresets = remember {
+            listOf(
+                ProviderClientPreset.ETA,
+                ProviderClientPreset.CODEX_COMPAT,
+                ProviderClientPreset.CODEX_CLI,
+                ProviderClientPreset.OPENCODE,
+            )
+        }
+        // 默认只展示常用身份，避免十几个客户端选项把普通中转站配置淹没。
+        val presets = remember(preset, showAllPresets) {
+            if (showAllPresets || preset !in commonPresets) {
+                commonPresets + ProviderClientPreset.entries.filterNot { it in commonPresets }
+            } else {
+                commonPresets
+            }
+        }
         val presetSummary = when {
             preset == ProviderClientPreset.ETA ->
-                stringResource(R.string.provider_client_identity_default_summary)
-            preset.userAgent.isBlank() ->
+                stringResource(R.string.provider_client_identity_generic_summary)
+            preset == ProviderClientPreset.CODEX_COMPAT ->
                 stringResource(R.string.provider_client_identity_compat_summary)
             else ->
-                stringResource(R.string.provider_client_identity_summary, preset.userAgent)
+                stringResource(R.string.provider_client_identity_other_summary, preset.displayName)
         }
         GlassSpinnerPreference(
             title = stringResource(R.string.provider_client_identity),
@@ -225,6 +243,34 @@ internal fun ProviderConnectionFields(
                     ),
                 )
             },
+        )
+        if (!showAllPresets) {
+            Text(
+                text = stringResource(
+                    R.string.provider_client_identity_show_all,
+                    ProviderClientPreset.entries.size,
+                ),
+                style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.primary,
+                modifier = Modifier
+                    .padding(horizontal = 24.dp, vertical = 6.dp)
+                    .clickable { showAllPresets = true },
+            )
+        } else if (preset in commonPresets) {
+            Text(
+                text = stringResource(R.string.provider_client_identity_hide_all),
+                style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.primary,
+                modifier = Modifier
+                    .padding(horizontal = 24.dp, vertical = 6.dp)
+                    .clickable { showAllPresets = false },
+            )
+        }
+        Text(
+            text = stringResource(R.string.provider_client_identity_hint),
+            style = MiuixTheme.textStyles.body2,
+            color = MiuixTheme.colorScheme.onSurfaceVariantActions,
+            modifier = Modifier.padding(horizontal = 24.dp, vertical = 4.dp),
         )
     }
     val compactionLimitState = rememberDraftTextFieldState(
