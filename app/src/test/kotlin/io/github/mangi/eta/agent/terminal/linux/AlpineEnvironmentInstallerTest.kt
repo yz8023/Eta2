@@ -107,9 +107,10 @@ class AlpineEnvironmentInstallerTest {
         assertTrue(debianPython.packages.isEmpty())
         assertEquals(ManagedLinuxTool.UV, debianPython.managedTool)
         assertTrue(debianPython.setupScript.orEmpty().contains("UV_PYTHON_BIN_DIR=/usr/local/bin"))
-        assertTrue(
-            LinuxPackageProfiles.NODE.spec(LinuxDistribution.ALPINE).packages
-                .containsAll(listOf("nodejs-current", "npm")),
+        assertTrue(LinuxPackageProfiles.NODE.spec(LinuxDistribution.ALPINE).packages.isEmpty())
+        assertEquals(
+            ManagedLinuxTool.NODE,
+            LinuxPackageProfiles.NODE.spec(LinuxDistribution.ALPINE).managedTool,
         )
         assertEquals(
             ManagedLinuxTool.NODE,
@@ -160,10 +161,16 @@ class AlpineEnvironmentInstallerTest {
             LinuxDistribution.DEBIAN,
             listOf("arm64-v8a"),
         )
+        val alpineNode = PinnedLinuxToolArtifacts.artifactFor(
+            ManagedLinuxTool.NODE,
+            LinuxDistribution.ALPINE,
+            listOf("arm64-v8a"),
+        )
 
         requireNotNull(alpineUv)
         requireNotNull(debianUv)
         requireNotNull(debianNode)
+        requireNotNull(alpineNode)
         assertEquals("0.12.7", alpineUv.version)
         assertTrue(alpineUv.fileName.contains("musl"))
         assertEquals("0.12.7", debianUv.version)
@@ -171,13 +178,9 @@ class AlpineEnvironmentInstallerTest {
         assertEquals("24.22.1", debianNode.version)
         assertTrue(debianNode.url.startsWith("https://nodejs.org/"))
         assertTrue(debianNode.preferredUrls.single().startsWith("https://cdn.npmmirror.com/"))
-        assertNull(
-            PinnedLinuxToolArtifacts.artifactFor(
-                ManagedLinuxTool.NODE,
-                LinuxDistribution.ALPINE,
-                listOf("arm64-v8a"),
-            ),
-        )
+        assertEquals("24.22.1", alpineNode.version)
+        assertTrue(alpineNode.fileName.contains("musl"))
+        assertTrue(alpineNode.url.startsWith("https://unofficial-builds.nodejs.org/"))
     }
 
     @Test
