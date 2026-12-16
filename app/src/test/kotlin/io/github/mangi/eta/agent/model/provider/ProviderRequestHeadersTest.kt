@@ -141,7 +141,8 @@ class ProviderRequestHeadersTest {
             builder, "https://relay.example.com/v1", headers, sessionId = "conversation-2",
         )
         val result = builder.build()
-        assertEquals("codex_cli_rs/0.177.4 (Windows 11; x86_64) codex-cli", result["User-Agent"])
+        assertTrue(result["User-Agent"].orEmpty().startsWith("codex_cli_rs/"))
+        assertTrue(result["User-Agent"].orEmpty().endsWith(" (Windows 11; x86_64) codex-cli"))
         assertEquals("codex_cli_rs", result["originator"])
         // 官方 CLI 不发送 Beta 头；多余标识会让部分中转站拒绝请求。
         assertNull(result["OpenAI-Beta"])
@@ -159,7 +160,8 @@ class ProviderRequestHeadersTest {
             builder, "https://relay.example.com/v1", headers, sessionId = "conversation-3",
         )
         val result = builder.build()
-        assertEquals("codex_cli_rs/0.177.4 (Windows 11; x86_64) codex-cli", result["User-Agent"])
+        assertTrue(result["User-Agent"].orEmpty().startsWith("codex_cli_rs/"))
+        assertTrue(result["User-Agent"].orEmpty().endsWith(" (Windows 11; x86_64) codex-cli"))
         assertEquals("codex_cli_rs", result["originator"])
         assertNull(result["OpenAI-Beta"])
         assertEquals("conversation-3", result["session_id"])
@@ -195,7 +197,8 @@ class ProviderRequestHeadersTest {
         assertNull(result["OpenAI-Beta"])
         assertNull(result["session-id"])
         assertEquals("conversation-4", result["session_id"])
-        assertEquals("codex_cli_rs/0.177.4 (Windows 11; x86_64) codex-cli", result["User-Agent"])
+        assertTrue(result["User-Agent"].orEmpty().startsWith("codex_cli_rs/"))
+        assertTrue(result["User-Agent"].orEmpty().endsWith(" (Windows 11; x86_64) codex-cli"))
     }
 
     @Test

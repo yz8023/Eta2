@@ -1165,7 +1165,8 @@
   <string name="settings_auto_compaction_rounds_custom">自定义…</string>
   <string name="settings_auto_compaction_rounds_summary">输入触发自动压缩的用户轮数，0 表示关闭按轮数压缩。</string>
   <string name="settings_auto_compaction_rounds_invalid">请输入 0 到 10000 之间的数字</string>
-  <string name="provider_auto_compaction_rounds">该服务商自动压缩轮数（留空使用全局设置）</string>
+  <string name="provider_auto_compaction_rounds">该服务商自动压缩轮数</string>
+  <string name="provider_auto_compaction_rounds_summary">留空使用全局设置</string>
   <string name="context_usage_description">上下文用量：%1$s</string>
   <string name="memory_budget_summary">每次对话自动携带最多 %1$s 字，其余按需读取</string>
   <string name="memory_over_limit">已超过 1 MiB 上限，请删减</string>

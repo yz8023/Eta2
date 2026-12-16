@@ -1322,7 +1322,8 @@
   <string name="settings_auto_compaction_rounds_custom">Custom…</string>
   <string name="settings_auto_compaction_rounds_summary">Enter the number of user turns before auto compaction. 0 disables round-based compaction.</string>
   <string name="settings_auto_compaction_rounds_invalid">Enter a number between 0 and 10000</string>
-  <string name="provider_auto_compaction_rounds">Provider auto compaction rounds (blank = global)</string>
+  <string name="provider_auto_compaction_rounds">Provider auto compaction rounds</string>
+  <string name="provider_auto_compaction_rounds_summary">Leave blank to use the global setting</string>
   <string name="voice_audio_permission">请在 Eta 应用权限中允许麦克风，然后重新唤醒；点击麦克风可打开设置</string>
   <string name="voice_use_keyboard">切换键盘输入</string>
   <string name="voice_finish_speech">结束录音并发送</string>

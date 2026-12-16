@@ -12,7 +12,7 @@ import java.util.concurrent.TimeUnit
  * 失败时回退基线，避免硬编码版本过期后再次被整站拒绝。
  */
 internal object CodexClientVersion {
-    const val BASELINE = "0.177.4"
+    const val BASELINE = "0.178.0"
 
     private const val REGISTRY_URL = "https://registry.npmjs.org/@openai/codex/latest"
     private const val SUCCESS_TTL_MS = 10 * 60_000L

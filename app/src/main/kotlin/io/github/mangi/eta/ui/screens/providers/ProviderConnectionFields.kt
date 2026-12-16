@@ -1,19 +1,23 @@
 package io.github.mangi.eta.ui.screens.providers
 
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.input.KeyboardType
@@ -202,6 +206,12 @@ internal fun ProviderConnectionFields(
         val preset = remember(draft.headers) {
             ProviderClientPreset.fromHeaders(draft.headers.map { it.header })
         }
+        LaunchedEffect(preset) {
+            if (preset == ProviderClientPreset.CODEX_COMPAT || preset == ProviderClientPreset.CODEX_CLI) {
+                // 打开已配置 Codex 身份的服务商时预热最新版本，避免首次请求仍使用旧版 UA。
+                CodexClientVersion.refreshAsync()
+            }
+        }
         var showAllPresets by rememberSaveable(provider.id) { mutableStateOf(false) }
         val commonPresets = remember {
             listOf(
@@ -235,10 +245,6 @@ internal fun ProviderConnectionFields(
             summary = presetSummary,
             onSelectedIndexChange = { index ->
                 val selected = presets.getOrNull(index) ?: return@GlassSpinnerPreference
-                if (selected == ProviderClientPreset.CODEX_COMPAT || selected == ProviderClientPreset.CODEX_CLI) {
-                    // 选择 Codex 身份时预热最新版本，避免首次请求仍使用旧版 UA。
-                    CodexClientVersion.refreshAsync()
-                }
                 val headers = ProviderClientPreset.replaceHeaders(draft.headers.map { it.header }, selected)
                     .map { ProviderHeaderDraft(header = it) }
                 onDraftChange(
@@ -288,15 +294,34 @@ internal fun ProviderConnectionFields(
         )
     }
     Spacer(modifier = Modifier.height(12.dp))
-    TextField(
-        state = compactionLimitState,
-        lineLimits = TextFieldLineLimits.SingleLine,
-        label = stringResource(R.string.provider_auto_compaction_rounds),
-        inputTransformation = DecimalDigits,
-        keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
-        enabled = enabled,
-        modifier = Modifier.fillMaxWidth(),
-    )
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = 16.dp, vertical = 4.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = stringResource(R.string.provider_auto_compaction_rounds),
+                style = MiuixTheme.textStyles.body1,
+                color = MiuixTheme.colorScheme.onSurface,
+            )
+            Text(
+                text = stringResource(R.string.provider_auto_compaction_rounds_summary),
+                style = MiuixTheme.textStyles.body2,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+            )
+        }
+        Spacer(modifier = Modifier.width(12.dp))
+        TextField(
+            state = compactionLimitState,
+            lineLimits = TextFieldLineLimits.SingleLine,
+            inputTransformation = DecimalDigits,
+            keyboardOptions = KeyboardOptions(keyboardType = KeyboardType.Number),
+            enabled = enabled,
+            modifier = Modifier.width(128.dp),
+        )
+    }
     if (draft.protocol.supportsHostedWebSearch) {
         SwitchPreference(
             title = if (draft.protocol.isGemini) "Google Search" else stringResource(R.string.ui_server_side_web_search_ddb8e0),

@@ -15,8 +15,8 @@ class CodexClientVersionTest {
     @Test
     fun userAgentMatchesTheShapeExpectedByStrictRelays() {
         assertEquals(
-            "codex_cli_rs/0.177.4 (Windows 11; x86_64) codex-cli",
-            CodexClientVersion.userAgent("0.177.4"),
+            "codex_cli_rs/0.178.0 (Windows 11; x86_64) codex-cli",
+            CodexClientVersion.userAgent("0.178.0"),
         )
     }
 }

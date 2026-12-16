@@ -41,14 +41,14 @@ internal enum class ProviderClientPreset(
         displayName = "Codex TUI",
         protocol = ApiProtocol.OPENAI_RESPONSES,
         // 真实 TUI 运行在桌面系统，中转站会校验 UA 的系统与终端特征。
-        userAgent = "codex-tui/0.177.4 (Windows 11; x86_64) codex-cli",
+        userAgent = "codex-tui/0.178.0 (Windows 11; x86_64) codex-cli",
         headers = listOf(CustomHeader("originator", "codex-tui")),
     ),
     CODEX_VSCODE(
         id = "codex_vscode",
         displayName = "Codex VSCode",
         protocol = ApiProtocol.OPENAI_RESPONSES,
-        userAgent = "codex_vscode/0.177.4 (Windows 11; x86_64) vscode",
+        userAgent = "codex_vscode/0.178.0 (Windows 11; x86_64) vscode",
         headers = listOf(CustomHeader("originator", "codex_vscode")),
     ),
     CODEX_CLI(
@@ -56,7 +56,7 @@ internal enum class ProviderClientPreset(
         displayName = "Codex CLI",
         protocol = ApiProtocol.OPENAI_RESPONSES,
         // 与官方 CLI 的 UA 形状保持一致，避免被中转站判定为伪造客户端。
-        userAgent = "codex_cli_rs/0.177.4 (Windows 11; x86_64) codex-cli",
+        userAgent = "codex_cli_rs/0.178.0 (Windows 11; x86_64) codex-cli",
         headers = listOf(CustomHeader("originator", "codex_cli_rs")),
     ),
     OPENCODE(
