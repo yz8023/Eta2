@@ -73,7 +73,7 @@ internal object AnthropicMessagesProvider : AgentProviderClient {
                 runController.throwIfCancelled()
                 if (!response.isSuccessful) {
                     val errorBody = response.peekBody(16_384).string()
-                    throw AgentModelFailure.http(response.code, errorBody)
+                    throw AgentModelFailure.http(response.code, errorBody, includeParameterDetails = true)
                 }
                 val compat = ProtocolCompat.anthropic(config)
                 val assistant = AnthropicMessagesStream.read(

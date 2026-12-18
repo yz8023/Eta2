@@ -129,6 +129,7 @@ internal class AgentRuntimeRunExecutor(
             val githubSkillSource = PublicGitHubSkillSource(
                 cacheRoot = appContext.cacheDir,
                 baseClient = AgentHttpClient.client,
+                sharedCache = PublicGitHubSkillSource.processCache,
             )
             val skillContext = SkillContext(
                 installedSkills = skillIndexService.listInstalledSkills()
@@ -275,6 +276,7 @@ internal class AgentRuntimeRunExecutor(
                     request.config.deviceSensitiveActionTools &&
                         currentPermissions().deviceSensitiveActionTools
                 },
+                supportsImageInput = { request.config.supportsImageInput },
                 memoryToolsEnabled = {
                     runBlocking { AgentMemoryRepository.isEnabled() }
                 },
@@ -329,7 +331,7 @@ internal class AgentRuntimeRunExecutor(
             )
             val routingExecutor = RoutingToolExecutor(
                 local = executor,
-                mcp = McpToolExecutor(mcpSnapshot),
+                mcp = McpToolExecutor(mcpSnapshot, exposeCatalogMetaTools = mcpSearchMode),
                 rea = if (reaToolsEnabled) io.github.mangi.eta.agent.mcp.rea.ReaToolExecutor(appContext) else null,
             )
             toolExecutor = routingExecutor
@@ -471,7 +473,7 @@ internal class AgentRuntimeRunExecutor(
                     )
                     val childRouting = RoutingToolExecutor(
                         local = childLocalTools,
-                        mcp = McpToolExecutor(mcpSnapshot),
+                        mcp = McpToolExecutor(mcpSnapshot, exposeCatalogMetaTools = mcpSearchMode),
                         rea = if (reaToolsEnabled) {
                             io.github.mangi.eta.agent.mcp.rea.ReaToolExecutor(appContext)
                         } else {

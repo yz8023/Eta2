@@ -46,12 +46,17 @@ internal object ProviderParameterDiagnostics {
     private val requestParameterRoots = setOf(
         "model", "input", "system_instruction", "tools", "generation_config", "response_format",
         "stream", "store", "previous_interaction_id", "background", "safety_settings", "service_tier",
+        "reasoning", "max_output_tokens", "max_completion_tokens", "max_tokens", "temperature",
+        "top_p", "tool_choice", "parallel_tool_calls", "metadata", "prompt_cache_key", "include",
+        "thinking", "thinking_level", "thinking_summaries",
     )
     private val publicParameterNames = requestParameterRoots + setOf(
         "content", "type", "role", "name", "description", "parameters", "properties", "items",
         "required", "additionalProperties", "oneOf", "anyOf", "allOf", "enum", "const", "format",
         "minimum", "maximum", "minItems", "maxItems", "minLength", "maxLength", "pattern",
-        "thinking_level", "thinking_summaries", "tool_choice", "max_output_tokens", "temperature", "top_p",
+        "thinking_level", "thinking_summaries", "tool_choice", "max_output_tokens", "max_completion_tokens",
+        "max_tokens", "temperature", "top_p", "parallel_tool_calls", "prompt_cache_key", "include",
+        "effort", "summary",
         "text", "data", "uri", "mime_type", "schema", "arguments", "result", "call_id", "signature",
     )
     private val parameterPath = Regex("[A-Za-z_][A-Za-z0-9_]*(?:\\[[0-9]{1,6}])?(?:\\.[A-Za-z_][A-Za-z0-9_]*(?:\\[[0-9]{1,6}])?)*")

@@ -115,15 +115,13 @@
   <string name="provider_i18n_sign_out">Sign out</string>
   <string name="provider_i18n_no_browser">No available browser found</string>
   <string name="provider_i18n_cannot_open_browser">Could not open browser. Check system settings</string>
-  <string name="provider_i18n_custom_headers">Custom headers</string>
+  <string name="provider_i18n_custom_headers">Additional request headers (optional)</string>
   <string name="provider_client_identity">Client identity</string>
-  <string name="provider_client_identity_compat_summary">Only adds originator: codex_cli_rs and keeps the default Eta User-Agent (legacy compatibility mode).</string>
+  <string name="provider_client_identity_compat_summary">Supports legacy Codex settings; the latest Codex identity and session headers are added when sending.</string>
   <string name="provider_client_identity_generic_summary">Sends no client identity headers; works with most OpenAI-compatible relays (recommended)</string>
-  <string name="provider_client_identity_other_summary">Impersonates the %1$s client; only use it when the relay explicitly requires it</string>
-  <string name="provider_client_identity_hint">Keep “Generic” for ordinary relays. For strict relays such as Keyruo, choose “Codex CLI”: it uses the Responses API, a latest-version client identity and streaming requests.</string>
-  <string name="provider_client_identity_show_all">Show all %1$d client identities</string>
-  <string name="provider_client_identity_hide_all">Collapse client identities</string>
-  <string name="provider_headers_identity_managed_hint">Client identity headers are managed by "Client identity" above and are hidden here.</string>
+  <string name="provider_client_identity_other_summary">Automatically applies the %1$s protocol and request markers; use only when the relay explicitly requires it</string>
+  <string name="provider_client_identity_hint">Selecting an identity sets its protocol, client markers and session headers automatically. Usually leave the additional headers below empty. Use Generic for ordinary relays and Codex CLI for strict relays such as Keyruo.</string>
+  <string name="provider_headers_identity_managed_hint">The selected identity already sets its request headers. Add headers here only when the provider separately requires them; usually leave this empty.</string>
   <string name="provider_codex_compat_mode">Codex compatibility mode</string>
   <string name="provider_codex_compat_summary">Adds originator: codex_cli_rs for relays that only accept Codex clients. Use the Responses API.</string>
   <string name="provider_i18n_headers_unset">Not set</string>
@@ -131,10 +129,34 @@
     <item quantity="one">%d header set</item>
     <item quantity="other">%d headers set</item>
   </plurals>
-  <string name="provider_i18n_headers_summary">Authentication and transport headers are managed by the system; use "Client identity" above for client identity.</string>
+  <string name="provider_i18n_headers_summary">Usually leave empty. Client identity headers are applied automatically; add only other headers required by the provider.</string>
   <string name="provider_i18n_add_header">Add header</string>
   <string name="provider_i18n_header_name">Name</string>
   <string name="provider_i18n_header_value">Value</string>
+  <string name="provider_i18n_custom_body">Custom request body</string>
+  <string name="provider_i18n_custom_body_unset">Not set</string>
+  <string name="provider_i18n_custom_body_invalid_title">Invalid JSON</string>
+  <plurals name="provider_i18n_custom_body_count">
+    <item quantity="one">%d field set</item>
+    <item quantity="other">%d fields set</item>
+  </plurals>
+  <string name="provider_i18n_custom_body_summary">Recursively merged into request JSON; core protocol fields are managed by the system.</string>
+  <string name="provider_i18n_custom_body_model_summary">Overrides provider fields with the same key; core protocol fields are managed by the system.</string>
+  <string name="provider_i18n_custom_body_hint">Enter a valid JSON object, e.g. {\"thinking\": {\"type\": \"enabled\"}}.</string>
+  <string name="provider_i18n_custom_body_thinking_hint">Contains thinking parameters: takes effect on Default effort; stripped when thinking is off.</string>
+  <string name="provider_i18n_custom_body_thinking_disabled_hint">Contains thinking parameters: enable Thinking above and keep Default effort, otherwise they will be ignored.</string>
+  <string name="provider_i18n_custom_body_format">Format JSON</string>
+  <string name="provider_i18n_custom_body_err_too_large">Custom request body cannot exceed 16 KB</string>
+  <string name="provider_i18n_custom_body_err_invalid_json">Custom request body is not valid JSON</string>
+  <string name="provider_i18n_custom_body_err_not_object">Custom request body must be a JSON object ({...})</string>
+  <string name="provider_i18n_custom_body_err_blank_key">Custom request body contains an empty field name</string>
+  <string name="provider_i18n_custom_body_err_protected_key">Field \"%1$s\" is managed by the system and cannot be customized</string>
+  <string name="provider_i18n_model_section_basic">Basic info</string>
+  <string name="provider_i18n_model_section_thinking">Thinking</string>
+  <string name="provider_i18n_model_not_found">Model does not exist</string>
+  <string name="provider_i18n_max_output_tokens_label">Max output tokens (optional)</string>
+  <string name="provider_i18n_max_output_tokens_invalid">Max output tokens must be a positive integer</string>
+  <string name="provider_i18n_max_output_tokens_fallback">Leave blank to follow catalog default (%1$s tokens)</string>
   <string name="provider_i18n_gemini_platform">Platform</string>
   <string name="provider_i18n_gemini_vertex_summary">Standard Vertex AI endpoint (Gemini 4)</string>
   <string name="provider_i18n_gemini_ai_studio_summary">Native Interactions API (AI Studio API Key)</string>
@@ -218,6 +240,7 @@
   <string name="subagent_i18n_step_thinking">Thinking</string>
   <string name="subagent_i18n_action_summarizing">Summarizing report…</string>
   <string name="subagent_i18n_action_analyzing">Analyzing results…</string>
+  <string name="subagent_i18n_action_retrying">Model temporarily unavailable, retrying in %1$ds (%2$d/%3$d)…</string>
   <string name="subagent_i18n_action_failed">Execution failed</string>
 
   <!-- Work step outcome labels -->

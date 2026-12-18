@@ -17,6 +17,7 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -62,6 +63,7 @@ import androidx.compose.ui.graphics.asImageBitmap
 import androidx.compose.ui.draw.clipToBounds
 import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -176,7 +178,6 @@ internal fun ConversationPanePanel(
     width: Dp,
     listState: LazyListState,
     isRevealed: Boolean,
-    activeModelLabel: String?,
     hasPermissionAttention: Boolean,
     onSearchChange: (String) -> Unit,
     onNewConversation: () -> Unit,
@@ -202,7 +203,6 @@ internal fun ConversationPanePanel(
     onOpenSkills: () -> Unit,
     onOpenStats: () -> Unit = {},
     onOpenScheduledTasks: () -> Unit = {},
-    onOpenCharacters: () -> Unit,
     onOpenPermissions: () -> Unit,
     externalHistorySources: List<io.github.mangi.eta.ui.model.ExternalHistorySourceUi> = emptyList(),
     selectedExternalHistorySource: io.github.mangi.eta.ui.model.ExternalHistorySourceUi? = null,
@@ -213,9 +213,6 @@ internal fun ConversationPanePanel(
     showEdgeBorder: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
-    // 兼容上层接口保留的跳转参数；角色、工具与 Skills 统一收口到设置页。
-    @Suppress("UNUSED_VARIABLE")
-    val unusedEntries = activeModelLabel to (onOpenCharacters to (onOpenTools to (onOpenSkills to onOpenStats)))
     // state.conversations 已由 AgentAppState 按标题、预览与消息内容过滤。
     val query = state.searchQuery.trim()
     val isSearching = query.isNotBlank()
@@ -1275,16 +1272,32 @@ private fun PaneProjectRow(
     val colors = MiuixTheme.colorScheme
     val isDark = colors.surface.luminance() < 0.5f
     val hapticFeedback = LocalHapticFeedback.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
     val moreAnchor = rememberGlassPopupAnchor()
     var showMenu by remember { mutableStateOf(false) }
     var rowBounds by remember { mutableStateOf(Rect.Zero) }
     val showMoreButton = expanded || isActiveProject
     val selectedRowColor = if (isDark) Color.White.copy(alpha = 0.09f) else conversationPaneCardColor()
-    val targetBg = if (isDraftActive) selectedRowColor else Color.Transparent
-    val bg by animateColorAsState(
-        targetValue = targetBg,
-        animationSpec = tween(150),
-        label = "PaneProjectRowBg",
+    val highlightAlpha by animateFloatAsState(
+        targetValue = if (isDraftActive) 1f else 0f,
+        animationSpec = tween(140),
+        label = "PaneProjectRowHighlight",
+    )
+    val pressAlpha by animateFloatAsState(
+        targetValue = if (isPressed && enabled) {
+            if (isDark) 0.06f else 0.045f
+        } else {
+            0f
+        },
+        animationSpec = tween(durationMillis = if (isPressed) 60 else 90),
+        label = "PaneProjectRowPress",
+    )
+    val bg = resolvePaneRowBackground(
+        activeColor = selectedRowColor,
+        highlightAlpha = highlightAlpha,
+        pressColor = if (isDark) Color.White else Color.Black,
+        pressAlpha = if (isPressed || !isDraftActive) pressAlpha else 0f,
     )
     // 展开态下将文件夹标题 softly 降权，让下方缩进展开的子对话成为清晰焦点。
     val labelColor = when {
@@ -1314,6 +1327,8 @@ private fun PaneProjectRow(
                 .onGloballyPositioned { rowBounds = it.boundsInWindow() }
                 .squircleSurface(color = bg, cornerRadius = ConversationPanelMetrics.RowCornerRadius)
                 .combinedClickable(
+                    interactionSource = interactionSource,
+                    indication = null,
                     enabled = enabled,
                     onClick = onToggleExpand,
                     onLongClick = {
@@ -1559,22 +1574,41 @@ private fun ConversationHistoryRow(
     var showActionMenu by remember { mutableStateOf(false) }
     var rowBounds by remember { mutableStateOf(Rect.Zero) }
     val hapticFeedback = LocalHapticFeedback.current
+    val interactionSource = remember { MutableInteractionSource() }
+    val isPressed by interactionSource.collectIsPressedAsState()
     val moreAnchor = rememberGlassPopupAnchor()
     val colors = MiuixTheme.colorScheme
     val context = LocalContext.current
     val isDark = colors.surface.luminance() < 0.5f
     val selected = !selectionMode && isCurrentConversation
+    val isHighlighted = if (selectionMode) checked else selected
 
-    val selectedRowColor = if (isDark) Color.White.copy(alpha = 0.09f) else conversationPaneCardColor()
-    val targetBackground = when {
-        selectionMode && checked -> colors.primary.copy(alpha = if (isDark) 0.16f else 0.09f)
-        selected -> selectedRowColor
-        else -> Color.Transparent
+    // 同色相透明度过渡：避免浅色纯白块与 Color.Transparent（透明黑 #00000000）在 Oklab 插值时经由深灰/黑灰闪现。
+    val activeColor = when {
+        selectionMode -> colors.primary.copy(alpha = if (isDark) 0.16f else 0.09f)
+        isDark -> Color.White.copy(alpha = 0.09f)
+        else -> conversationPaneCardColor()
     }
-    val rowBackground by animateColorAsState(
-        targetValue = targetBackground,
-        animationSpec = tween(150),
-        label = "PaneRowBackground",
+    val highlightAlpha by animateFloatAsState(
+        targetValue = if (isHighlighted) 1f else 0f,
+        animationSpec = tween(140),
+        label = "PaneRowHighlight",
+    )
+    // 仅按住期间给出轻量按压态；松手切入选中态时立刻归零，避免 MiuixIndication 的 200ms 延迟释放暗层盖在纯白浮块上。
+    val pressAlpha by animateFloatAsState(
+        targetValue = if (isPressed) {
+            if (isDark) 0.06f else 0.045f
+        } else {
+            0f
+        },
+        animationSpec = tween(durationMillis = if (isPressed) 60 else 90),
+        label = "PaneRowPress",
+    )
+    val rowBackground = resolvePaneRowBackground(
+        activeColor = activeColor,
+        highlightAlpha = highlightAlpha,
+        pressColor = if (isDark) Color.White else Color.Black,
+        pressAlpha = if (isPressed || !selected) pressAlpha else 0f,
     )
     val rowModifier = Modifier.squircleSurface(
         color = rowBackground,
@@ -1603,6 +1637,8 @@ private fun ConversationHistoryRow(
                 .onGloballyPositioned { rowBounds = it.boundsInWindow() }
                 .then(rowModifier)
                 .combinedClickable(
+                    interactionSource = interactionSource,
+                    indication = null,
                     onClick = onClick,
                     onLongClick = if (selectionMode) {
                         null
@@ -1943,5 +1979,20 @@ private fun EmptyConversations(isSearching: Boolean) {
                 textAlign = TextAlign.Center,
             )
         }
+    }
+}
+
+internal fun resolvePaneRowBackground(
+    activeColor: Color,
+    highlightAlpha: Float,
+    pressColor: Color,
+    pressAlpha: Float,
+): Color {
+    val base = activeColor.copy(alpha = activeColor.alpha * highlightAlpha.coerceIn(0f, 1f))
+    val overlayAlpha = pressAlpha.coerceIn(0f, 1f)
+    return when {
+        overlayAlpha <= 0.001f -> base
+        base.alpha <= 0.001f -> pressColor.copy(alpha = overlayAlpha)
+        else -> pressColor.copy(alpha = overlayAlpha).compositeOver(base)
     }
 }

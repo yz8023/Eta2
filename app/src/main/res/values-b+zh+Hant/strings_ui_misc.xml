@@ -113,25 +113,46 @@
   <string name="provider_i18n_sign_out">登出</string>
   <string name="provider_i18n_no_browser">找不到可用的瀏覽器</string>
   <string name="provider_i18n_cannot_open_browser">無法開啟瀏覽器，請檢查系統設定</string>
-  <string name="provider_i18n_custom_headers">自訂請求標頭</string>
+  <string name="provider_i18n_custom_headers">額外請求標頭（選填）</string>
   <string name="provider_client_identity">用戶端身份</string>
-  <string name="provider_client_identity_compat_summary">僅加入 originator: codex_cli_rs，保留 Eta 預設 User-Agent（舊版相容模式）。</string>
+  <string name="provider_client_identity_compat_summary">相容舊版 Codex 設定；請求時自動補齊最新 Codex 標識與工作階段標頭。</string>
   <string name="provider_client_identity_generic_summary">不新增用戶端身分標頭，適用於大多數 OpenAI 相容中轉站（推薦）</string>
-  <string name="provider_client_identity_other_summary">模擬 %1$s 用戶端；僅在中轉站明確要求時選擇</string>
-  <string name="provider_client_identity_hint">一般中轉站保持「通用（推薦）」即可。Keyruo 等嚴格中轉站請選擇「Codex CLI」：使用 Responses API、最新版用戶端標識與串流請求。</string>
-  <string name="provider_client_identity_show_all">顯示全部 %1$d 個用戶端身分</string>
-  <string name="provider_client_identity_hide_all">收合用戶端身分清單</string>
-  <string name="provider_headers_identity_managed_hint">用戶端身分標頭由上方「用戶端身份」統一管理，不在這裡重複顯示。</string>
+  <string name="provider_client_identity_other_summary">自動套用 %1$s 所需的協定與請求標識；僅在中轉站明確要求時選擇</string>
+  <string name="provider_client_identity_hint">選取身份後會自動設定對應協定、用戶端標識與工作階段標頭；通常不用改下方額外請求標頭。一般中轉站選「通用」，Keyruo 等嚴格中轉站選「Codex CLI」。</string>
+  <string name="provider_headers_identity_managed_hint">上方用戶端身份已自動設定對應請求標頭；此處只新增服務商另外要求的標頭，通常留空即可。</string>
   <string name="provider_codex_compat_mode">Codex 相容模式</string>
   <string name="provider_codex_compat_summary">自動加入 originator: codex_cli_rs，用於只允許 Codex 用戶端的中轉站；介面類型請選擇 Responses API。</string>
   <string name="provider_i18n_headers_unset">未設定</string>
   <plurals name="provider_i18n_headers_count">
     <item quantity="other">已設定 %d 項</item>
   </plurals>
-  <string name="provider_i18n_headers_summary">認證與傳輸請求標頭由系統管理；用戶端身分請使用上方「用戶端身份」選項。</string>
+  <string name="provider_i18n_headers_summary">通常留空。用戶端身份已自動設定身份標頭；此處只填服務商另外要求的標頭。</string>
   <string name="provider_i18n_add_header">新增請求標頭</string>
   <string name="provider_i18n_header_name">名稱</string>
   <string name="provider_i18n_header_value">值</string>
+  <string name="provider_i18n_custom_body">自訂請求本文</string>
+  <string name="provider_i18n_custom_body_unset">未設定</string>
+  <string name="provider_i18n_custom_body_invalid_title">格式有誤</string>
+  <plurals name="provider_i18n_custom_body_count">
+    <item quantity="other">已設定 %d 個欄位</item>
+  </plurals>
+  <string name="provider_i18n_custom_body_summary">遞迴合併至請求 JSON 中；核心協議欄位由系統管理。</string>
+  <string name="provider_i18n_custom_body_model_summary">同名欄位會覆寫供應商設定；核心協議欄位由系統管理。</string>
+  <string name="provider_i18n_custom_body_hint">填寫合法 JSON 物件，例如 {\"thinking\": {\"type\": \"enabled\"}}。</string>
+  <string name="provider_i18n_custom_body_thinking_hint">包含思考參數：保持預設思考檔位時生效，關閉思考時自動忽略。</string>
+  <string name="provider_i18n_custom_body_thinking_disabled_hint">包含思考參數：請開啟上方「支援思考」並保持預設檔位，否則送出時會被忽略。</string>
+  <string name="provider_i18n_custom_body_format">格式化 JSON</string>
+  <string name="provider_i18n_custom_body_err_too_large">自訂請求本文不能超過 16 KB</string>
+  <string name="provider_i18n_custom_body_err_invalid_json">自訂請求本文不是合法的 JSON</string>
+  <string name="provider_i18n_custom_body_err_not_object">自訂請求本文必須是 JSON 物件（{...}）</string>
+  <string name="provider_i18n_custom_body_err_blank_key">自訂請求本文包含空欄位名稱</string>
+  <string name="provider_i18n_custom_body_err_protected_key">欄位「%1$s」由系統管理，不能自訂</string>
+  <string name="provider_i18n_model_section_basic">基礎資訊</string>
+  <string name="provider_i18n_model_section_thinking">思考能力</string>
+  <string name="provider_i18n_model_not_found">模型不存在</string>
+  <string name="provider_i18n_max_output_tokens_label">最大輸出長度（tokens，留空自動）</string>
+  <string name="provider_i18n_max_output_tokens_invalid">最大輸出長度必須是正整數</string>
+  <string name="provider_i18n_max_output_tokens_fallback">留空將沿用目錄預設最大輸出（%1$s tokens）</string>
   <string name="provider_i18n_gemini_platform">接入平台</string>
   <string name="provider_i18n_gemini_vertex_summary">標準 Vertex AI 接入（Gemini 4）</string>
   <string name="provider_i18n_gemini_ai_studio_summary">原生 Interactions API（AI Studio API Key）</string>
@@ -208,6 +229,7 @@
   <string name="subagent_i18n_step_thinking">思考</string>
   <string name="subagent_i18n_action_summarizing">正在整理彙報…</string>
   <string name="subagent_i18n_action_analyzing">正在分析結果…</string>
+  <string name="subagent_i18n_action_retrying">模型暫時無法使用，%1$d 秒後重試（%2$d/%3$d）…</string>
   <string name="subagent_i18n_action_failed">執行失敗</string>
 
   <!-- Work step outcome labels -->

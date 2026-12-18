@@ -4,6 +4,7 @@ import androidx.annotation.StringRes
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.imagegen.GeneratedImageActivityPayload
 import io.github.mangi.eta.agent.imagegen.ImageGenToolCatalog
+import io.github.mangi.eta.agent.mcp.McpCatalogTools
 import io.github.mangi.eta.agent.subagent.AgentSubagentToolCatalog
 import io.github.mangi.eta.agent.subagent.SubagentActivitySnapshot
 import io.github.mangi.eta.core.AppStrings
@@ -125,6 +126,11 @@ internal class AgentTraceFormatter {
             "skills_list_curated" -> AppStrings.get(R.string.trace_arg_skills_list_curated, "浏览精选技能")
             "skills_inspect_github" -> AppStrings.get(R.string.trace_arg_skills_inspect_github, "查看技能详情")
             "skills_install_from_github" -> AppStrings.get(R.string.trace_arg_skills_install_from_github, "安装技能")
+            McpCatalogTools.SEARCH_TOOL -> summarizeQueryArguments(
+                AppStrings.get(R.string.trace_arg_mcp_search_tools, "检索 MCP 工具"),
+                toolCall.argumentsJson,
+            )
+            McpCatalogTools.CALL_TOOL -> AppStrings.get(R.string.trace_arg_mcp_call_tool, "调用 MCP 工具")
             else -> {
                 val label = DEVICE_ACTION_LABELS[toolCall.name]?.resolve()
                     ?: AgentPhoneToolCatalog.entries.firstOrNull { it.name == toolCall.name }?.title
@@ -971,35 +977,53 @@ internal class AgentTraceFormatter {
 
     private fun String.browserActionLabel(): String = when (this) {
         "navigate" -> AppStrings.get(R.string.trace_browser_act_navigate, "打开网页")
+        "snapshot" -> AppStrings.get(R.string.trace_browser_act_snapshot, "扫描页面元素")
         "get_readable" -> AppStrings.get(R.string.trace_browser_act_get_readable, "提取正文")
         "get_text" -> AppStrings.get(R.string.trace_browser_act_get_text, "读取文本")
         "find_elements" -> AppStrings.get(R.string.trace_browser_act_find_elements, "查找元素")
         "click" -> AppStrings.get(R.string.trace_browser_act_click, "点击网页")
+        "fill" -> AppStrings.get(R.string.trace_browser_act_fill, "填写表单")
         "type" -> AppStrings.get(R.string.trace_browser_act_type, "输入内容")
+        "select_option" -> AppStrings.get(R.string.trace_browser_act_select_option, "选择下拉项")
+        "set_checked" -> AppStrings.get(R.string.trace_browser_act_set_checked, "切换勾选项")
+        "press_key" -> AppStrings.get(R.string.trace_browser_act_press_key, "发送按键")
         "scroll" -> AppStrings.get(R.string.trace_browser_act_scroll, "滚动网页")
+        "swipe" -> AppStrings.get(R.string.trace_browser_act_swipe, "滑动网页")
         "screenshot" -> AppStrings.get(R.string.trace_browser_act_screenshot, "网页截图")
         "get_page_info" -> AppStrings.get(R.string.trace_browser_act_get_page_info, "查看网页信息")
         "go_back" -> AppStrings.get(R.string.trace_browser_act_go_back, "网页后退")
         "go_forward" -> AppStrings.get(R.string.trace_browser_act_go_forward, "网页前进")
         "reload" -> AppStrings.get(R.string.trace_browser_act_reload, "刷新网页")
+        "wait_for" -> AppStrings.get(R.string.trace_browser_act_wait_for, "等待页面就绪")
         "wait_for_selector" -> AppStrings.get(R.string.trace_browser_act_wait_for_selector, "等待网页元素")
+        "handle_dialog" -> AppStrings.get(R.string.trace_browser_act_handle_dialog, "处理网页弹窗")
+        "set_viewport_mode" -> AppStrings.get(R.string.trace_browser_act_set_viewport_mode, "切换浏览视口")
         else -> AppStrings.get(R.string.trace_arg_browser_action, "浏览器操作")
     }
 
     private fun String.browserSuccessLabel(): String = when (this) {
         "navigate" -> AppStrings.get(R.string.trace_browser_res_navigate, "已打开")
+        "snapshot" -> AppStrings.get(R.string.trace_browser_res_snapshot, "已扫描页面")
         "get_readable" -> AppStrings.get(R.string.trace_browser_res_get_readable, "已提取正文")
         "get_text" -> AppStrings.get(R.string.trace_browser_res_get_text, "已读取文本")
         "find_elements" -> AppStrings.get(R.string.trace_browser_res_find_elements, "已找到元素")
         "click" -> AppStrings.get(R.string.trace_browser_res_click, "已点击网页")
+        "fill" -> AppStrings.get(R.string.trace_browser_res_fill, "已填写表单")
         "type" -> AppStrings.get(R.string.trace_browser_res_type, "已输入内容")
+        "select_option" -> AppStrings.get(R.string.trace_browser_res_select_option, "已选择选项")
+        "set_checked" -> AppStrings.get(R.string.trace_browser_res_set_checked, "已切换状态")
+        "press_key" -> AppStrings.get(R.string.trace_browser_res_press_key, "已发送按键")
         "scroll" -> AppStrings.get(R.string.trace_browser_res_scroll, "已滚动网页")
+        "swipe" -> AppStrings.get(R.string.trace_browser_res_swipe, "已滑动网页")
         "screenshot" -> AppStrings.get(R.string.trace_browser_res_screenshot, "已截图")
         "get_page_info" -> AppStrings.get(R.string.trace_browser_res_get_page_info, "已读取页面信息")
         "go_back" -> AppStrings.get(R.string.trace_browser_res_go_back, "已后退")
         "go_forward" -> AppStrings.get(R.string.trace_browser_res_go_forward, "已前进")
         "reload" -> AppStrings.get(R.string.trace_browser_res_reload, "已刷新")
+        "wait_for" -> AppStrings.get(R.string.trace_browser_res_wait_for, "条件已满足")
         "wait_for_selector" -> AppStrings.get(R.string.trace_browser_res_wait_for_selector, "已等到目标元素")
+        "handle_dialog" -> AppStrings.get(R.string.trace_browser_res_handle_dialog, "已处理弹窗")
+        "set_viewport_mode" -> AppStrings.get(R.string.trace_browser_res_set_viewport_mode, "已切换视口")
         else -> AppStrings.get(R.string.trace_res_browser_done, "浏览器操作完成")
     }
 

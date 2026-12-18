@@ -2,7 +2,7 @@
 
 Eta2 是 [Mangi-11/Eta](https://github.com/Mangi-11/Eta) 的增强分支，包名为 `io.github.mangi.eta2`，可与原版 Eta 同时安装。
 
-当前发布版本：[`v4.1.5-eta2`](https://github.com/yz8023/Eta2/releases/tag/v4.1.5-eta2)
+当前发布版本：[`v4.1.6-eta2`](https://github.com/yz8023/Eta2/releases/tag/v4.1.6-eta2)
 
 ## 主要改动
 
@@ -11,6 +11,7 @@ Eta2 是 [Mangi-11/Eta](https://github.com/Mangi-11/Eta) 的增强分支，包�
 - **Root/chroot 兼容**：Root 环境的 rootfs 由 root 解压，App 无权直接写入；REA 与 JADX 会先在 App 缓存中解压，再通过 su 复制到 `/opt/eta-rea`，PRoot 环境仍直接写入。
 - **Node 版本升级**：固定 Node 从 26.8.1 调整为 24.22.1，满足 REA 6.10.1 的版本要求；Debian 与 Alpine 都会自动安装（Alpine 使用 musl 构建），REA 启动时优先使用该版本。
 - **中转站客户端身份**：服务商设置中新增「客户端身份」预设，覆盖 Codex Desktop/TUI/VSCode/CLI、OpenCode、DeepSeek Harness、ZCode、pi、omp、Cursor、Cline、Roo Code、Kilo Code、Trae、GitHub Copilot、Grok CLI。选择后自动配置对应的 User-Agent、身份请求头与线协议（Responses / Chat Completions），并按会话生成 `session_id`、`x-opencode-session` 等动态请求头；适用于只允许特定编程客户端的中转站（例如 `api.keyruo.com`）。
+- **客户端身份与额外请求头**：身份选项一次性显示，不再折叠。选择身份会自动设置协议、User-Agent、身份请求头与会话头；「额外请求头」通常留空，只填服务商明确要求的其它字段。身份管理的请求头不会在编辑器中重复出现。
 - **Keyruo 等严格中转站**：Keyruo 从 2026-12-14 起只放行「最新官方 Codex 客户端」，`codex_cli_rs/0.150.x` 会返回 `403 client_not_allowed`。Eta2 的 Codex 身份使用 `0.178.0` 基线，并在后台向 npm registry 协商最新版本；「Codex CLI 兼容（旧版单请求头）」保存时仍只保留 `originator: codex_cli_rs`，请求时自动补齐最新版 User-Agent 与 `session_id`。
 - **剪贴板配置导入/导出**：数据备份页新增「复制服务商配置」和「粘贴导入服务商配置」，配置以 `ETA2CFG1.` 开头的字符串传输，包含服务商、模型与 API Key。
 - **原版 Eta 数据同步（Root）**：首次启动检测到 Root 时自动读取原版 Eta 的数据库并导入服务商/模型；没有 Root 时直接使用 Eta2 自己的配置。也可以在数据备份页手动触发「从原版 Eta 同步（Root）」。
@@ -30,6 +31,8 @@ Eta2 是 [Mangi-11/Eta](https://github.com/Mangi-11/Eta) 的增强分支，包�
 - **数据统计**：新增「数据统计」页，包含对话/消息/启动次数、52 周活跃热力图、按 7/30/90 天与全部范围的 Token 用量、趋势图、按模型与来源分布；用量按每次模型请求记录，删除会话不影响历史统计。
 - **Skill 多选标记**：输入框 Skills 按钮支持多选，点击只切换高亮；确认后以标记形式显示在输入框上方，不写入输入文本，发送时作为系统指令要求模型先读取对应 SKILL.md。
 - **跨应用读取修复**：统一 su 路径解析（兼容 Magisk/KernelSU/APatch），Root 请求会等待授权完成再扫描；Skills、Linux rootfs、历史数据库在已知目录为空时自动做有深度限制的兜底扫描。
+- **上游 Eta 4.0.2 同步**：包括更准确的上下文压缩与错误诊断、任务离开页面后继续运行、MCP OAuth 2.1/PKCE、大型 MCP 工具目录搜索、浏览器并排停靠和实时轨迹、模型输出长度覆写，以及 Linux 与 Skills 的可靠性修复。
+- **运行失败诊断**：OpenAI、Anthropic 与 Gemini 返回 HTTP 400 时显示筛选后的错误码和参数字段，帮助判断是模型、协议还是请求参数不兼容；不把可能回显用户输入的完整错误正文放到界面。
 
 ## 构建
 
@@ -49,7 +52,7 @@ Release 包（需要配置签名环境变量）：
 
 ## 同步上游更新
 
-当前基线：Eta `4.0.1`，上游提交 `437ffbd0c34a101f1dcfbee8e5e05de16d46d9d6`（见 `UPSTREAM_BASE`）。
+当前基线：Eta `4.0.2`，上游提交 `87a9f5c12b261abec1a9dddff6fe85f845bf3640`（见 `UPSTREAM_BASE`）。
 
 ```bash
 ./scripts/sync-upstream.sh

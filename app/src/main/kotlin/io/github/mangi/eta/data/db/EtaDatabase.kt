@@ -350,6 +350,10 @@ internal abstract class EtaDatabase : RoomDatabase() {
             createSubagentCleanup(database)
         }
 
+        internal val MIGRATION_36_37 = Migration(36, 37) { database ->
+            database.execSQL("ALTER TABLE provider_models ADD COLUMN max_output_tokens_override INTEGER")
+        }
+
         private fun createSubagentCleanup(database: androidx.sqlite.db.SupportSQLiteDatabase) {
             if (!hasTable(database, "subagent_sessions")) return
             database.execSQL(

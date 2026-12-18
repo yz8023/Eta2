@@ -62,6 +62,7 @@ import io.github.mangi.eta.ui.components.StatusSuccess
 import io.github.mangi.eta.ui.components.currentGlassOverlayBackdrop
 import io.github.mangi.eta.ui.components.rememberDraftTextFieldState
 import io.github.mangi.eta.ui.layout.horizontalCutoutPadding
+import io.github.mangi.eta.ui.navigation.AppRoute
 import io.github.mangi.eta.ui.navigation.NewProviderType
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
@@ -91,6 +92,7 @@ import androidx.compose.runtime.setValue
 internal fun ModelProviderDetailScreen(
     providerId: String? = null,
     newType: NewProviderType? = null,
+    onNavigate: (AppRoute) -> Unit = {},
     onBack: () -> Unit,
 ) {
     val scope = rememberCoroutineScope()
@@ -261,6 +263,7 @@ internal fun ModelProviderDetailScreen(
                             contentSidePadding = sidePadding,
                             contentTopPadding = topPadding,
                             listState = modelsListState,
+                            onNavigate = onNavigate,
                         )
                     }
                 }
@@ -285,6 +288,7 @@ private fun ProviderConfigTab(
 ) {
     val context = LocalContext.current
     var headersExpanded by rememberSaveable { mutableStateOf(false) }
+    var customBodyExpanded by rememberSaveable { mutableStateOf(false) }
     var status by remember { mutableStateOf<String?>(null) }
     var testStatus by remember { mutableStateOf<String?>(null) }
     var showDeleteDialog by remember { mutableStateOf(false) }
@@ -454,6 +458,13 @@ private fun ProviderConfigTab(
             expanded = headersExpanded,
             onExpandedChange = { headersExpanded = it },
             onHeadersChange = { onDraftChange(draft.copy(headers = it)) },
+        )
+
+        providerCustomBodyEditor(
+            customBodyJson = draft.customBodyJson,
+            expanded = customBodyExpanded,
+            onExpandedChange = { customBodyExpanded = it },
+            onCustomBodyJsonChange = { onDraftChange(draft.copy(customBodyJson = it)) },
         )
 
         item(key = "preferences_and_prompt") {

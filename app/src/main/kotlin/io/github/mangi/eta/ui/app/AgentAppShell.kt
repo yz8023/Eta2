@@ -40,6 +40,7 @@ import io.github.mangi.eta.data.repository.SpeechSettingsRepository
 import io.github.mangi.eta.ui.components.AdaptiveTopAppBar
 import io.github.mangi.eta.ui.components.AgentTopBarChatHeader
 import io.github.mangi.eta.ui.components.ChatImagePreviewHost
+import io.github.mangi.eta.ui.components.pane.ConversationPaneState
 import io.github.mangi.eta.ui.components.pane.ConversationSidePaneScaffold
 import io.github.mangi.eta.ui.components.LocalChatImagePreviewer
 import io.github.mangi.eta.ui.components.RoleplayChatUi
@@ -87,7 +88,6 @@ import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
-import io.github.mangi.eta.ui.state.displayName
 
 /**
  * Agent App 统一壳层。
@@ -102,10 +102,8 @@ internal fun AgentAppShell(
     currentRoute: AppRoute?,
     isCurrentRoute: Boolean,
     conversationPaneState: ConversationPaneUiState?,
-    isConversationPaneOpen: Boolean,
+    conversationPaneController: ConversationPaneState,
     onBack: () -> Unit,
-    onOpenConversationPane: () -> Unit,
-    onDismissConversationPane: () -> Unit,
     onSearchConversations: (String) -> Unit,
     onNewConversation: () -> Unit,
     onOpenTerminal: () -> Unit,
@@ -129,7 +127,6 @@ internal fun AgentAppShell(
     onOpenSkills: () -> Unit,
     onOpenStats: () -> Unit = {},
     onOpenScheduledTasks: () -> Unit = {},
-    onOpenCharacters: () -> Unit,
     onOpenPermissions: () -> Unit,
     onOpenSettings: () -> Unit,
     onOpenModelProviders: () -> Unit,
@@ -157,13 +154,18 @@ internal fun AgentAppShell(
     val isDockedMode = conversationPaneState != null &&
         currentRoute is AppRoute.Home &&
         rememberWindowWidthDp() >= DockedConversationPaneMinWidth
+    val paneScope = rememberCoroutineScope()
     val handleToggleConversationPane: () -> Unit = {
         if (isDockedMode && onToggleDockedPane != null) {
             onToggleDockedPane()
-        } else if (isConversationPaneOpen) {
-            onDismissConversationPane()
         } else {
-            onOpenConversationPane()
+            paneScope.launch {
+                if (conversationPaneController.isOpen || conversationPaneController.isRevealed) {
+                    conversationPaneController.close()
+                } else {
+                    conversationPaneController.open()
+                }
+            }
         }
     }
 
@@ -223,10 +225,8 @@ internal fun AgentAppShell(
         if (conversationPaneState != null && currentRoute is AppRoute.Home) {
             ConversationSidePaneScaffold(
                 state = conversationPaneState,
-                visible = isConversationPaneOpen,
+                paneState = conversationPaneController,
                 backHandlerEnabled = isCurrentRoute,
-                onOpen = onOpenConversationPane,
-                onDismiss = onDismissConversationPane,
                 onSearchChange = onSearchConversations,
                 onNewConversation = onNewConversation,
                 onConversationSelected = onSelectConversation,
@@ -251,7 +251,6 @@ internal fun AgentAppShell(
                 onOpenSkills = onOpenSkills,
                 onOpenStats = onOpenStats,
                 onOpenScheduledTasks = onOpenScheduledTasks,
-                onOpenCharacters = onOpenCharacters,
                 onOpenPermissions = onOpenPermissions,
                 externalHistorySources = externalHistorySources,
                 selectedExternalHistorySource = selectedExternalHistorySource,
@@ -259,7 +258,6 @@ internal fun AgentAppShell(
                 externalHistoryLoading = externalHistoryLoading,
                 onSelectExternalHistorySource = onSelectExternalHistorySource,
                 onOpenExternalConversation = onOpenExternalConversation,
-                activeModelLabel = homeModelPickerState?.selectedModel?.displayName,
                 hasPermissionAttention = hasPermissionAttention,
                 dockedExpanded = isDockedPaneExpanded,
                 onToggleDocked = onToggleDockedPane,
@@ -317,7 +315,7 @@ private fun AgentTopBar(
             onEditCurrentProject = onEditCurrentProject,
             selectedConversationId = selectedConversationId,
             onCopyConversationId = onCopyConversationId,
-        ) {
+        ) { topBarBackdrop ->
             AgentTopBarChatHeader(
                 conversationTitle = homeTitle,
                 character = homeCharacter,
@@ -325,6 +323,7 @@ private fun AgentTopBar(
                 isStreaming = isHomeStreaming,
                 onModelSelected = onHomeModelSelected,
                 onOpenCharacter = onOpenCharacter,
+                backdrop = topBarBackdrop,
             )
         }
         return
@@ -352,7 +351,7 @@ private fun HomeTopBar(
     onEditCurrentProject: (() -> Unit)? = null,
     selectedConversationId: String? = null,
     onCopyConversationId: (String) -> Unit = {},
-    centerContent: @Composable () -> Unit,
+    centerContent: @Composable (Backdrop?) -> Unit,
 ) {
     val surfaceColor = MiuixTheme.colorScheme.surface
     val horizontalCutoutSides = LocalHorizontalCutoutSides.current
@@ -423,7 +422,7 @@ private fun HomeTopBar(
                     .padding(horizontal = 8.dp),
                 contentAlignment = Alignment.Center,
             ) {
-                centerContent()
+                centerContent(buttonBackdrop)
             }
             TopBarOverflowMenu(
                 backdrop = buttonBackdrop,
@@ -613,5 +612,8 @@ private fun titleForRoute(route: AppRoute?): String = when (route) {
     is AppRoute.McpServerCalls -> stringResource(R.string.mcp_host_calls)
     is AppRoute.ModelProviderDetail -> stringResource(R.string.route_provider_details)
     is AppRoute.ModelProviderNew -> stringResource(R.string.route_new_provider)
+    is AppRoute.ModelEditor -> stringResource(
+        if (route.modelId.isNullOrBlank()) R.string.page_add_model_532a64 else R.string.page_edit_model_29e31e,
+    )
     null -> stringResource(R.string.app_name)
 }
