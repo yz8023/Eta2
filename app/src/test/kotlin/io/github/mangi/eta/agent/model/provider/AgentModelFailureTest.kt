@@ -75,7 +75,8 @@ class AgentModelFailureTest {
         assertFalse(failure.retryable)
         assertTrue(failure.message.orEmpty().contains("Codex CLI"))
         assertTrue(failure.message.orEmpty().contains("Responses"))
-        assertTrue(failure.message.orEmpty().contains("请升级客户端"))
+        assertTrue(failure.message.orEmpty().contains("code=client_not_allowed"))
+        assertFalse(failure.message.orEmpty().contains("请升级客户端"))
     }
 
     @Test
@@ -98,6 +99,7 @@ class AgentModelFailureTest {
             """{"code":"client_not_allowed","message":"client not allowed"}""",
         )
         assertEquals("CLIENT_NOT_ALLOWED", failure.code)
-        assertTrue(failure.message.orEmpty().contains("client not allowed"))
+        assertTrue(failure.message.orEmpty().contains("code=client_not_allowed"))
+        assertFalse(failure.message.orEmpty().contains("client not allowed"))
     }
 }

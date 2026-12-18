@@ -1378,7 +1378,9 @@ internal class AgentAppState(
 
     fun loadEarlierMessages() {
         val conversationId = selectedConversationId ?: return
-        if (historyPageJob?.isActive == true || !homeState.isConversationLoaded ||
+        if (historyLoadState == ConversationHistoryLoadState.Loading ||
+            historyPageJob?.isActive == true ||
+            !homeState.isConversationLoaded ||
             !homeState.hasEarlierMessages || homeState.messageEdit != null) return
         val snapshotStartIndex = homeState.messageStartIndex
         val hasRoleplay = homeState.roleplay != null

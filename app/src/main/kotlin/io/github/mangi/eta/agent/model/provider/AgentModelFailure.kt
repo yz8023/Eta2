@@ -120,16 +120,14 @@ internal class AgentModelFailure(
             accountStatusFailure(error)?.let { return it }
             val permanent = isPermanent(error, body)
             if (status == 400 && includeParameterDetails && !permanent) {
-                val details = ProviderParameterDiagnostics.describe(error)
-                    ?: providerDetail(error).takeIf(String::isNotBlank)
-                details?.let {
+                ProviderParameterDiagnostics.describe(error)?.let { details ->
                     return AgentModelFailure(
                         "HTTP_400",
                         false,
                         AppStrings.get(
                             R.string.model_err_http_400_details,
                             "模型请求参数无效（HTTP 400；%1\$s），请检查模型配置。",
-                            it,
+                            details,
                         ),
                     )
                 }
