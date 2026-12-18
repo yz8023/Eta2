@@ -118,7 +118,7 @@
   <string name="provider_client_identity_compat_summary">相容舊版 Codex 設定；請求時自動補齊最新 Codex 標識與工作階段標頭。</string>
   <string name="provider_client_identity_generic_summary">不新增用戶端身分標頭，適用於大多數 OpenAI 相容中轉站（推薦）</string>
   <string name="provider_client_identity_other_summary">自動套用 %1$s 所需的協定與請求標識；僅在中轉站明確要求時選擇</string>
-  <string name="provider_client_identity_hint">選取身份後會自動設定對應協定、用戶端標識與工作階段標頭；通常不用改下方額外請求標頭。一般中轉站選「通用」，Keyruo 等嚴格中轉站選「Codex CLI」。</string>
+  <string name="provider_client_identity_hint">選取身份後會自動設定協定、用戶端標識與工作階段標頭；通常不用改下方額外請求標頭。若個別模型另設介面類型，則優先使用該模型設定。一般中轉站選「通用」，Keyruo 等嚴格中轉站選「Codex CLI」。</string>
   <string name="provider_headers_identity_managed_hint">上方用戶端身份已自動設定對應請求標頭；此處只新增服務商另外要求的標頭，通常留空即可。</string>
   <string name="provider_codex_compat_mode">Codex 相容模式</string>
   <string name="provider_codex_compat_summary">自動加入 originator: codex_cli_rs，用於只允許 Codex 用戶端的中轉站；介面類型請選擇 Responses API。</string>

@@ -120,7 +120,7 @@
   <string name="provider_client_identity_compat_summary">Supports legacy Codex settings; the latest Codex identity and session headers are added when sending.</string>
   <string name="provider_client_identity_generic_summary">Sends no client identity headers; works with most OpenAI-compatible relays (recommended)</string>
   <string name="provider_client_identity_other_summary">Automatically applies the %1$s protocol and request markers; use only when the relay explicitly requires it</string>
-  <string name="provider_client_identity_hint">Selecting an identity sets its protocol, client markers and session headers automatically. Usually leave the additional headers below empty. Use Generic for ordinary relays and Codex CLI for strict relays such as Keyruo.</string>
+  <string name="provider_client_identity_hint">Selecting an identity sets its protocol, client markers and session headers automatically. Usually leave the additional headers below empty. A model-specific API mode takes precedence. Use Generic for ordinary relays and Codex CLI for strict relays such as Keyruo.</string>
   <string name="provider_headers_identity_managed_hint">The selected identity already sets its request headers. Add headers here only when the provider separately requires them; usually leave this empty.</string>
   <string name="provider_codex_compat_mode">Codex compatibility mode</string>
   <string name="provider_codex_compat_summary">Adds originator: codex_cli_rs for relays that only accept Codex clients. Use the Responses API.</string>

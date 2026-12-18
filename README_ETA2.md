@@ -11,7 +11,7 @@ Eta2 是 [Mangi-11/Eta](https://github.com/Mangi-11/Eta) 的增强分支，包�
 - **Root/chroot 兼容**：Root 环境的 rootfs 由 root 解压，App 无权直接写入；REA 与 JADX 会先在 App 缓存中解压，再通过 su 复制到 `/opt/eta-rea`，PRoot 环境仍直接写入。
 - **Node 版本升级**：固定 Node 从 26.8.1 调整为 24.22.1，满足 REA 6.10.1 的版本要求；Debian 与 Alpine 都会自动安装（Alpine 使用 musl 构建），REA 启动时优先使用该版本。
 - **中转站客户端身份**：服务商设置中新增「客户端身份」预设，覆盖 Codex Desktop/TUI/VSCode/CLI、OpenCode、DeepSeek Harness、ZCode、pi、omp、Cursor、Cline、Roo Code、Kilo Code、Trae、GitHub Copilot、Grok CLI。选择后自动配置对应的 User-Agent、身份请求头与线协议（Responses / Chat Completions），并按会话生成 `session_id`、`x-opencode-session` 等动态请求头；适用于只允许特定编程客户端的中转站（例如 `api.keyruo.com`）。
-- **客户端身份与额外请求头**：身份选项一次性显示，不再折叠。选择身份会自动设置协议、User-Agent、身份请求头与会话头；「额外请求头」通常留空，只填服务商明确要求的其它字段。身份管理的请求头不会在编辑器中重复出现。
+- **客户端身份与额外请求头**：身份选项一次性显示，不再折叠。选择身份会自动设置协议、User-Agent、身份请求头与会话头；「额外请求头」通常留空，只填服务商明确要求的其它字段。身份管理的请求头不会在编辑器中重复出现；若单个模型覆盖接口类型，则以模型设置优先。
 - **Keyruo 等严格中转站**：Keyruo 从 2026-12-14 起只放行「最新官方 Codex 客户端」，`codex_cli_rs/0.150.x` 会返回 `403 client_not_allowed`。Eta2 的 Codex 身份使用 `0.178.0` 基线，并在后台向 npm registry 协商最新版本；「Codex CLI 兼容（旧版单请求头）」保存时仍只保留 `originator: codex_cli_rs`，请求时自动补齐最新版 User-Agent 与 `session_id`。
 - **剪贴板配置导入/导出**：数据备份页新增「复制服务商配置」和「粘贴导入服务商配置」，配置以 `ETA2CFG1.` 开头的字符串传输，包含服务商、模型与 API Key。
 - **原版 Eta 数据同步（Root）**：首次启动检测到 Root 时自动读取原版 Eta 的数据库并导入服务商/模型；没有 Root 时直接使用 Eta2 自己的配置。也可以在数据备份页手动触发「从原版 Eta 同步（Root）」。
