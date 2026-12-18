@@ -1428,6 +1428,7 @@ internal fun AgentChatBottomBar(
                         onAttachFiles = onAttachFiles,
                         onAttachFolder = onAttachFolder,
                         onAttachFilePath = onAttachFilePath,
+                        onAttachApp = onAttachApp,
                         onRemoveFileReference = onRemoveFileReference,
                         onCancelMessageEdit = onCancelMessageEdit,
                         glassBackdrop = glassBackdrop,

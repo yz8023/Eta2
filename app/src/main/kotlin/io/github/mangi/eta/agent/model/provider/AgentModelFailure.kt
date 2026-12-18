@@ -317,6 +317,8 @@ internal class AgentModelFailure(
             } else {
                 "$message（$detail）"
             }
+        }
+
         private fun isPermanent(error: JSONObject?, body: String): Boolean {
             val code = error?.optString("code")?.trim()?.lowercase()
             val type = error?.optString("type")?.trim()?.lowercase()

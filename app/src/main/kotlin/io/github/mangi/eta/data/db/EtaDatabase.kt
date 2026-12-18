@@ -31,7 +31,7 @@ import androidx.room.migration.Migration
         SubagentSessionEntity::class,
         UsageRecordEntity::class,
     ],
-    version = 37,
+    version = 38,
     exportSchema = false,
 )
 internal abstract class EtaDatabase : RoomDatabase() {
@@ -105,6 +105,7 @@ internal abstract class EtaDatabase : RoomDatabase() {
             MIGRATION_34_35,
             MIGRATION_35_36,
             MIGRATION_36_37,
+            MIGRATION_37_38,
         ) }
 
         /** 打开独立命名的数据库副本，用于读取原版 Eta 数据等场景。 */
@@ -289,22 +290,8 @@ internal abstract class EtaDatabase : RoomDatabase() {
         }
 
         internal val MIGRATION_36_37 = Migration(36, 37) { database ->
-            database.execSQL(
-                "CREATE TABLE IF NOT EXISTS usage_record (" +
-                    "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
-                    "created_at INTEGER NOT NULL, " +
-                    "source TEXT NOT NULL, " +
-                    "provider_id TEXT, " +
-                    "model_id TEXT, " +
-                    "model_name TEXT, " +
-                    "conversation_id TEXT, " +
-                    "prompt_tokens INTEGER NOT NULL, " +
-                    "completion_tokens INTEGER NOT NULL, " +
-                    "cached_tokens INTEGER NOT NULL)"
-            )
-            database.execSQL(
-                "CREATE INDEX IF NOT EXISTS index_usage_record_created_at ON usage_record (created_at)"
-            )
+            createUsageRecordTable(database)
+            addMaxOutputTokensOverride(database)
         }
 
         internal val MIGRATION_35_36 = Migration(35, 36) { database ->
@@ -350,8 +337,48 @@ internal abstract class EtaDatabase : RoomDatabase() {
             createSubagentCleanup(database)
         }
 
-        internal val MIGRATION_36_37 = Migration(36, 37) { database ->
-            database.execSQL("ALTER TABLE provider_models ADD COLUMN max_output_tokens_override INTEGER")
+        internal val MIGRATION_37_38 = Migration(37, 38) { database ->
+            createUsageRecordTable(database)
+            addMaxOutputTokensOverride(database)
+        }
+
+        private fun createUsageRecordTable(database: androidx.sqlite.db.SupportSQLiteDatabase) {
+            database.execSQL(
+                "CREATE TABLE IF NOT EXISTS usage_record (" +
+                    "id INTEGER PRIMARY KEY AUTOINCREMENT NOT NULL, " +
+                    "created_at INTEGER NOT NULL, " +
+                    "source TEXT NOT NULL, " +
+                    "provider_id TEXT, " +
+                    "model_id TEXT, " +
+                    "model_name TEXT, " +
+                    "conversation_id TEXT, " +
+                    "prompt_tokens INTEGER NOT NULL, " +
+                    "completion_tokens INTEGER NOT NULL, " +
+                    "cached_tokens INTEGER NOT NULL)"
+            )
+            database.execSQL(
+                "CREATE INDEX IF NOT EXISTS index_usage_record_created_at ON usage_record (created_at)"
+            )
+        }
+
+        private fun addMaxOutputTokensOverride(database: androidx.sqlite.db.SupportSQLiteDatabase) {
+            if (!hasColumn(database, "provider_models", "max_output_tokens_override")) {
+                database.execSQL("ALTER TABLE provider_models ADD COLUMN max_output_tokens_override INTEGER")
+            }
+        }
+
+        private fun hasColumn(
+            database: androidx.sqlite.db.SupportSQLiteDatabase,
+            table: String,
+            column: String,
+        ): Boolean {
+            database.query("PRAGMA table_info($table)").use { cursor ->
+                val nameIndex = cursor.getColumnIndex("name")
+                while (cursor.moveToNext()) {
+                    if (cursor.getString(nameIndex) == column) return true
+                }
+            }
+            return false
         }
 
         private fun createSubagentCleanup(database: androidx.sqlite.db.SupportSQLiteDatabase) {

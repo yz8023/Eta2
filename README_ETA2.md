@@ -2,7 +2,7 @@
 
 Eta2 是 [Mangi-11/Eta](https://github.com/Mangi-11/Eta) 的增强分支，包名为 `io.github.mangi.eta2`，可与原版 Eta 同时安装。
 
-当前代码版本：`v4.1.6-eta2`；最近发布包为 [`v4.1.5-eta2`](https://github.com/yz8023/Eta2/releases/tag/v4.1.5-eta2)。
+当前发布版本：[`v4.1.6-eta2`](https://github.com/yz8023/Eta2/releases/tag/v4.1.6-eta2)
 
 ## 主要改动
 
