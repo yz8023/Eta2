@@ -1227,6 +1227,8 @@ fun AgentAppRoot(
                             is AgentHomeAction.SteerQueuedMessage -> { requestExecutionNotifications(); agentState.steerQueuedMessage(action.id) }
                             is AgentHomeAction.RecallQueuedMessage -> agentState.recallQueuedMessage(action.id, action.currentDraftText)
                             is AgentHomeAction.RemoveQueuedMessage -> agentState.removeQueuedMessage(action.id)
+                            is AgentHomeAction.AnswerUserQuestion ->
+                                agentState.answerUserQuestion(action.runId, action.questionId, action.optionId)
                             AgentHomeAction.StopRun -> agentState.stopCurrentRun()
                             is AgentHomeAction.ImageAttached -> agentState.attachImage(action.uri)
                             is AgentHomeAction.RemoveImage -> agentState.removePendingImage(action.id)

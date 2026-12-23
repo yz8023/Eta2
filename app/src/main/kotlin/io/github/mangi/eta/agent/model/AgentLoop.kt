@@ -677,17 +677,25 @@ internal class AgentLoop(
         }
 
         val outcomes = mutableListOf<ToolOutcome>()
+        val questionToolName = io.github.mangi.eta.agent.model.catalog.AgentUserQuestionToolCatalog.NAME
+        // Collect the user's decision before any sibling tool can perform a side effect.
+        val orderedCalls = if (toolCalls.any { it.name == questionToolName }) {
+            toolCalls.filter { it.name == questionToolName } +
+                toolCalls.filterNot { it.name == questionToolName }
+        } else {
+            toolCalls
+        }
         var index = 0
-        while (index < toolCalls.size) {
-            val current = toolCalls[index]
+        while (index < orderedCalls.size) {
+            val current = orderedCalls[index]
             if (current.name == AgentSubagentToolCatalog.TOOL_NAME && current.name in availableToolNames) {
                 val parallelBatch = mutableListOf<AgentModelClient.ToolCall>()
                 while (
-                    index < toolCalls.size &&
-                    toolCalls[index].name == AgentSubagentToolCatalog.TOOL_NAME &&
-                    toolCalls[index].name in availableToolNames
+                    index < orderedCalls.size &&
+                    orderedCalls[index].name == AgentSubagentToolCatalog.TOOL_NAME &&
+                    orderedCalls[index].name in availableToolNames
                 ) {
-                    parallelBatch += toolCalls[index].copy(round = round)
+                    parallelBatch += orderedCalls[index].copy(round = round)
                     index += 1
                 }
                 if (parallelBatch.size == 1) {
@@ -698,6 +706,19 @@ internal class AgentLoop(
             } else {
                 outcomes += executeTool(round, current.copy(round = round))
                 index += 1
+                if (current.name == questionToolName && index < orderedCalls.size) {
+                    // The model must see the choice and reconsider before issuing any action
+                    // that was generated in the same response as the question.
+                    outcomes += orderedCalls.drop(index).map { deferred ->
+                        rejectedToolOutcome(
+                            round = round,
+                            toolCall = deferred.copy(round = round),
+                            code = "USER_DECISION_REQUIRES_REEVALUATION",
+                            message = "用户选择已返回；当前批次的其余调用未执行。请先解释并遵守用户选择，再决定是否发起新的工具调用。",
+                        )
+                    }
+                    break
+                }
             }
         }
         return outcomes
@@ -781,37 +802,57 @@ internal class AgentLoop(
             )
         }
         val roundCall = if (toolCall.round == round) toolCall else toolCall.copy(round = round)
-        onEvent(
-            AgentEvent.ToolStarted(
-                round = round,
-                toolCallId = roundCall.id,
-                name = roundCall.name,
-                argsPreview = traceFormatter.summarizeArguments(roundCall),
-                command = traceFormatter.displayCommand(roundCall),
-            )
-        )
-
-        val toolStartMs = monotonicNowMs()
-        val result = try {
-            toolExecutor.execute(roundCall)
-        } catch (throwable: Exception) {
-            runController.throwIfCancelled()
-            AgentModelClient.ToolResult(
-                content = JSONObject()
-                    .put("ok", false)
-                    .put("code", "TOOL_ERROR")
-                    .put("message", throwable.message ?: throwable.javaClass.simpleName)
-                    .toString(),
-            )
+        val argsPreview = if (roundCall.name == io.github.mangi.eta.agent.model.catalog.AgentUserQuestionToolCatalog.NAME) {
+            runCatching {
+                io.github.mangi.eta.agent.model.catalog.AgentUserQuestionToolCatalog.preview(
+                    io.github.mangi.eta.agent.model.catalog.AgentUserQuestionToolCatalog.parse(roundCall),
+                )
+            }.getOrElse { """{"question":"用户选择请求参数无效","options":[]}""" }
+        } else {
+            traceFormatter.summarizeArguments(roundCall)
         }
-        turnMetrics.recordToolMs((monotonicNowMs() - toolStartMs).coerceAtLeast(0L))
-
-        emitToolFinished(round, roundCall, result)
-        val updatedUsage = turnMetrics.snapshot()
-        if (!updatedUsage.isEmpty) {
-            onEvent(AgentEvent.UsageReceived(round = round, usage = updatedUsage))
+        val userQuestion = if (roundCall.name == io.github.mangi.eta.agent.model.catalog.AgentUserQuestionToolCatalog.NAME) {
+            runCatching { io.github.mangi.eta.agent.model.catalog.AgentUserQuestionToolCatalog.parse(roundCall) }
+                .getOrNull()
+        } else {
+            null
         }
-        return ToolOutcome(roundCall, result)
+        userQuestion?.let { runController.prepareUserQuestion(it.requestId) }
+        try {
+            onEvent(
+                AgentEvent.ToolStarted(
+                    round = round,
+                    toolCallId = roundCall.id,
+                    name = roundCall.name,
+                    argsPreview = argsPreview,
+                    command = traceFormatter.displayCommand(roundCall),
+                )
+            )
+
+            val toolStartMs = monotonicNowMs()
+            val result = try {
+                toolExecutor.execute(roundCall)
+            } catch (throwable: Exception) {
+                runController.throwIfCancelled()
+                AgentModelClient.ToolResult(
+                    content = JSONObject()
+                        .put("ok", false)
+                        .put("code", "TOOL_ERROR")
+                        .put("message", throwable.message ?: throwable.javaClass.simpleName)
+                        .toString(),
+                )
+            }
+            turnMetrics.recordToolMs((monotonicNowMs() - toolStartMs).coerceAtLeast(0L))
+
+            emitToolFinished(round, roundCall, result)
+            val updatedUsage = turnMetrics.snapshot()
+            if (!updatedUsage.isEmpty) {
+                onEvent(AgentEvent.UsageReceived(round = round, usage = updatedUsage))
+            }
+            return ToolOutcome(roundCall, result)
+        } finally {
+            userQuestion?.let { runController.clearUserQuestion(it.requestId) }
+        }
     }
 
     private fun rejectedToolOutcome(

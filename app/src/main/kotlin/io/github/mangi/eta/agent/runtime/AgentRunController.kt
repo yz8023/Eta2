@@ -21,6 +21,8 @@ internal class AgentRunController {
     private val pauseCondition = lock.newCondition()
     private val steeringMessages = ArrayDeque<String>()
     private var acceptingSteering = true
+    private var activeUserQuestionId: String? = null
+    private var activeUserQuestionAnswer: String? = null
     @Volatile
     private var paused = false
 
@@ -32,6 +34,8 @@ internal class AgentRunController {
             cancelled = true
             acceptingSteering = false
             steeringMessages.clear()
+            activeUserQuestionId = null
+            activeUserQuestionAnswer = null
             paused = false
             pauseCondition.signalAll()
         }
@@ -67,6 +71,90 @@ internal class AgentRunController {
             acceptingSteering = false
             null
         }
+
+    /**
+     * Register before publishing the question card so a fast tap cannot race the waiter startup.
+     */
+    fun prepareUserQuestion(questionId: String) {
+        require(questionId.isNotBlank())
+        lock.withLock {
+            if (cancelled) throw AgentRunCancelledException()
+            if (activeUserQuestionId == questionId) return
+            check(activeUserQuestionId == null) { "Only one user question can wait in a run" }
+            activeUserQuestionId = questionId
+            activeUserQuestionAnswer = null
+        }
+    }
+
+    /**
+     * Ask-user tool waits inside the active run so the chosen answer returns to the same tool call.
+     * Timeout or cancellation never supplies an affirmative default.
+     */
+    fun awaitUserQuestion(questionId: String, timeoutMs: Long): String? {
+        require(questionId.isNotBlank())
+        val timeoutNanos = TimeUnit.MILLISECONDS.toNanos(timeoutMs.coerceAtLeast(1L))
+        val deadline = System.nanoTime() + timeoutNanos
+        return lock.withLock {
+            if (cancelled) throw AgentRunCancelledException()
+            if (activeUserQuestionId == null) {
+                activeUserQuestionId = questionId
+                activeUserQuestionAnswer = null
+            } else {
+                check(activeUserQuestionId == questionId) { "A different user question is already waiting" }
+            }
+            try {
+                while (
+                    !cancelled &&
+                    activeUserQuestionId == questionId &&
+                    activeUserQuestionAnswer == null
+                ) {
+                    val remainingNanos = deadline - System.nanoTime()
+                    if (remainingNanos <= 0L) return@withLock null
+                    try {
+                        pauseCondition.awaitNanos(remainingNanos)
+                    } catch (_: InterruptedException) {
+                        Thread.currentThread().interrupt()
+                        cancelled = true
+                    }
+                }
+                if (cancelled) throw AgentRunCancelledException()
+                activeUserQuestionAnswer
+            } finally {
+                if (activeUserQuestionId == questionId) {
+                    activeUserQuestionId = null
+                    activeUserQuestionAnswer = null
+                }
+            }
+        }
+    }
+
+    fun clearUserQuestion(questionId: String) {
+        if (questionId.isBlank()) return
+        lock.withLock {
+            if (activeUserQuestionId == questionId) {
+                activeUserQuestionId = null
+                activeUserQuestionAnswer = null
+                pauseCondition.signalAll()
+            }
+        }
+    }
+
+    fun answerUserQuestion(questionId: String, optionId: String): Boolean {
+        val answer = optionId.trim()
+        if (questionId.isBlank() || answer.isBlank() || answer.length > 128) return false
+        return lock.withLock {
+            if (
+                cancelled ||
+                activeUserQuestionId != questionId ||
+                activeUserQuestionAnswer != null
+            ) {
+                return@withLock false
+            }
+            activeUserQuestionAnswer = answer
+            pauseCondition.signalAll()
+            true
+        }
+    }
 
     val hasPendingSteering: Boolean
         get() = lock.withLock { steeringMessages.isNotEmpty() }

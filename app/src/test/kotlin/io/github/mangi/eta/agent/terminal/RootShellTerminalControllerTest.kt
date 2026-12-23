@@ -17,6 +17,34 @@ class RootShellTerminalControllerTest {
     val temporaryFolder = TemporaryFolder()
 
     @Test
+    fun initMountNamespaceRequiresAnAndroidRootOneShotCommand() {
+        val controller = RootShellTerminalController(NoopLogger, rootAvailable = { false })
+        try {
+            val open = JSONObject(
+                controller.executeTool(
+                    "terminal",
+                    JSONObject().put("action", "open").put("mount_namespace", "init"),
+                ),
+            )
+            assertEquals("INIT_NAMESPACE_REQUIRES_SINGLE_EXEC", open.getString("code"))
+
+            val userExec = JSONObject(
+                controller.executeTool(
+                    "terminal",
+                    JSONObject()
+                        .put("command", "id")
+                        .put("identity", "user")
+                        .put("mount_namespace", "init"),
+                ),
+            )
+            assertEquals("INIT_NAMESPACE_REQUIRES_ROOT", userExec.getString("code"))
+        } finally {
+            controller.closeAll()
+        }
+    }
+
+
+    @Test
     fun sessionExecKeepsShellEnvironment() {
         val controller = RootShellTerminalController(NoopLogger)
         try {

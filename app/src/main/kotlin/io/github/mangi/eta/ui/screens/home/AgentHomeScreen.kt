@@ -117,6 +117,9 @@ internal fun AgentHomeScreen(
                     onSuggestionClick = { prompt ->
                         onAction(AgentHomeAction.SubmitMessage(prompt))
                     },
+                    onAnswerUserQuestion = { runId, questionId, optionId ->
+                        onAction(AgentHomeAction.AnswerUserQuestion(runId, questionId, optionId))
+                    },
                     onRunTraceClick = { onAction(AgentHomeAction.ExpandRunTrace) },
                     onOpenBrowser = { onAction(AgentHomeAction.OpenBrowser) },
                     onBrowserCompanionVisibilityChanged = onBrowserCompanionVisibilityChanged,

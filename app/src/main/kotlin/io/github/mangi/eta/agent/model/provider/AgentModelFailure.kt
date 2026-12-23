@@ -40,6 +40,7 @@ internal class AgentModelFailure(
             "server_error", "internal_server_error", "internal_error", "api_error",
             "provider_unavailable", "service_unavailable", "service_unavailable_error", "upstream_unavailable",
             "upstream_error", "upstream_stream_read_error", "bad_gateway", "gateway_timeout",
+            "upstream_http2_stream_error",
             "request_timeout", "timeout",
             "gateway_concurrency_limit", "concurrency_limit",
             "resource_exhausted", "unavailable", "internal", "deadline_exceeded", "aborted",

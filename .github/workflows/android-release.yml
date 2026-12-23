@@ -126,8 +126,20 @@ jobs:
               exit 1
             fi
           fi
+          release_zip="app/build/outputs/apk/release/Eta2-${GITHUB_REF_NAME}-release.zip"
+          package_dir="$RUNNER_TEMP/eta2-release-package"
+          mkdir -p "$package_dir"
+          release_apk_name="$(basename "${release_apks[0]}")"
+          cp "${release_apks[0]}" README_ETA2.md CHANGELOG_ETA2.md "$package_dir/"
+          (
+            cd "$package_dir"
+            sha256sum "$release_apk_name" > SHA256SUMS.txt
+            zip -q -9 "$GITHUB_WORKSPACE/$release_zip" \
+              "$release_apk_name" README_ETA2.md CHANGELOG_ETA2.md SHA256SUMS.txt
+          )
           echo "debug_path=${debug_apks[0]}" >> "$GITHUB_OUTPUT"
           echo "release_path=${release_apks[0]}" >> "$GITHUB_OUTPUT"
+          echo "release_zip_path=$release_zip" >> "$GITHUB_OUTPUT"
 
       - name: 上传 Debug APK
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
@@ -141,6 +153,14 @@ jobs:
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
         with:
           path: ${{ steps.apk.outputs.release_path }}
+          archive: false
+          if-no-files-found: error
+          retention-days: 14
+
+      - name: 上传 Release ZIP
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          path: ${{ steps.apk.outputs.release_zip_path }}
           archive: false
           if-no-files-found: error
           retention-days: 14
@@ -165,13 +185,20 @@ jobs:
           name: Eta2-${{ github.ref_name }}.apk
           path: ${{ runner.temp }}/release
 
+      - name: 下载 Release ZIP
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          name: Eta2-${{ github.ref_name }}-release.zip
+          path: ${{ runner.temp }}/release
+
       # 只建草稿：草稿不会出现在 releases/latest，App 内更新检查要等维护者手动发布后才可见
       - name: 创建 Release 草稿
         env:
           GH_TOKEN: ${{ github.token }}
           APK_PATH: ${{ runner.temp }}/release/Eta2-${{ github.ref_name }}.apk
+          ZIP_PATH: ${{ runner.temp }}/release/Eta2-${{ github.ref_name }}-release.zip
         run: >-
-          gh release create "$GITHUB_REF_NAME" "$APK_PATH"
+          gh release create "$GITHUB_REF_NAME" "$APK_PATH" "$ZIP_PATH"
           --repo "$GITHUB_REPOSITORY"
           --draft
           --verify-tag

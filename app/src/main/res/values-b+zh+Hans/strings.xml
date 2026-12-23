@@ -509,6 +509,11 @@
   <string name="tool_status_running">执行中</string>
   <string name="tool_status_success">已完成</string>
   <string name="tool_status_failed">失败</string>
+  <string name="agent_user_question_title">需要你选择</string>
+  <string name="agent_user_question_waiting">等待你选择</string>
+  <string name="agent_user_question_submitted">已提交选择，正在继续任务</string>
+  <string name="agent_user_question_unavailable">此选择请求已结束</string>
+  <string name="agent_user_question_submit_failed">选择未能提交，任务可能已结束</string>
   <string name="tool_browser_loading">正在加载 · %1$d%%</string>
   <string name="tool_browser_preview">页面预览</string>
   <plurals name="work_processing_step">

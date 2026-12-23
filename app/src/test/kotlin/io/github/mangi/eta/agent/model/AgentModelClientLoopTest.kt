@@ -4,6 +4,7 @@ import io.github.mangi.eta.agent.device.RootAccessState
 import io.github.mangi.eta.agent.device.RootAccessStatus
 import io.github.mangi.eta.agent.model.catalog.AgentToolCatalog
 import io.github.mangi.eta.agent.model.catalog.AgentToolSchema
+import io.github.mangi.eta.agent.model.catalog.AgentUserQuestionToolCatalog
 import io.github.mangi.eta.agent.model.format.AgentTraceFormatter
 import io.github.mangi.eta.agent.model.provider.AgentModelClient
 import io.github.mangi.eta.agent.model.provider.AgentModelExecutionException
@@ -35,6 +36,91 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AgentModelClientLoopTest {
+    @Test
+    fun userChoiceIsCollectedBeforeSiblingToolsAndSiblingActionsMustBeReissued() {
+        val controller = AgentRunController()
+        val events = mutableListOf<AgentEvent>()
+        val executed = mutableListOf<String>()
+        var sideEffects = 0
+        val sideEffectTool = JSONObject()
+            .put("type", "function")
+            .put(
+                "function",
+                JSONObject()
+                    .put("name", "write_data")
+                    .put("description", "测试用写入工具")
+                    .put(
+                        "parameters",
+                        JSONObject()
+                            .put("type", "object")
+                            .put("properties", JSONObject())
+                            .put("additionalProperties", false),
+                    ),
+            )
+        val additionalTools = JSONArray()
+            .put(AgentUserQuestionToolCatalog.schema())
+            .put(sideEffectTool)
+        val provider = ScriptedProvider(
+            assistant(
+                finishReason = "tool_calls",
+                toolCalls = listOf(
+                    toolCall("write-1", "write_data", "{}"),
+                    toolCall(
+                        "ask-1",
+                        AgentUserQuestionToolCatalog.NAME,
+                        """{"question":"是否写入数据？","options":[{"id":"allow","label":"允许"},{"id":"deny","label":"拒绝"}]}""",
+                    ),
+                ),
+            ),
+            { request, _ ->
+                val toolResults = request.messages.filterIsInstance<AgentMessage.ToolResult>()
+                assertEquals(2, toolResults.size)
+                assertTrue(request.messages.toString().contains("USER_DECISION_REQUIRES_REEVALUATION"))
+                assertTrue(request.messages.toString().contains(""""choice_id":"deny""""))
+                assistant(content = "已按拒绝处理，没有写入数据。", finishReason = "stop")
+            },
+        )
+
+        val result = AgentModelClient.complete(
+            config = modelConfig(),
+            prompt = "准备写入数据",
+            additionalTools = additionalTools,
+            runController = controller,
+            provider = provider,
+            toolExecutor = AgentModelClient.ToolExecutor { call ->
+                executed += call.name
+                if (call.name == AgentUserQuestionToolCatalog.NAME) {
+                    val question = AgentUserQuestionToolCatalog.parse(call)
+                    val selectedId = controller.awaitUserQuestion(question.requestId, 1_000L)
+                    val selected = question.options.first { it.id == selectedId }
+                    AgentModelClient.ToolResult(
+                        AgentUserQuestionToolCatalog.answerResult(question, selected),
+                    )
+                } else {
+                    sideEffects += 1
+                    AgentModelClient.ToolResult("""{"ok":true}""")
+                }
+            },
+            onEvent = { event ->
+                events += event
+                if (event is AgentEvent.ToolStarted &&
+                    event.name == AgentUserQuestionToolCatalog.NAME
+                ) {
+                    // Simulate a user tapping as soon as the card appears.
+                    assertTrue(controller.answerUserQuestion(event.toolCallId, "deny"))
+                }
+            },
+        )
+
+        assertEquals("已按拒绝处理，没有写入数据。", result.content)
+        assertEquals(listOf(AgentUserQuestionToolCatalog.NAME), executed)
+        assertEquals(0, sideEffects)
+        assertTrue(
+            events.filterIsInstance<AgentEvent.ToolFinished>()
+                .any { it.toolCallId == "write-1" && it.success == false },
+        )
+    }
+
     @Test
     fun localWebToolsAttachDeduplicatedSourcesToFinalAnswer() {
         val events = mutableListOf<AgentEvent>()

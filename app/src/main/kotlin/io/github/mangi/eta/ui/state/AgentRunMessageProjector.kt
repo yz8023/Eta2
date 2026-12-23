@@ -321,15 +321,19 @@ internal class AgentRunMessageProjector(
         event: AgentEvent.ModelRetryScheduled,
         messages: List<AgentChatMessageUi>,
     ): List<AgentChatMessageUi> {
-        val finalized = finalizeTextRound(
-            runId, event.round, finalizeThinkingRound(runId, event.round, messages),
-        )
+        // A failed provider attempt is not a completed assistant answer. Keeping its streamed
+        // fragments makes a retry look like the model repeated the whole response.
+        thinkingStartedAt.keys.removeAll { isThinkingMessageForRound(it, runId, event.round) }
+        val withoutFailedAttempt = messages.filterNot { message ->
+            (message is AgentMessageUi && isAssistantMessageForRound(message.id, runId, event.round)) ||
+                (message is ThinkingMessageUi && isThinkingMessageForRound(message.id, runId, event.round))
+        }
         val notice = SystemNoticeMessageUi(
             id = "assistant-$runId-retry-${event.round}",
             code = SystemNoticeCode.ModelRetry,
             detail = event.displayMessage,
         )
-        return finalized.filterNot { it.id == notice.id } + notice
+        return withoutFailedAttempt.filterNot { it.id == notice.id } + notice
     }
 
     fun startAssistantBlock(

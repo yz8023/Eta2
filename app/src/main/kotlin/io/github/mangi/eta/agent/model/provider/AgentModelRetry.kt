@@ -70,7 +70,7 @@ internal class AgentModelRetry(
                 )
                 waitBeforeRetry(controller, delayMs)
                 controller.throwIfCancelled()
-                // 展示保留失败尝试，模型上下文与最终思考摘要只接纳成功尝试。
+                // 重试提示保留，失败尝试的半截正文由 UI 丢弃；模型上下文只接纳成功尝试。
                 discardAttemptReasoning()
                 round += 1
             }

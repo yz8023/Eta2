@@ -97,23 +97,34 @@ internal class RootShellTerminalController(
         else -> errorJson("UNKNOWN_TOOL", "未知终端工具：$name")
     }
 
-    private fun terminal(args: JSONObject): String = when (args.optString("action", "exec").lowercase()) {
-        "open" -> openSession(
-            identity = args.optString("identity"),
-            cwd = args.optString("cwd").ifBlank { null },
-            environment = args.optString("environment", "android"),
-        )
-        "exec" -> execInTerminal(
-            command = args.requiredText("command"),
-            cwd = args.optString("cwd").ifBlank { null },
-            timeoutMs = args.optInt("timeout_ms", 30_000),
-            identity = args.optString("identity"),
-            environment = args.optString("environment", "android"),
-            mergeStderr = args.optBoolean("merge_stderr", false),
-            sessionId = args.optString("session_id").ifBlank { null },
-        )
-        "close" -> closeTerminal(args.optString("session_id"))
-        else -> errorJson("UNSUPPORTED_TERMINAL_ACTION", "terminal action 仅支持 exec/open/close")
+    private fun terminal(args: JSONObject): String {
+        val action = args.optString("action", "exec").lowercase()
+        val mountNamespace = args.optString("mount_namespace", "app").trim().lowercase()
+        if (mountNamespace !in setOf("app", "init")) {
+            return errorJson("INVALID_MOUNT_NAMESPACE", "mount_namespace 仅支持 app/init")
+        }
+        if (mountNamespace == "init" && action != "exec") {
+            return errorJson("INIT_NAMESPACE_REQUIRES_SINGLE_EXEC", "init mount namespace 仅支持单次 terminal exec")
+        }
+        return when (action) {
+            "open" -> openSession(
+                identity = args.optString("identity"),
+                cwd = args.optString("cwd").ifBlank { null },
+                environment = args.optString("environment", "android"),
+            )
+            "exec" -> execInTerminal(
+                command = args.requiredText("command"),
+                cwd = args.optString("cwd").ifBlank { null },
+                timeoutMs = args.optInt("timeout_ms", 30_000),
+                identity = args.optString("identity"),
+                environment = args.optString("environment", "android"),
+                mergeStderr = args.optBoolean("merge_stderr", false),
+                sessionId = args.optString("session_id").ifBlank { null },
+                mountNamespace = mountNamespace,
+            )
+            "close" -> closeTerminal(args.optString("session_id"))
+            else -> errorJson("UNSUPPORTED_TERMINAL_ACTION", "terminal action 仅支持 exec/open/close")
+        }
     }
 
     private fun terminalJob(args: JSONObject): String {
@@ -228,6 +239,7 @@ internal class RootShellTerminalController(
         environment: String,
         mergeStderr: Boolean,
         sessionId: String?,
+        mountNamespace: String,
     ): String {
         val session = sessionId?.takeIf { it.isNotBlank() }?.let { id ->
             synchronized(sessions) { sessions[id] }
@@ -235,6 +247,14 @@ internal class RootShellTerminalController(
         }
         val effectiveEnvironment = session?.environment ?: normalizeEnvironment(environment)
         val effectiveIdentity = session?.identity ?: normalizeIdentity(identity.ifBlank { defaultIdentity(effectiveEnvironment) })
+        if (mountNamespace == "init" && session != null) {
+            return errorJson("INIT_NAMESPACE_REQUIRES_SINGLE_EXEC", "init mount namespace 不支持 terminal session")
+        }
+        if (mountNamespace == "init" &&
+            (effectiveEnvironment != TerminalEnvironment.ANDROID || effectiveIdentity != "root")
+        ) {
+            return errorJson("INIT_NAMESPACE_REQUIRES_ROOT", "init mount namespace 仅支持 Android Root 身份")
+        }
         environmentPreflight(effectiveIdentity, effectiveEnvironment, session?.rootfsPath ?: rootfsPathFor(effectiveEnvironment))?.let { return it }
         if (session != null) {
             return execInSession(
@@ -252,6 +272,7 @@ internal class RootShellTerminalController(
             identity = effectiveIdentity,
             environment = effectiveEnvironment,
             mergeStderr = mergeStderr,
+            initMountNamespace = mountNamespace == "init",
         )
     }
 
@@ -564,6 +585,7 @@ internal class RootShellTerminalController(
         identity: String,
         environment: TerminalEnvironment,
         mergeStderr: Boolean,
+        initMountNamespace: Boolean = false,
     ): String {
         val trimmed = command.trim()
         if (trimmed.isBlank()) return errorJson("INVALID_ARGUMENT", "command 不能为空")
@@ -579,6 +601,7 @@ internal class RootShellTerminalController(
             command = fullCommand,
             timeoutSeconds = timeout.toLong(),
             environment = environment,
+            initMountNamespace = initMountNamespace,
         )
         val outcome = when (result.exitCode) {
             0 -> "succeeded"
@@ -800,6 +823,7 @@ internal class RootShellTerminalController(
         command: String,
         timeoutSeconds: Long,
         environment: TerminalEnvironment,
+        initMountNamespace: Boolean = false,
     ): ShellTextResult {
         val result = runProcess(
             identity = identity,
@@ -808,6 +832,7 @@ internal class RootShellTerminalController(
             stdin = null,
             environment = environment,
             maxOutputBytes = MAX_COMMAND_OUTPUT_BYTES,
+            initMountNamespace = initMountNamespace,
         )
         return ShellTextResult(
             exitCode = result.exitCode,
@@ -825,6 +850,7 @@ internal class RootShellTerminalController(
         stdin: ByteArray?,
         environment: TerminalEnvironment,
         maxOutputBytes: Int = Int.MAX_VALUE,
+        initMountNamespace: Boolean = false,
     ): OneShotShellResult =
         runOneShotShell(
             processSupervisor = processSupervisor,
@@ -836,6 +862,7 @@ internal class RootShellTerminalController(
             linuxRootfsPath = rootfsPathFor(environment),
             linuxSharedMounts = sharedMountsFor(environment),
             maxOutputBytes = maxOutputBytes,
+            initMountNamespace = initMountNamespace,
         )
 
     private fun String.truncateForJson(): String =

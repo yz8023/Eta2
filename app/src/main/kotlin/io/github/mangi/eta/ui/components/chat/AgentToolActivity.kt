@@ -32,10 +32,12 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalClipboardManager
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.AnnotatedString
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
@@ -72,6 +74,8 @@ import io.github.mangi.eta.ui.components.StatusRunning
 import io.github.mangi.eta.ui.components.StatusSuccess
 import io.github.mangi.eta.ui.components.color
 import io.github.mangi.eta.ui.components.iconForTool
+import io.github.mangi.eta.agent.model.catalog.AgentUserQuestionToolCatalog
+import org.json.JSONObject
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 
@@ -85,7 +89,12 @@ internal fun ToolActivityInline(
     showBrowserShortcut: Boolean,
     modifier: Modifier = Modifier,
     compact: Boolean = false,
+    onAnswerUserQuestion: (String, String, String) -> Unit = { _, _, _ -> },
 ) {
+    if (message.toolName == AgentUserQuestionToolCatalog.NAME) {
+        UserQuestionToolCard(message, onAnswerUserQuestion, modifier)
+        return
+    }
     if (compact) {
         ToolActivityRow(message, onOpenBrowser, showBrowserShortcut, modifier)
         return
@@ -98,6 +107,129 @@ internal fun ToolActivityInline(
             connectTop = false,
         ) {
             ToolActivityRow(message, onOpenBrowser, showBrowserShortcut)
+        }
+    }
+}
+
+@Composable
+private fun UserQuestionToolCard(
+    message: ToolActivityMessageUi,
+    onAnswer: (runId: String, questionId: String, optionId: String) -> Unit,
+    modifier: Modifier = Modifier,
+) {
+    val request = remember(message.argumentsSummary) {
+        runCatching {
+            val payload = JSONObject(message.argumentsSummary)
+            val options = payload.optJSONArray("options") ?: return@runCatching null
+            if (payload.optString("question").isBlank() || options.length() !in 2..4) return@runCatching null
+            val parsedOptions = (0 until options.length()).mapNotNull { index ->
+                options.optJSONObject(index)?.let { option ->
+                    option.optString("id").takeIf(String::isNotBlank)?.let { id ->
+                        AgentUserQuestionToolCatalog.Option(
+                            id = id,
+                            label = option.optString("label"),
+                            description = option.optString("description"),
+                        )
+                    }
+                }
+            }
+            if (parsedOptions.size != options.length()) return@runCatching null
+            AgentUserQuestionToolCatalog.Request(
+                requestId = payload.optString("request_id"),
+                question = payload.optString("question"),
+                options = parsedOptions,
+            )
+        }.getOrNull()
+    }
+    var submitted by rememberSaveable(message.id) { mutableStateOf(false) }
+    val waiting = message.status == ToolActivityStatusUi.Running && !submitted
+    val runId = remember(message.id) { message.id.substringBefore("-tool-") }
+    val isDark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
+    val cardColor = MiuixTheme.colorScheme.surfaceContainer
+
+    Box(modifier = modifier.padding(horizontal = 20.dp, vertical = 4.dp)) {
+        WorkTimelineNode(
+            icon = iconForTool(message.toolName),
+            tone = message.status.nodeTone(),
+            isLast = true,
+            connectTop = false,
+        ) {
+            Column(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(18.dp))
+                    .background(cardColor)
+                    .squircleBorder(
+                        width = 0.5.dp,
+                        color = MiuixTheme.colorScheme.outline.copy(alpha = if (isDark) 0.2f else 0.3f),
+                        cornerRadius = 18.dp,
+                    )
+                    .padding(horizontal = 14.dp, vertical = 12.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.agent_user_question_title),
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = MiuixTheme.colorScheme.primary,
+                )
+                Spacer(Modifier.height(6.dp))
+                Text(
+                    text = request?.question ?: message.argumentsSummary,
+                    style = MiuixTheme.textStyles.body2,
+                    color = MiuixTheme.colorScheme.onSurface,
+                )
+                if (request != null && waiting) {
+                    Spacer(Modifier.height(8.dp))
+                    request.options.forEach { option ->
+                        Column(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .clip(RoundedCornerShape(12.dp))
+                                .background(MiuixTheme.colorScheme.surfaceVariant.copy(alpha = 0.58f))
+                                .clickable(
+                                    enabled = request.requestId.isNotBlank(),
+                                    role = Role.Button,
+                                ) {
+                                    submitted = true
+                                    onAnswer(runId, request.requestId, option.id)
+                                }
+                                .padding(horizontal = 12.dp, vertical = 10.dp),
+                        ) {
+                            Text(
+                                text = option.label,
+                                style = MiuixTheme.textStyles.body2,
+                                color = MiuixTheme.colorScheme.onSurface,
+                            )
+                            if (option.description.isNotBlank()) {
+                                Spacer(Modifier.height(2.dp))
+                                Text(
+                                    text = option.description,
+                                    style = MiuixTheme.textStyles.footnote2,
+                                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                )
+                            }
+                        }
+                        Spacer(Modifier.height(6.dp))
+                    }
+                } else {
+                    Spacer(Modifier.height(6.dp))
+                    Text(
+                        text = when {
+                            submitted || message.status == ToolActivityStatusUi.Success ->
+                                stringResource(R.string.agent_user_question_submitted)
+                            message.status == ToolActivityStatusUi.Running ->
+                                stringResource(R.string.agent_user_question_waiting)
+                            else -> message.outcomeLine().orEmpty()
+                                .ifBlank { stringResource(R.string.agent_user_question_unavailable) }
+                        },
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = when (message.status) {
+                            ToolActivityStatusUi.Failed -> StatusError
+                            ToolActivityStatusUi.Success -> StatusSuccess
+                            else -> MiuixTheme.colorScheme.onSurfaceVariantSummary
+                        },
+                    )
+                }
+            }
         }
     }
 }

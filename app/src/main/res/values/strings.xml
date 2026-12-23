@@ -503,6 +503,11 @@
   <string name="tool_status_running">Running</string>
   <string name="tool_status_success">Completed</string>
   <string name="tool_status_failed">Failed</string>
+  <string name="agent_user_question_title">Your choice is needed</string>
+  <string name="agent_user_question_waiting">Waiting for your choice</string>
+  <string name="agent_user_question_submitted">Choice submitted; continuing the task</string>
+  <string name="agent_user_question_unavailable">This choice request is no longer active</string>
+  <string name="agent_user_question_submit_failed">Could not submit that choice; the run may have ended</string>
   <string name="tool_browser_loading">Loading · %1$d%%</string>
   <string name="tool_browser_preview">Page preview</string>
   <plurals name="work_processing_step">

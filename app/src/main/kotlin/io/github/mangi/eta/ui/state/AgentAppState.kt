@@ -77,6 +77,8 @@ import io.github.mangi.eta.ui.model.ProjectSummaryUi
 import io.github.mangi.eta.ui.model.QueuedMessageUi
 import io.github.mangi.eta.ui.model.SystemNoticeCode
 import io.github.mangi.eta.ui.model.SystemNoticeMessageUi
+import io.github.mangi.eta.ui.model.ToolActivityMessageUi
+import io.github.mangi.eta.ui.model.ToolActivityStatusUi
 import io.github.mangi.eta.ui.model.UserMessageUi
 import java.io.InputStream
 import java.io.OutputStream
@@ -2042,15 +2044,37 @@ internal class AgentAppState(
             "并严格按技能说明执行；除非用户明确要求，不要调用未标记的 Skill。"
     }
 
-    /** 长按发送键：输入为空时重新发送上一条用户消息，开启新一轮对话。 */
+    /** 长按发送键：完成轮次重开；失败或中断时基于已保存的工具轨迹继续。 */
     fun continueLastTurn() {
         if (!homeState.isConversationLoaded || homeState.isStreaming || homeState.isCompacting) return
         if (homeState.input.isNotBlank() || homeState.messageEdit != null) return
-        val lastUserMessage = homeState.messages.lastOrNull { it is UserMessageUi } as? UserMessageUi ?: return
-        val prompt = lastUserMessage.content.trim()
-        if (prompt.isBlank()) return
+        val prompt = AgentLastTurnContinuation.prompt(homeState.messages) ?: return
         homeState = homeState.copy(input = prompt)
         sendCurrentMessage()
+    }
+
+    fun answerUserQuestion(runId: String, questionId: String, optionId: String) {
+        if (
+            runId.isBlank() ||
+            questionId.isBlank() ||
+            optionId.isBlank() ||
+            runStore.activeRunId(selectedConversationId) != runId
+        ) {
+            return
+        }
+        scope.launch(Dispatchers.IO) {
+            when (AgentRuntimeClient(appContext, AndroidAgentLogger).answerUserQuestion(runId, questionId, optionId)) {
+                is AgentRuntimeClient.SteerOutcome.Accepted -> Unit
+                AgentRuntimeClient.SteerOutcome.Rejected,
+                AgentRuntimeClient.SteerOutcome.Unavailable -> withContext(Dispatchers.Main) {
+                    Toast.makeText(
+                        appContext,
+                        appContext.getString(R.string.agent_user_question_submit_failed),
+                        Toast.LENGTH_SHORT,
+                    ).show()
+                }
+            }
+        }
     }
 
     fun steerQueuedMessage(id: String) {

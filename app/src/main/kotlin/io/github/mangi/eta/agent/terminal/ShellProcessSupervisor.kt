@@ -55,6 +55,7 @@ internal class ShellProcessSupervisor(
         pty: Boolean = false,
         ptyCols: Int = DEFAULT_PTY_COLS,
         ptyRows: Int = DEFAULT_PTY_ROWS,
+        initMountNamespace: Boolean = false,
     ): Process? {
         if (isClosing) return null
         require(identity == "root" || identity == "user") { "identity 仅支持 root/user" }
@@ -89,7 +90,11 @@ internal class ShellProcessSupervisor(
         }
         val process = runCatching {
             val builder = if (identity == "root") {
-                ProcessBuilder("su", "-c", launcher)
+                ProcessBuilder(
+                    "su",
+                    "-c",
+                    if (initMountNamespace) initMountNamespaceLauncher(launcher) else launcher,
+                )
             } else {
                 ProcessBuilder("sh", "-c", launcher)
             }
@@ -575,6 +580,17 @@ internal class ShellProcessSupervisor(
     )
 }
 
+internal fun initMountNamespaceLauncher(launcher: String): String {
+    val quotedLauncher = shellQuote(launcher)
+    return "if su --mount-master -c 'exit 0' >/dev/null 2>&1; then " +
+        "exec su --mount-master -c $quotedLauncher; " +
+        "elif command -v nsenter >/dev/null 2>&1; then " +
+        "exec nsenter -t 1 -m -- /system/bin/sh -c $quotedLauncher; " +
+        "elif /system/bin/toybox nsenter --help >/dev/null 2>&1; then " +
+        "exec /system/bin/toybox nsenter -t 1 -m -- /system/bin/sh -c $quotedLauncher; " +
+        "else echo ETA_INIT_MOUNT_NAMESPACE_UNAVAILABLE >&2; exit 126; fi"
+}
+
 internal data class ShellProcessOwnership(val pid: Long, val token: String, val isolatedGroup: Boolean)
 
 /** 写入托管进程环境块的归属标记；巡检与停止前用它防止 PID 复用误杀。 */
@@ -611,6 +627,7 @@ internal fun runOneShotShell(
     linuxRootfsPath: String? = null,
     linuxSharedMounts: List<SharedFolderMount> = emptyList(),
     maxOutputBytes: Int = Int.MAX_VALUE,
+    initMountNamespace: Boolean = false,
 ): OneShotShellResult {
     val process = processSupervisor.startShellProcess(
         identity = identity,
@@ -619,6 +636,7 @@ internal fun runOneShotShell(
         environment = environment,
         linuxRootfsPath = linuxRootfsPath,
         linuxSharedMounts = linuxSharedMounts,
+        initMountNamespace = initMountNamespace,
     ) ?: return OneShotShellResult(
         if (processSupervisor.isClosing) -3 else -1,
         ByteArray(0),

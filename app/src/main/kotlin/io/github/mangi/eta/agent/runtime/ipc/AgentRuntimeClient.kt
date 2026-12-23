@@ -176,9 +176,15 @@ internal class AgentRuntimeClient(
         }
     }
 
-    fun steerRun(runId: String, text: String): SteerOutcome {
+    fun steerRun(runId: String, text: String): SteerOutcome =
+        requestSteer(runId = runId, text = text, questionId = null)
+
+    fun answerUserQuestion(runId: String, questionId: String, optionId: String): SteerOutcome =
+        requestSteer(runId = runId, text = optionId, questionId = questionId)
+
+    private fun requestSteer(runId: String, text: String, questionId: String?): SteerOutcome {
         val trimmed = text.trim()
-        if (runId.isBlank() || trimmed.isBlank()) return SteerOutcome.Rejected
+        if (runId.isBlank() || trimmed.isBlank() || questionId?.isBlank() == true) return SteerOutcome.Rejected
         val responseLatch = CountDownLatch(1)
         val acceptedRef = AtomicReference<Boolean?>(null)
         val indexRef = AtomicReference(0)
@@ -198,7 +204,11 @@ internal class AgentRuntimeClient(
             lease.binder.linkToDeath(deathRecipient, 0)
             val msg = Message.obtain(null, AgentRuntimeWire.MSG_STEER)
             msg.replyTo = clientMessenger
-            msg.data = AgentRuntimeWire.steerBundle(runId, trimmed, context.cacheDir)
+            msg.data = if (questionId == null) {
+                AgentRuntimeWire.steerBundle(runId, trimmed, context.cacheDir)
+            } else {
+                AgentRuntimeWire.userQuestionAnswerBundle(runId, questionId, trimmed)
+            }
             AgentWireText.send(lease.messenger, msg)
             if (!responseLatch.await(RESPONSE_TIMEOUT_SECONDS, TimeUnit.SECONDS)) {
                 SteerOutcome.Unavailable

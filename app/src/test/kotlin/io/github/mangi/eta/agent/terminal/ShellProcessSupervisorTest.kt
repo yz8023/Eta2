@@ -45,6 +45,17 @@ class ShellProcessSupervisorTest {
     }
 
     @Test
+    fun initMountNamespaceLauncherUsesRootMountMasterOrNsenterFallback() {
+        val launcher = initMountNamespaceLauncher("printf '%s' 'value'")
+
+        assertTrue(launcher.contains("su --mount-master"))
+        assertTrue(launcher.contains("nsenter -t 1 -m"))
+        assertTrue(launcher.contains("/system/bin/toybox nsenter"))
+        assertTrue(launcher.contains(shellQuote("printf '%s' 'value'")))
+        assertTrue(launcher.contains("ETA_INIT_MOUNT_NAMESPACE_UNAVAILABLE"))
+    }
+
+    @Test
     fun linuxPayloadKeepsShellQuotesAndMountsPrivateExchangeDirectory() {
         val supervisor = ShellProcessSupervisor()
 

@@ -623,7 +623,19 @@ class AgentContextCompactionTest {
             includeHistoryTool = AgentRuntimeRunExecutor.supportsHistoryTool(AgentRuntimeWire.OP_COMPACT),
             includeCharacterMemoryTools = false,
         )
+        val interactiveQuestionTools = AgentRuntimeRunExecutor.buildRunTools(
+            mcpTools = JSONArray(),
+            subagentAllowed = false,
+            includeHistoryTool = false,
+            includeCharacterMemoryTools = false,
+            includeUserQuestionTool = true,
+        )
         assertEquals(chatAdditionalTools.toString(), compactAdditionalTools.toString())
+        assertTrue(interactiveQuestionTools.toString().contains("ask_user"))
+        assertFalse(
+            io.github.mangi.eta.agent.model.catalog.AgentUserQuestionToolCatalog
+                .withoutTool(interactiveQuestionTools).toString().contains("ask_user"),
+        )
 
         val capturedRequests = mutableListOf<ProviderRequest>()
         val recordingProvider = provider { request, _ ->

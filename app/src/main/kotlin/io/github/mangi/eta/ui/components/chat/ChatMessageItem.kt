@@ -282,6 +282,7 @@ internal fun ChatMessageItem(
     onRegenerateMessage: (String) -> Unit = {},
     onBranchMessage: (String) -> Unit = {},
     onSelectReplyCandidate: (String, Int) -> Unit = { _, _ -> },
+    onAnswerUserQuestion: (String, String, String) -> Unit = { _, _, _ -> },
     onEditGeneratedImage: ((String) -> Unit)? = null,
 ) {
     when (message) {
@@ -369,6 +370,7 @@ internal fun ChatMessageItem(
                 showBrowserShortcut = showBrowserShortcut,
                 modifier = modifier,
                 compact = compact,
+                onAnswerUserQuestion = onAnswerUserQuestion,
             )
         }
         is ToolSummaryMessageUi -> ToolSummaryInline(message = message, modifier = modifier, compact = compact)

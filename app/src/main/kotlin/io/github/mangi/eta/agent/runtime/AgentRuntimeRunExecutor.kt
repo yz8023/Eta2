@@ -406,6 +406,8 @@ internal class AgentRuntimeRunExecutor(
                 includeScheduledSelfRunTools = scheduledRunContext != null,
                 includeImageGenTool = imageGenEnabled,
                 includeReaTools = reaToolsEnabled,
+                includeUserQuestionTool = request.operation == AgentRuntimeWire.OP_CHAT &&
+                    request.handoff?.source == AgentRuntimeWire.AGENT_UI_HANDOFF_SOURCE,
             )
             val scheduledToolFilter: ((JSONArray) -> JSONArray)? =
                 if (scheduledRunContext != null && !scheduledRunContext.capabilities.guiTools) {
@@ -517,7 +519,9 @@ internal class AgentRuntimeRunExecutor(
                 roleplayContext = roleplayContext,
                 extraSystemContext = extraSystemContext,
                 deviceProfile = deviceProfile,
-                additionalToolsProvider = { JSONArray(runTools.toString()) },
+                additionalToolsProvider = {
+                    io.github.mangi.eta.agent.model.catalog.AgentUserQuestionToolCatalog.withoutTool(runTools)
+                },
                 parentToolFilter = scheduledToolFilter,
                 forkHistoryProvider = { forkHistoryProviderRef.get().invoke() },
                 executionContext = executor.terminalExecutionContext,
@@ -532,7 +536,33 @@ internal class AgentRuntimeRunExecutor(
                 },
             )
             val runToolExecutor = AgentModelClient.ToolExecutor { call ->
-                if (call.name in ImageGenToolCatalog.names) {
+                if (call.name == io.github.mangi.eta.agent.model.catalog.AgentUserQuestionToolCatalog.NAME) {
+                    runCatching {
+                        val question = io.github.mangi.eta.agent.model.catalog.AgentUserQuestionToolCatalog.parse(call)
+                        val selectedId = runController.awaitUserQuestion(
+                            questionId = question.requestId,
+                            timeoutMs = USER_QUESTION_TIMEOUT_MS,
+                        )
+                        val selectedOption = selectedId?.let { id ->
+                            question.options.firstOrNull { it.id == id }
+                        }
+                        AgentModelClient.ToolResult(
+                            selectedOption?.let {
+                                io.github.mangi.eta.agent.model.catalog.AgentUserQuestionToolCatalog
+                                    .answerResult(question, it)
+                            } ?: io.github.mangi.eta.agent.model.catalog.AgentUserQuestionToolCatalog.timeoutResult(),
+                        )
+                    }.getOrElse { throwable ->
+                        if (runController.isCancelled) throw throwable
+                        AgentModelClient.ToolResult(
+                            JSONObject()
+                                .put("ok", false)
+                                .put("code", "INVALID_USER_QUESTION")
+                                .put("message", throwable.message ?: "用户选择请求无效")
+                                .toString(),
+                        )
+                    }
+                } else if (call.name in ImageGenToolCatalog.names) {
                     if (!Prefs.isToolEnabled(call.name)) {
                         AgentModelClient.ToolResult(
                             JSONObject()
@@ -796,6 +826,8 @@ internal class AgentRuntimeRunExecutor(
     }
 
     companion object {
+        private const val USER_QUESTION_TIMEOUT_MS = 10 * 60 * 1000L
+
         internal fun supportsHistoryTool(operation: String): Boolean =
             operation == AgentRuntimeWire.OP_CHAT || operation == AgentRuntimeWire.OP_COMPACT
 
@@ -809,7 +841,11 @@ internal class AgentRuntimeRunExecutor(
             includeScheduledSelfRunTools: Boolean = false,
             includeImageGenTool: Boolean = false,
             includeReaTools: Boolean = false,
+            includeUserQuestionTool: Boolean = false,
         ): JSONArray = JSONArray(mcpTools.toString()).also { tools ->
+            if (includeUserQuestionTool) {
+                tools.put(io.github.mangi.eta.agent.model.catalog.AgentUserQuestionToolCatalog.schema())
+            }
             if (includeReaTools) {
                 io.github.mangi.eta.agent.mcp.rea.ReaToolCatalog.appendTo(tools)
             }

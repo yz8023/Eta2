@@ -17,6 +17,25 @@ import org.junit.Test
 
 class AgentPromptBuilderTest {
     @Test
+    fun interactiveRunUsesScopedQuestionToolAndContinuesHistoryPagination() {
+        val prompt = AgentPromptBuilder.buildSystemMessages(
+            config = modelConfig("", terminalTools = true, browserTools = false),
+            skillContext = SkillContext.EMPTY,
+            memoryContext = AgentMemoryContext.DISABLED,
+            rootAvailable = true,
+            visibleToolNames = setOf(
+                io.github.mangi.eta.agent.model.catalog.AgentUserQuestionToolCatalog.NAME,
+                io.github.mangi.eta.agent.model.catalog.AgentConversationToolCatalog.READ_HISTORY,
+            ),
+        ).systemContents().joinToString("\n")
+
+        assertTrue(prompt.contains("必须调用 ask_user"))
+        assertTrue(prompt.contains("不得重复询问"))
+        assertTrue(prompt.contains("沿 next_message_index/next_offset"))
+        assertTrue(prompt.contains("不扩展到列表外的操作"))
+    }
+
+    @Test
     fun rootPromptOnlyDependsOnGrantSoTransientProbeStatesKeepThePrefixStable() {
         fun prompt(state: RootAccessState) = AgentPromptBuilder.buildSystemMessages(
             config = modelConfig("", terminalTools = true, browserTools = false),
@@ -58,6 +77,7 @@ class AgentPromptBuilderTest {
         assertTrue(terminal.contains("terminal_job"))
         assertTrue(terminal.contains("terminal_daemon"))
         assertTrue(terminal.contains("environment=\"linux\""))
+        assertTrue(terminal.contains("mount_namespace=\"init\""))
         assertTrue(terminal.contains("bind mount 同一文件夹"))
         assertTrue(terminal.contains("禁止重复复制搬运"))
         assertFalse(terminal.contains("async=true"))

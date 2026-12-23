@@ -2,7 +2,7 @@
 
 Eta2 是 [Mangi-11/Eta](https://github.com/Mangi-11/Eta) 的增强分支，包名为 `io.github.mangi.eta2`，可与原版 Eta 同时安装。
 
-当前发布版本：[`v4.1.6-eta2`](https://github.com/yz8023/Eta2/releases/tag/v4.1.6-eta2)
+当前发布版本：[`v4.1.7-eta2`](https://github.com/yz8023/Eta2/releases/tag/v4.1.7-eta2)
 
 ## 主要改动
 
@@ -20,7 +20,10 @@ Eta2 是 [Mangi-11/Eta](https://github.com/Mangi-11/Eta) 的增强分支，包�
 - **跨应用历史与 Linux 环境导入**：历史记录来源支持 AiCode、AiVerse、Rikkahub 的数据库；Linux 环境导入支持 `files/rootfs`、`files/rootfs_*`、`files/runtime/rootfs` 等常见 rootfs 位置，并自动识别 Alpine/Debian。
 - **对话 ID 续聊**：历史对话长按菜单可「复制对话 ID」；在任意对话输入 `@<对话ID>` 可直接打开该对话，`@<对话ID> 你的消息` 会留在当前对话，由 `conversation_history` 工具按分页读取被引用对话，避免整段历史占用上下文。
 - **新建续聊**：历史对话长按「新建续聊」，会立即创建一条新对话（标题为「续聊：原对话」）并自动发送「@对话ID 请读取该对话并继续上次的任务」，由 `conversation_history` 读取旧会话后继续执行，省去复制 ID、新建对话、粘贴 ID、手动发送的全部步骤。
-- **长按继续新一轮**：输入框为空且不在生成时，长按发送按钮会重新发送上一条用户消息，开启新一轮对话。
+- **续聊中断恢复**：引用对话时会在本轮自动跟完必要历史分页；长按继续遇到失败或中断会利用已保存的工具结果从断点继续，完整结束的轮次仍重新发送上一条用户消息。
+- **结构化用户选择**：需要批准或补充关键范围时，Eta 显示允许、拒绝、修改范围等可点选选项，选择后回到当前运行继续；超时按未授权处理。
+- **上游断流恢复**：HTTP/2 SSE 上游流错误进入有限次数自动重试，失败尝试的半截回复会丢弃，避免重试时重复显示。
+- **Android Root 挂载命名空间**：`terminal` 单次执行可选择 `mount_namespace="init"` 访问 PID 1 全局挂载视图，适用于 Eta App 的 Root 命名空间看不到的系统应用路径。
 - **熄屏保活**：设置中新增「熄屏保活」开关（默认开启）。对话运行期间持有部分唤醒锁，降低熄屏后任务被系统中断的概率；任务结束或服务销毁时自动释放。
 - **从其他 AI 应用导入 Skills**：Skills 页面会自动扫描已安装应用中的 `SKILL.md`（需 Root 读取 `/data/data/*/files`），支持 AiCode、AiVerse、Rikkahub、dsh-Go 等常见目录结构，按应用分组并显示应用图标和技能数量；也可以输入包名手动扫描。导入后的 Skills 可直接使用，无需重新配置。
 - **内置 Skills 包**：内置 48 个 Skills（原包 46 个 + 原有 2 个），覆盖 Android 开发、逆向、Frida、IDA、Flutter、Unity、渗透测试等方向，并为每个技能补充中文说明与 Eta2 适配提示。原包中的「参考」含越狱式提示词，未内置。

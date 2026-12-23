@@ -932,6 +932,15 @@ class AgentRuntimeWireTest {
         assertEquals("run-steer", AgentRuntimeWire.runIdFromBundle(requestBundle))
         assertEquals("改用另一种实现", AgentRuntimeWire.steerTextFromBundle(requestBundle))
 
+        val questionBundle = AgentRuntimeWire.userQuestionAnswerBundle(
+            runId = "run-question",
+            questionId = "call-question-1",
+            optionId = "approve",
+        )
+        assertEquals("run-question", AgentRuntimeWire.runIdFromBundle(questionBundle))
+        assertEquals("call-question-1", AgentRuntimeWire.userQuestionIdFromBundle(questionBundle))
+        assertEquals("approve", AgentRuntimeWire.steerTextFromBundle(questionBundle))
+
         val acceptedBundle = AgentRuntimeWire.steerResponseBundle("run-steer", accepted = true, supplementIndex = 3)
         assertEquals("run-steer", AgentRuntimeWire.runIdFromBundle(acceptedBundle))
         assertEquals(true, AgentRuntimeWire.steerAcceptedFromBundle(acceptedBundle))

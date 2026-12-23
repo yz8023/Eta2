@@ -155,6 +155,84 @@ class AgentRunControllerTest {
     }
 
     @Test
+    fun userQuestionWaitReturnsOnlyTheMatchingFirstChoice() {
+        val controller = AgentRunController()
+        val result = AtomicReference<String?>()
+        val finished = CountDownLatch(1)
+        val worker = thread(name = "controller-user-question-test") {
+            try {
+                result.set(controller.awaitUserQuestion("question-1", 2_000L))
+            } finally {
+                finished.countDown()
+            }
+        }
+
+        try {
+            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(1)
+            var accepted = false
+            while (!accepted && System.nanoTime() < deadline) {
+                accepted = controller.answerUserQuestion("question-1", "approve")
+                if (!accepted) Thread.sleep(5)
+            }
+            assertTrue(accepted)
+            assertFalse(controller.answerUserQuestion("question-1", "deny"))
+            assertTrue(finished.await(1, TimeUnit.SECONDS))
+            assertEquals("approve", result.get())
+        } finally {
+            controller.cancel()
+            worker.join(1_000)
+        }
+    }
+
+    @Test
+    fun preparedUserQuestionAcceptsAnAnswerBeforeTheWaiterStarts() {
+        val controller = AgentRunController()
+        controller.prepareUserQuestion("question-fast-tap")
+
+        assertTrue(controller.answerUserQuestion("question-fast-tap", "approve"))
+        assertEquals("approve", controller.awaitUserQuestion("question-fast-tap", 100L))
+        assertFalse(controller.answerUserQuestion("question-fast-tap", "deny"))
+    }
+
+    @Test
+    fun userQuestionTimeoutDoesNotCreateAnAnswer() {
+        val controller = AgentRunController()
+
+        assertNull(controller.awaitUserQuestion("question-timeout", 10L))
+        assertFalse(controller.answerUserQuestion("question-timeout", "approve"))
+    }
+
+    @Test
+    fun cancellationWakesAWaitingUserQuestion() {
+        val controller = AgentRunController()
+        val entered = CountDownLatch(1)
+        val finished = CountDownLatch(1)
+        val failure = AtomicReference<Throwable?>()
+        val worker = thread(name = "controller-user-question-cancel-test") {
+            try {
+                entered.countDown()
+                controller.awaitUserQuestion("question-cancel", 60_000L)
+            } catch (error: Throwable) {
+                failure.set(error)
+            } finally {
+                finished.countDown()
+            }
+        }
+
+        try {
+            assertTrue(entered.await(1, TimeUnit.SECONDS))
+            Thread.sleep(20)
+            assertFalse(controller.answerUserQuestion("wrong-question", "approve"))
+            controller.cancel()
+            assertTrue(finished.await(1, TimeUnit.SECONDS))
+            assertTrue(failure.get() is AgentRunCancelledException)
+        } finally {
+            controller.cancel()
+            worker.join(1_000)
+        }
+    }
+
+    @Test
     fun cancelWhilePausedWakesWorkerWithCancellation() {
         val controller = AgentRunController()
         val entered = CountDownLatch(1)

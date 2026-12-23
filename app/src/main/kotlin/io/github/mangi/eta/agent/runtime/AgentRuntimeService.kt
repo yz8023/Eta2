@@ -911,8 +911,10 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
             return
         }
         var runId = ""
+        var questionId = ""
         val text = try {
             runId = AgentRuntimeWire.runIdFromBundle(data)
+            questionId = AgentRuntimeWire.userQuestionIdFromBundle(data)
             AgentRuntimeWire.steerTextFromBundle(data).trim()
         } catch (throwable: Throwable) {
             AndroidAgentLogger.warnThrottled("runtime_invalid_steer_request") {
@@ -923,6 +925,12 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
             AgentWireText.close(data)
         }
         val run = runId.takeIf(String::isNotBlank)?.let(runs::get)
+        if (questionId.isNotBlank()) {
+            val accepted = run?.session?.controller?.answerUserQuestion(questionId, text) == true
+            if (accepted) AndroidAgentLogger.info("Agent runtime accepted a user question choice")
+            sendSteerResponse(runId, replyTo, accepted)
+            return
+        }
         val event = if (run != null && text.isNotBlank()) run.supplement(text) else null
         if (run == null || event == null) {
             sendSteerResponse(runId, replyTo, accepted = false)

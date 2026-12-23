@@ -33,6 +33,7 @@ sealed interface AgentHomeAction {
     data class RegenerateMessage(val id: String) : AgentHomeAction
     data class BranchConversation(val conversationId: String, val messageId: String) : AgentHomeAction
     data class SelectReplyCandidate(val id: String, val index: Int) : AgentHomeAction
+    data class AnswerUserQuestion(val runId: String, val questionId: String, val optionId: String) : AgentHomeAction
     data object OpenTools : AgentHomeAction
     data object OpenSkills : AgentHomeAction
     data object OpenPermissions : AgentHomeAction

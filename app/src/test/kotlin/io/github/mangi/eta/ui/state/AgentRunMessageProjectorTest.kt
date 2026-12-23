@@ -88,18 +88,20 @@ class AgentRunMessageProjectorTest {
     }
 
     @Test
-    fun retryKeepsFailedAttemptSeparateAndReplayClearsItsNotice() {
+    fun retryDropsFailedPartialAnswerAndReplayClearsItsNotice() {
         val projector = AgentRunMessageProjector { 1_000L }
         val partial = projector.appendTextDelta("retry-run", 2, 0, "半截", emptyList())
         val event = AgentEvent.ModelRetryScheduled(2, 1, 3, 2_000, "MODEL_TIMEOUT")
         val retrying = projector.scheduleModelRetry("retry-run", event, partial)
+        assertTrue(retrying.none { it is AgentMessageUi || it is ThinkingMessageUi })
         assertEquals(-1, AgentRunMessageProjector.resultTargetIndex("retry-run", retrying))
         assertEquals("assistant-retry-run-3-result", AgentRunMessageProjector.resultFallbackId("retry-run", retrying))
         val repeated = projector.scheduleModelRetry("retry-run", event, retrying)
         assertEquals(retrying, repeated)
-        val resumed = projector.appendTextDelta("retry-run", 3, 0, "完整回答", retrying)
-        assertEquals(listOf("半截", "完整回答"), resumed.filterIsInstance<AgentMessageUi>().map { it.content })
-        assertFalse(resumed.filterIsInstance<AgentMessageUi>().first().isStreaming)
+        val streamed = projector.appendTextDelta("retry-run", 3, 0, "完整回答", retrying)
+        val resumed = projector.finalizeTextBlock("retry-run", 3, 0, null, streamed)
+        assertEquals(listOf("完整回答"), resumed.filterIsInstance<AgentMessageUi>().map { it.content })
+        assertFalse(resumed.filterIsInstance<AgentMessageUi>().single().isStreaming)
         assertEquals(SystemNoticeCode.ModelRetry, resumed.filterIsInstance<SystemNoticeMessageUi>().single().code)
         assertTrue(projector.resetForReplay("retry-run", resumed).isEmpty())
     }

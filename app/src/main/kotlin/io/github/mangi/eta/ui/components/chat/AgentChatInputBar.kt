@@ -433,9 +433,15 @@ internal fun AgentChatInputBar(
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
-                        .defaultMinSize(minHeight = 36.dp)
+                        .defaultMinSize(minHeight = 48.dp)
+                        // BasicTextField 的空白单行高度接近文字行高；把整块 48dp 输入区都做成焦点入口，
+                        // 点击文字上下留白或左右内边距时也能调起键盘。
+                        .clickable(interactionSource = null, indication = null) {
+                            focusRequester.requestFocus()
+                            keyboard?.show()
+                        }
                         .padding(horizontal = 6.dp, vertical = 5.dp),
-                    contentAlignment = Alignment.TopStart,
+                    contentAlignment = Alignment.CenterStart,
                 ) {
                     // 占位文字与输入正文共用同一行高，首字输入时基线不跳动。
                     val inputTextStyle = MiuixTheme.textStyles.body1.copy(

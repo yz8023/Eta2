@@ -184,6 +184,7 @@ internal object AgentRuntimeWire {
     private const val KEY_CREATED_AT = "created_at"
     private const val KEY_RESULTS = "results"
     private const val KEY_STEER_TEXT = "steer_text"
+    private const val KEY_USER_QUESTION_ID = "user_question_id"
     private const val KEY_SUPPLEMENT_INDEX = "supplement_index"
     private const val KEY_SUBAGENT_ID = "subagent_id"
     private const val MAX_RESULT_CONTENT_CHARS = 64_000
@@ -773,8 +774,17 @@ internal object AgentRuntimeWire {
         AgentWireText.put(this, KEY_STEER_TEXT, text, textCacheDir)
     }
 
+    fun userQuestionAnswerBundle(runId: String, questionId: String, optionId: String): Bundle = Bundle().apply {
+        putString(KEY_RUN_ID, runId.take(128))
+        putString(KEY_USER_QUESTION_ID, questionId.take(128))
+        putString(KEY_STEER_TEXT, optionId.take(128))
+    }
+
     fun steerTextFromBundle(bundle: Bundle): String =
         AgentWireText.read(bundle, KEY_STEER_TEXT).orEmpty()
+
+    fun userQuestionIdFromBundle(bundle: Bundle): String =
+        bundle.getString(KEY_USER_QUESTION_ID).orEmpty().take(128)
 
     fun steerResponseBundle(
         runId: String,

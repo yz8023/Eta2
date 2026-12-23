@@ -27,6 +27,17 @@ class AgentModelFailureTest {
     }
 
     @Test
+    fun upstreamHttp2StreamErrorIsRetryable() {
+        val failure = AgentModelFailure.stream(
+            org.json.JSONObject(
+                """{"code":"upstream_http2_stream_error","message":"Upstream HTTP/2 stream failed"}""",
+            ),
+            "模型接口 SSE 返回错误",
+        )
+        assertTrue(failure.retryable)
+    }
+
+    @Test
     fun inactiveAccountShowsStructuredReasonWithoutEchoingMessage() {
         val failure = AgentModelFailure.http(
             401,
