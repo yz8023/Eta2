@@ -321,6 +321,8 @@
   <string name="tool_search_apps">Search apps</string>
   <string name="tool_launch_app">Launch app</string>
   <string name="tool_open_uri">Open with app</string>
+  <string name="tool_app_functions">AppFunctions</string>
+  <string name="tool_app_functions_description">Discover and call structured Android AppFunctions exposed by installed apps</string>
   <string name="tool_browser_use">Browse web</string>
   <string name="tool_subagent">Run subagent</string>
   <string name="tool_subagent_profile">Manage subagent</string>
@@ -388,6 +390,7 @@
   <string name="ui_enable_device_direct_tools_e2d595">Enable device direct tools</string>
   <string name="ui_back_to_bottom_32282e">back to bottom</string>
   <string name="ui_copy_4edd1d">copy</string>
+  <string name="chat_select_text">Select text</string>
   <string name="ui_install_087db6">Install</string>
   <string name="ui_this_will_close_the_current_page_and_clear_eta_brows_1cd331">This will close the current page and clear Eta Browser\'s cookies and site data. External browsers are not affected.</string>
   <string name="ui_display_name_ed16be">Display name</string>
