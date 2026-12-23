@@ -39,6 +39,8 @@ Eta2 是 [Mangi-11/Eta](https://github.com/Mangi-11/Eta) 的增强分支，包�
 
 ## 构建
 
+本地构建需要 JDK 25，并将 `JAVA_HOME` 指向该 JDK；GitHub Actions 会自动安装 JDK 25。
+
 调试包：
 
 ```bash
