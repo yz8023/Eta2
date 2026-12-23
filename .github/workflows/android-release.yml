@@ -190,6 +190,8 @@ jobs:
         with:
           name: Eta2-${{ github.ref_name }}-release.zip
           path: ${{ runner.temp }}/release
+          # ZIP 本身是发布资产，不能让下载器将其内容展开成目录。
+          skip-decompress: true
 
       # 只建草稿：草稿不会出现在 releases/latest，App 内更新检查要等维护者手动发布后才可见
       - name: 创建 Release 草稿
@@ -197,10 +199,15 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           APK_PATH: ${{ runner.temp }}/release/Eta2-${{ github.ref_name }}.apk
           ZIP_PATH: ${{ runner.temp }}/release/Eta2-${{ github.ref_name }}-release.zip
-        run: >-
-          gh release create "$GITHUB_REF_NAME" "$APK_PATH" "$ZIP_PATH"
-          --repo "$GITHUB_REPOSITORY"
-          --draft
-          --verify-tag
-          --title "$GITHUB_REF_NAME"
-          --generate-notes
+        run: |
+          if [[ ! -f "$APK_PATH" || ! -f "$ZIP_PATH" ]]; then
+            echo "::error::Release APK 或 ZIP 未下载为单个文件。"
+            ls -la "$RUNNER_TEMP/release"
+            exit 1
+          fi
+          gh release create "$GITHUB_REF_NAME" "$APK_PATH" "$ZIP_PATH" \
+            --repo "$GITHUB_REPOSITORY" \
+            --draft \
+            --verify-tag \
+            --title "$GITHUB_REF_NAME" \
+            --generate-notes
