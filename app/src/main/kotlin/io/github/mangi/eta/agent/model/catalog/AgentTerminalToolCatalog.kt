@@ -71,7 +71,8 @@ internal object AgentTerminalToolCatalog {
         .put("command", text("要执行的命令，使用实际环境支持的 Shell 语法。"))
         .put(
             "mount_namespace",
-            text("Android Root 单次 exec 可选。默认 app 使用 Eta 当前挂载视图；init 切换到 PID 1 的全局挂载视图，适用于系统应用数据路径在 App 命名空间不可见时。init 仅支持 environment=android、identity=root、无 session_id；需要 su --mount-master 或 nsenter。"),
+            text("Android Root 单次 exec 可选。默认 app 使用 Eta 当前挂载视图；init 切换到 PID 1 的全局挂载视图，适用于系统应用数据路径在 App 命名空间不可见时。init 仅支持 environment=android、identity=root、无 session_id；需要 su --mount-master 或 nsenter。")
+                .put("enum", JSONArray(listOf("app", "init"))),
         )
         .put("timeout_ms", integer("命令超时毫秒，默认 30000，最多 180000。超时会终止命令；会话命令超时也会关闭会话。"))
         .put("merge_stderr", bool("是否把 stderr 合并到 stdout，默认 false。"))

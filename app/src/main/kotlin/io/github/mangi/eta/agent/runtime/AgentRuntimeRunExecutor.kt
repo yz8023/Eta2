@@ -406,7 +406,10 @@ internal class AgentRuntimeRunExecutor(
                 includeScheduledSelfRunTools = scheduledRunContext != null,
                 includeImageGenTool = imageGenEnabled,
                 includeReaTools = reaToolsEnabled,
-                includeUserQuestionTool = request.operation == AgentRuntimeWire.OP_CHAT &&
+                includeUserQuestionTool = request.operation in setOf(
+                    AgentRuntimeWire.OP_CHAT,
+                    AgentRuntimeWire.OP_COMPACT,
+                ) &&
                     request.handoff?.source == AgentRuntimeWire.AGENT_UI_HANDOFF_SOURCE,
             )
             val scheduledToolFilter: ((JSONArray) -> JSONArray)? =
