@@ -61,24 +61,28 @@ class AgentModelClientLoopTest {
             .put(AgentUserQuestionToolCatalog.schema())
             .put(sideEffectTool)
         val provider = ScriptedProvider(
-            assistant(
-                finishReason = "tool_calls",
-                toolCalls = listOf(
-                    toolCall("write-1", "write_data", "{}"),
-                    toolCall(
-                        "ask-1",
-                        AgentUserQuestionToolCatalog.NAME,
-                        """{"question":"是否写入数据？","options":[{"id":"allow","label":"允许"},{"id":"deny","label":"拒绝"}]}""",
-                    ),
-                ),
+            responses = listOf(
+                { _, _ ->
+                    assistant(
+                        finishReason = "tool_calls",
+                        toolCalls = listOf(
+                            toolCall("write-1", "write_data", "{}"),
+                            toolCall(
+                                "ask-1",
+                                AgentUserQuestionToolCatalog.NAME,
+                                """{"question":"是否写入数据？","options":[{"id":"allow","label":"允许"},{"id":"deny","label":"拒绝"}]}""",
+                            ),
+                        ),
+                    )
+                },
+                { request, _ ->
+                    val toolResults = request.messages.filterIsInstance<AgentMessage.ToolResult>()
+                    assertEquals(2, toolResults.size)
+                    assertTrue(request.messages.toString().contains("USER_DECISION_REQUIRES_REEVALUATION"))
+                    assertTrue(request.messages.toString().contains(""""choice_id":"deny""""))
+                    assistant(content = "已按拒绝处理，没有写入数据。", finishReason = "stop")
+                },
             ),
-            { request, _ ->
-                val toolResults = request.messages.filterIsInstance<AgentMessage.ToolResult>()
-                assertEquals(2, toolResults.size)
-                assertTrue(request.messages.toString().contains("USER_DECISION_REQUIRES_REEVALUATION"))
-                assertTrue(request.messages.toString().contains(""""choice_id":"deny""""))
-                assistant(content = "已按拒绝处理，没有写入数据。", finishReason = "stop")
-            },
         )
 
         val result = AgentModelClient.complete(
