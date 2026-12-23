@@ -9,10 +9,11 @@
 - 失败或中断后长按继续会利用已保存的工具结果从中断处接续；完整结束后仍可重开上一条用户消息。
 - Android Root 终端新增单次命令的 `mount_namespace="init"`，可访问 Eta App 挂载视图中不可见的系统应用路径；默认仍使用 App 命名空间。
 - 扩大聊天输入栏的触控区域，点击文字留白也能聚焦并调起键盘。
+- 同步 Eta 上游至 `2a410ccd`：加入 Android AppFunctions 应用能力，修复 Responses 流式槽位定稿与空思考块处理，并更新 Gemini Helium、Nano Banana 3/8K、豆包语音 3.0 及消息长按菜单。
 
 ## 上游基线
 
-- 当前基于 Eta `4.0.2`，上游提交 `87a9f5c12b261abec1a9dddff6fe85f845bf3640`。
+- 当前基于 Eta `4.0.2`，上游提交 `2a410ccd84ba7f8acacd4cc1186c17ef2302d9c1`。
 - 同步上游后，`UPSTREAM_BASE` 会自动更新为最新的上游提交；其他用户可以从该版本开始合并。
 - 运行 `./scripts/sync-upstream.sh` 时会先列出上游新增提交，再执行合并。
 - 同步前建议先提交或暂存本地改动，合并后运行一次 Release 构建确认无冲突。

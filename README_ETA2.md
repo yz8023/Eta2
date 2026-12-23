@@ -34,7 +34,7 @@ Eta2 是 [Mangi-11/Eta](https://github.com/Mangi-11/Eta) 的增强分支，包�
 - **数据统计**：新增「数据统计」页，包含对话/消息/启动次数、52 周活跃热力图、按 7/30/90 天与全部范围的 Token 用量、趋势图、按模型与来源分布；用量按每次模型请求记录，删除会话不影响历史统计。
 - **Skill 多选标记**：输入框 Skills 按钮支持多选，点击只切换高亮；确认后以标记形式显示在输入框上方，不写入输入文本，发送时作为系统指令要求模型先读取对应 SKILL.md。
 - **跨应用读取修复**：统一 su 路径解析（兼容 Magisk/KernelSU/APatch），Root 请求会等待授权完成再扫描；Skills、Linux rootfs、历史数据库在已知目录为空时自动做有深度限制的兜底扫描。
-- **上游 Eta 4.0.2 同步**：包括更准确的上下文压缩与错误诊断、任务离开页面后继续运行、MCP OAuth 2.1/PKCE、大型 MCP 工具目录搜索、浏览器并排停靠和实时轨迹、模型输出长度覆写，以及 Linux 与 Skills 的可靠性修复。
+- **上游 Eta 同步**：在 Eta 4.0.2 基线上同步至 `2a410ccd`，加入 Android AppFunctions 应用能力，修复 Responses 流式槽位定稿与空思考块处理，并更新 Gemini Helium、Nano Banana 3/8K、豆包语音 3.0 及长按消息菜单。
 - **运行失败诊断**：OpenAI、Anthropic 与 Gemini 返回 HTTP 400 时显示筛选后的错误码和参数字段，帮助判断是模型、协议还是请求参数不兼容；不把可能回显用户输入的完整错误正文放到界面。
 
 ## 构建
@@ -55,7 +55,7 @@ Release 包（需要配置签名环境变量）：
 
 ## 同步上游更新
 
-当前基线：Eta `4.0.2`，上游提交 `87a9f5c12b261abec1a9dddff6fe85f845bf3640`（见 `UPSTREAM_BASE`）。
+当前基线：Eta `4.0.2`，上游提交 `2a410ccd84ba7f8acacd4cc1186c17ef2302d9c1`（见 `UPSTREAM_BASE`）。
 
 ```bash
 ./scripts/sync-upstream.sh

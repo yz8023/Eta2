@@ -1,5 +1,5 @@
 upstream=Mangi-11/Eta
 branch=main
-commit=87a9f5c12b261abec1a9dddff6fe85f845bf3640
-version=Eta 4.0.2
-synced_at=2026-12-18
+commit=2a410ccd84ba7f8acacd4cc1186c17ef2302d9c1
+version=v4.0.2
+synced_at=2026-12-23
