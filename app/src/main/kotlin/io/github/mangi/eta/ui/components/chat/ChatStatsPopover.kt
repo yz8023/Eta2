@@ -28,6 +28,7 @@ import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.shadow.Shadow
 import androidx.compose.ui.graphics.vector.ImageVector
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.pluralStringResource
 import androidx.compose.ui.res.stringResource
@@ -53,6 +54,8 @@ import io.github.mangi.eta.R
 import io.github.mangi.eta.core.AppStrings
 import io.github.mangi.eta.ui.model.AgentContextUsageUi
 import io.github.mangi.eta.ui.model.TokenUsageUi
+import io.github.mangi.eta.ui.model.formatCompactTokenCount
+import io.github.mangi.eta.ui.model.formatContextUsage
 import java.text.NumberFormat
 import java.util.Locale
 import kotlin.math.roundToInt
@@ -241,6 +244,21 @@ internal fun ContextUsageStatsPopoverPopup(
     onMeasured: ((Size) -> Unit)? = null,
 ) {
     val stats = usage.sessionStats
+    var compactTokenDisplay by remember { mutableStateOf(false) }
+    val locale = LocalConfiguration.current.locales[0]
+    val formatTokenCount: (Long) -> String = { tokens ->
+        if (compactTokenDisplay) formatCompactTokenCount(tokens, locale) else formatExactTokenCount(tokens, locale)
+    }
+    val toggleTokenDisplay = { compactTokenDisplay = !compactTokenDisplay }
+    val contextUsageSummary = if (
+        usage.contextTokens != null &&
+        usage.contextWindow != null &&
+        usage.contextWindow > 0
+    ) {
+        formatContextUsage(usage, locale = locale, compactTokenCounts = compactTokenDisplay)
+    } else {
+        summaryText
+    }
     val cacheHit = if (stats.promptTokens > 0L && stats.cachedTokens > 0L) {
         formatCacheHitPercent(stats.cachedTokens, stats.promptTokens)
     } else {
@@ -260,14 +278,16 @@ internal fun ContextUsageStatsPopoverPopup(
             StatsSectionHeader(
                 icon = ChatActionIcons.Database,
                 title = stringResource(if (stats.hasTokenUsage) R.string.stats_token_usage else R.string.ui_contextual_usage_d12810),
-                value = if (stats.hasTokenUsage) "${formatExactTokenCount(stats.totalTokens)} tok" else null,
+                value = if (stats.hasTokenUsage) "${formatTokenCount(stats.totalTokens)} tok" else null,
+                onValueClick = if (stats.hasTokenUsage) toggleTokenDisplay else null,
             )
             StatsSectionDivider()
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (usage.contextTokens != null && usage.contextWindow != null && usage.contextWindow > 0) {
                     StatsDetailRow(
                         label = stringResource(R.string.ui_contextual_usage_d12810),
-                        value = summaryText.replace(" tokens · ", " · "),
+                        value = contextUsageSummary.replace(" tokens · ", " · "),
+                        onValueClick = toggleTokenDisplay,
                     )
                 } else {
                     Text(
@@ -286,23 +306,28 @@ internal fun ContextUsageStatsPopoverPopup(
                         }
                         StatsDetailRow(
                             label = stringResource(R.string.stats_cache_miss),
-                            value = "${formatExactTokenCount(stats.uncachedInputTokens)} tok",
+                            value = "${formatTokenCount(stats.uncachedInputTokens)} tok",
+                            onValueClick = toggleTokenDisplay,
                         )
                         if (stats.hasCacheWriteTokens || stats.cacheWriteTokens > 0L) {
                             StatsDetailRow(
                                 label = stringResource(R.string.stats_cache_write),
-                                value = "${formatExactTokenCount(stats.cacheWriteTokens)} tok",
+                                value = "${formatTokenCount(stats.cacheWriteTokens)} tok",
+                                onValueClick = toggleTokenDisplay,
                             )
                         }
                         if (stats.cachedTokens > 0L) {
                             StatsDetailRow(
                                 label = stringResource(R.string.stats_cache_read),
-                                value = "${formatExactTokenCount(stats.cachedTokens)} tok",
+                                value = "${formatTokenCount(stats.cachedTokens)} tok",
+                                onValueClick = toggleTokenDisplay,
                             )
                         }
                         StatsOutputRow(
                             outputTokens = stats.outputTokens,
                             reasoningTokens = stats.reasoningTokens,
+                            formatTokenCount = formatTokenCount,
+                            onValueClick = toggleTokenDisplay,
                         )
                     }
                     if (stats.compactionCount > 0) {
@@ -321,14 +346,15 @@ internal fun ContextUsageStatsPopoverPopup(
                         }
                         val lastHitLabel = lastHit?.let { stringResource(R.string.stats_hit_percent, it) }
                         val detailValue = buildString {
-                            append("${formatExactTokenCount(lastIn)} tok")
+                            append("${formatTokenCount(lastIn)} tok")
                             lastHitLabel?.let { append(" · "); append(it) }
                         }
-                        StatsDetailRow(label = label, value = detailValue)
+                        StatsDetailRow(label = label, value = detailValue, onValueClick = toggleTokenDisplay)
                         if (stats.compactionCount > 1) {
                             StatsDetailRow(
                                 label = stringResource(R.string.stats_compaction_total),
-                                value = "${formatExactTokenCount(stats.compactionPromptTokens + stats.compactionOutputTokens)} tok",
+                                value = "${formatTokenCount(stats.compactionPromptTokens + stats.compactionOutputTokens)} tok",
+                                onValueClick = toggleTokenDisplay,
                             )
                         }
                         stats.lastCompactionPaybackTurns?.let { paybackTurns ->
@@ -361,15 +387,16 @@ internal fun ContextUsageStatsPopoverPopup(
                         val subHit = formatCacheHitPercent(stats.subagentCachedTokens, stats.subagentPromptTokens)
                         val subHitLabel = subHit?.let { stringResource(R.string.stats_hit_percent, it) }
                         val subValue = buildString {
-                            append("${formatExactTokenCount(stats.subagentPromptTokens)} tok")
+                            append("${formatTokenCount(stats.subagentPromptTokens)} tok")
                             subHitLabel?.let { append(" · "); append(it) }
                         }
-                        StatsDetailRow(label = subLabel, value = subValue)
+                        StatsDetailRow(label = subLabel, value = subValue, onValueClick = toggleTokenDisplay)
                     }
                     if (stats.ttlOrPrefixMissTokens > 5_000L) {
                         StatsDetailRow(
                             label = stringResource(R.string.stats_non_incremental_miss),
-                            value = "${formatExactTokenCount(stats.ttlOrPrefixMissTokens)} tok",
+                            value = "${formatTokenCount(stats.ttlOrPrefixMissTokens)} tok",
+                            onValueClick = toggleTokenDisplay,
                         )
                     }
                 }
@@ -380,7 +407,13 @@ internal fun ContextUsageStatsPopoverPopup(
                 StatsSectionHeader(
                     icon = ChatActionIcons.Gauge,
                     title = stringResource(R.string.stats_session_title),
-                    value = formatTurnsAndSteps(turns = stats.turns, steps = stats.steps),
+                    value = formatTurnsAndSteps(
+                        turns = stats.turns,
+                        steps = stats.steps,
+                        compactNumbers = compactTokenDisplay,
+                        locale = locale,
+                    ),
+                    onValueClick = toggleTokenDisplay,
                 )
                 StatsSectionDivider()
                 Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
@@ -497,6 +530,7 @@ private fun StatsSectionHeader(
     icon: ImageVector,
     title: String,
     value: String?,
+    onValueClick: (() -> Unit)? = null,
 ) {
     val primaryColor = MiuixTheme.colorScheme.onSurface
     Row(
@@ -539,6 +573,7 @@ private fun StatsSectionHeader(
                 ),
                 color = primaryColor,
                 maxLines = 1,
+                modifier = onValueClick?.let { Modifier.clickable(role = Role.Button, onClick = it) } ?: Modifier,
             )
         }
     }
@@ -559,6 +594,7 @@ private fun StatsSectionDivider() {
 private fun StatsDetailRow(
     label: String,
     value: String,
+    onValueClick: (() -> Unit)? = null,
 ) {
     val labelColor = MiuixTheme.colorScheme.onSurfaceVariantSummary
     val valueColor = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.82f)
@@ -589,6 +625,7 @@ private fun StatsDetailRow(
             color = valueColor,
             textAlign = TextAlign.End,
             maxLines = 1,
+            modifier = onValueClick?.let { Modifier.clickable(role = Role.Button, onClick = it) } ?: Modifier,
         )
     }
 }
@@ -597,6 +634,8 @@ private fun StatsDetailRow(
 private fun StatsOutputRow(
     outputTokens: Long,
     reasoningTokens: Long,
+    formatTokenCount: (Long) -> String = { formatExactTokenCount(it) },
+    onValueClick: (() -> Unit)? = null,
 ) {
     val labelColor = MiuixTheme.colorScheme.onSurfaceVariantSummary
     val valueColor = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.82f)
@@ -615,13 +654,13 @@ private fun StatsOutputRow(
         )
         Spacer(Modifier.width(16.dp))
         val reasoningSuffix = if (reasoningTokens > 0L) {
-            stringResource(R.string.stats_output_reasoning_suffix, formatExactTokenCount(reasoningTokens))
+            stringResource(R.string.stats_output_reasoning_suffix, formatTokenCount(reasoningTokens))
         } else {
             null
         }
         val text = buildAnnotatedString {
             withStyle(SpanStyle(color = valueColor)) {
-                append("${formatExactTokenCount(outputTokens)} tok")
+                append("${formatTokenCount(outputTokens)} tok")
             }
             if (reasoningSuffix != null) {
                 withStyle(SpanStyle(color = labelColor)) {
@@ -638,6 +677,7 @@ private fun StatsOutputRow(
             ),
             textAlign = TextAlign.End,
             maxLines = 1,
+            modifier = onValueClick?.let { Modifier.clickable(role = Role.Button, onClick = it) } ?: Modifier,
         )
     }
 }
@@ -675,9 +715,22 @@ private class StatsPopoverPositionProvider(
 }
 
 @Composable
-private fun formatTurnsAndSteps(turns: Int, steps: Int): String {
-    val turnsText = pluralStringResource(R.plurals.stats_turns_count, turns, turns)
-    val stepsText = pluralStringResource(R.plurals.stats_steps_count, steps, steps)
+private fun formatTurnsAndSteps(
+    turns: Int,
+    steps: Int,
+    compactNumbers: Boolean = false,
+    locale: Locale = Locale.getDefault(),
+): String {
+    val turnsText = if (compactNumbers) {
+        stringResource(R.string.stats_turns_count_compact, formatCompactTokenCount(turns.toLong(), locale))
+    } else {
+        pluralStringResource(R.plurals.stats_turns_count, turns, turns)
+    }
+    val stepsText = if (compactNumbers) {
+        stringResource(R.string.stats_steps_count_compact, formatCompactTokenCount(steps.toLong(), locale))
+    } else {
+        pluralStringResource(R.plurals.stats_steps_count, steps, steps)
+    }
     return stringResource(R.string.stats_turns_steps_join, turnsText, stepsText)
 }
 

@@ -1841,6 +1841,9 @@ fun AgentAppRoot(
                 ExternalConversationViewerScreen(
                     state = viewer,
                     onBack = agentState::closeExternalConversationViewer,
+                    onImportAsEtaConversation = {
+                        agentState.importExternalConversation(viewer.source, viewer.conversationId)
+                    },
                 )
             }
         }

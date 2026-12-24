@@ -7,6 +7,7 @@ import io.github.mangi.eta.agent.device.BoundedRootCommandExecutor
 import io.github.mangi.eta.agent.device.ExternalDataPaths
 import io.github.mangi.eta.agent.device.RootAccess
 import io.github.mangi.eta.agent.device.RootShell
+import io.github.mangi.eta.agent.device.initMountNamespaceLauncher
 import io.github.mangi.eta.agent.terminal.LinuxDistribution
 import io.github.mangi.eta.agent.terminal.LinuxExecutionBackend
 import io.github.mangi.eta.agent.terminal.TerminalPrivateStorage
@@ -61,6 +62,7 @@ internal object LinuxEnvironmentImporter {
                     command = command,
                     timeoutMillis = SCAN_TIMEOUT_MILLIS,
                     maxOutputBytes = 256 * 1024,
+                    useInitMountNamespace = true,
                 )
             }
         }.getOrNull()
@@ -77,6 +79,7 @@ internal object LinuxEnvironmentImporter {
                             "echo \"\$d|debian\"; fi; done; true",
                         timeoutMillis = SCAN_TIMEOUT_MILLIS,
                         maxOutputBytes = 256 * 1024,
+                        useInitMountNamespace = true,
                     )
                 }
             }.getOrNull() ?: output
@@ -130,7 +133,10 @@ internal object LinuxEnvironmentImporter {
                 append("restorecon -R '").append(escape(destination.absolutePath))
                 append("' 2>/dev/null || true")
             }
-            val process = RootShell.start(script, redirectErrorStream = true)
+            val process = RootShell.start(
+                initMountNamespaceLauncher(script),
+                redirectErrorStream = true,
+            )
                 ?: error("su unavailable")
             val output = StringBuilder()
             val reader = Thread {

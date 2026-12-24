@@ -1,9 +1,11 @@
 package io.github.mangi.eta.ui.screens.history
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -18,20 +20,50 @@ import io.github.mangi.eta.R
 import io.github.mangi.eta.ui.components.ScaffoldPage
 import io.github.mangi.eta.ui.model.ExternalConversationMessageUi
 import io.github.mangi.eta.ui.model.ExternalConversationViewerState
+import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 
-/** 只读查看其他 Eta 系应用中的历史对话。 */
+/** 浏览外部应用历史，并可导入为 Eta 的新会话以便继续。 */
 @Composable
 fun ExternalConversationViewerScreen(
     state: ExternalConversationViewerState,
     onBack: () -> Unit,
+    onImportAsEtaConversation: () -> Unit,
 ) {
     ScaffoldPage(
         title = state.title.ifBlank { state.source.label },
         onBack = onBack,
     ) {
+        if (!state.loading && state.messages.isNotEmpty()) {
+            item(key = "external_history_import_action") {
+                Column(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(horizontal = 20.dp, vertical = 8.dp),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    TextButton(
+                        text = stringResource(R.string.external_history_import_to_eta),
+                        onClick = onImportAsEtaConversation,
+                        minWidth = 0.dp,
+                        minHeight = 36.dp,
+                        cornerRadius = 18.dp,
+                        colors = ButtonDefaults.textButtonColorsPrimary(),
+                        insideMargin = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    Text(
+                        text = stringResource(R.string.external_history_import_note),
+                        modifier = Modifier.padding(horizontal = 8.dp),
+                        style = MiuixTheme.textStyles.footnote2,
+                        color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.56f),
+                    )
+                }
+            }
+        }
         if (state.loading) {
             item(key = "external_history_loading") {
                 Box(

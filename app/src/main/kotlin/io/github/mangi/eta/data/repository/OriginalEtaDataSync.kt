@@ -5,6 +5,7 @@ import android.content.SharedPreferences
 import androidx.room.withTransaction
 import io.github.mangi.eta.agent.device.RootAccess
 import io.github.mangi.eta.agent.device.RootShell
+import io.github.mangi.eta.agent.device.initMountNamespaceLauncher
 import io.github.mangi.eta.core.AndroidAgentLogger
 import io.github.mangi.eta.data.datastore.SettingsDataStore
 import io.github.mangi.eta.data.db.EtaDatabase
@@ -120,9 +121,19 @@ internal object OriginalEtaDataSync {
         }
     }
 
-    internal fun copyRootFile(source: String, target: File): Boolean {
+    internal fun copyRootFile(
+        source: String,
+        target: File,
+        useInitMountNamespace: Boolean = false,
+    ): Boolean {
         target.parentFile?.mkdirs()
-        val process = RootShell.start("cat '$source'") ?: return false
+        val command = "cat '${source.replace("'", "'\\''")}'"
+        val launchCommand = if (useInitMountNamespace) {
+            initMountNamespaceLauncher(command)
+        } else {
+            command
+        }
+        val process = RootShell.start(launchCommand) ?: return false
         val stderr = StringBuilder()
         val errorReader = thread(isDaemon = true, name = "eta2-root-copy-stderr") {
             runCatching {

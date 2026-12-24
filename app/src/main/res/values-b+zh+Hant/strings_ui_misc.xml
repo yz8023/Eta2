@@ -182,6 +182,8 @@
   <plurals name="stats_steps_count">
     <item quantity="other">%d 步</item>
   </plurals>
+  <string name="stats_turns_count_compact">%1$s 輪</string>
+  <string name="stats_steps_count_compact">%1$s 步</string>
   <string name="stats_turns_steps_join">%1$s %2$s</string>
   <string name="stats_llm_time">模型耗時</string>
   <string name="stats_tool_time">工具呼叫耗時</string>

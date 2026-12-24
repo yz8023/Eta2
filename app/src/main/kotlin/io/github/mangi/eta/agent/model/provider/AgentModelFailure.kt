@@ -53,6 +53,10 @@ internal class AgentModelFailure(
                 "currently experiencing high demand",
                 "model is at capacity",
                 "rate.?limit",
+                "concurren(?:cy|t).{0,48}(?:limit|capacity|requests?)",
+                "(?:limit|capacity).{0,48}(?:concurren(?:cy|t)|parallel)",
+                "too many concurrent requests",
+                "maximum (?:number of )?concurrent requests",
                 "too many requests",
                 "service.?(?:is.?)?(?:temporarily.?)?unavailable",
                 "provider.?(?:is.?)?temporarily.?unavailable",
@@ -149,7 +153,8 @@ internal class AgentModelFailure(
             }
             return AgentModelFailure(
                 code = "HTTP_$status",
-                retryable = status in transientStatus && !permanent,
+                retryable = (status in transientStatus || transientMessagePattern.containsMatchIn(body)) &&
+                    !permanent,
                 // 400 的参数诊断已单独脱敏；其余状态附带结构化错误码，避免只显示“HTTP 429”而看不到原因。
                 message = if (status == 400) baseMessage else appendDetail(baseMessage, providerDetail(error)),
             )

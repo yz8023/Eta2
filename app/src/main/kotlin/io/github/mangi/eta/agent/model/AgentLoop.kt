@@ -155,6 +155,8 @@ internal class AgentLoop(
         var forcedWrapUpReason: String? = null
         var lastToolBatchSignature: String? = null
         var consecutiveIdenticalBatches = 0
+        var pendingToolFailureRecovery = false
+        var toolFailureRecoveryTurns = 0
 
         while (true) {
             runController.throwIfCancelled()
@@ -410,6 +412,8 @@ internal class AgentLoop(
                 }
 
                 val outcomes = executeToolBatch(round, toolCalls, providerResponse.stopReason)
+                pendingToolFailureRecovery = outcomes.any(::requiresToolFailureRecovery)
+                if (!pendingToolFailureRecovery) toolFailureRecoveryTurns = 0
                 outcomes.forEach { outcome ->
                     collectLocalWebSources(outcome)
                     appendMessage(AgentMessage.toolResult(outcome.call, outcome.result))
@@ -490,6 +494,22 @@ internal class AgentLoop(
             }
 
             val content = assistantMessage.textContent.trim()
+            if (
+                purpose.allowsTools &&
+                forcedWrapUpReason == null &&
+                pendingToolFailureRecovery &&
+                toolFailureRecoveryTurns < MAX_TOOL_FAILURE_RECOVERY_TURNS
+            ) {
+                toolFailureRecoveryTurns += 1
+                appendMessageBeforePendingObservation(
+                    wrapUpReminderMessage(
+                        round = round,
+                        text = "系统检测到上一批工具结果中有失败。请先读取具体错误，在当前任务中修正参数或换用可用路径继续；对可能产生副作用的操作，先只读核实是否已经执行，禁止盲目重放。不要以“之后继续”或要求用户再发“继续”结束。如果确实需要新的用户决定/权限或外部条件无法恢复，明确列出未完成项和具体阻塞，并说明任务尚未完成。",
+                    ),
+                )
+                round += 1
+                continue
+            }
             if (content.isBlank() || content == "null") {
                 val finishReason = assistantMessage.rawStopReason
                 val message = if (finishReason.isNotBlank()) {
@@ -509,14 +529,31 @@ internal class AgentLoop(
                 error(message)
             }
 
+            val toolFailureUnresolved = purpose.allowsTools &&
+                forcedWrapUpReason == null &&
+                pendingToolFailureRecovery &&
+                toolFailureRecoveryTurns >= MAX_TOOL_FAILURE_RECOVERY_TURNS
+            val finalContent = if (toolFailureUnresolved) {
+                "$content\n\n" + AppStrings.get(
+                    R.string.loop_tool_recovery_exhausted,
+                    "【未完成】仍有工具调用失败。Eta 已自动尝试恢复，但没有取得验证成功的结果；以上内容不能视为任务已完成。",
+                )
+            } else {
+                content
+            }
+
             publishTranscript()
             if (purpose.allowsTools) context.compact(final = true)
             val allSources = CitationFormatter.merge(retainedTurnSources + fetchedWebSources, searchedWebSources)
-            onEvent(AgentEvent.RunFinished(round = round, contentChars = content.length))
+            onEvent(AgentEvent.RunFinished(round = round, contentChars = finalContent.length))
             return Result(
-                content = content,
+                content = finalContent,
                 reasoningContent = reasoningSnapshot(),
-                stopReason = forcedWrapUpReason ?: SubagentActivitySnapshot.STOP_COMPLETED,
+                stopReason = if (toolFailureUnresolved) {
+                    SubagentActivitySnapshot.STOP_TOOL_RECOVERY_EXHAUSTED
+                } else {
+                    forcedWrapUpReason ?: SubagentActivitySnapshot.STOP_COMPLETED
+                },
                 sources = allSources,
             )
         }
@@ -855,6 +892,14 @@ internal class AgentLoop(
         }
     }
 
+    private fun requiresToolFailureRecovery(outcome: ToolOutcome): Boolean {
+        if (traceFormatter.isSuccessResult(outcome.result)) return false
+        val code = runCatching { JSONObject(outcome.result.content).optString("code") }
+            .getOrDefault("")
+        // 超时代表用户未提供决定；不能用自动恢复重复询问或继续待批准动作。
+        return !code.equals("USER_INPUT_TIMEOUT", ignoreCase = true)
+    }
+
     private fun rejectedToolOutcome(
         round: Int,
         toolCall: AgentModelClient.ToolCall,
@@ -1098,6 +1143,7 @@ internal class AgentLoop(
     }
 
     companion object {
+        private const val MAX_TOOL_FAILURE_RECOVERY_TURNS = 2
         private const val REPEAT_BREAKER_WARN_AT = 3
         private const val REPEAT_BREAKER_FORCE_WRAP_UP = 6
     }

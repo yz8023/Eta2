@@ -232,6 +232,7 @@ internal data class SubagentActivitySnapshot(
         const val STOP_COMPLETED = "completed"
         const val STOP_MAX_STEPS = "max_steps"
         const val STOP_REPEAT_BREAKER = "repeat_breaker"
+        const val STOP_TOOL_RECOVERY_EXHAUSTED = "tool_recovery_exhausted"
         const val STOP_MAX_TOKENS = "max_tokens"
         const val STOP_CONTENT_FILTER = "content_filter"
         const val STOP_PROVIDER_ERROR = "provider_error"

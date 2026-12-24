@@ -749,6 +749,7 @@
     <string name="loop_err_reply_rewrite_incomplete">The model did not return a complete rewritten reply; the original reply is unchanged.</string>
     <string name="loop_err_empty_response">Model API returned an empty response on round %1$d</string>
     <string name="loop_err_empty_response_reason">Model API returned an empty response on round %1$d: %2$s</string>
+    <string name="loop_tool_recovery_exhausted">Incomplete: tool calls failed and Eta could not verify that the task was completed after automatic recovery.</string>
     <string name="loop_err_content_filter">The model provider blocked this reply and discarded incomplete output. Edit or delete the triggering request and retry, or switch models.</string>
     <string name="loop_err_content_filter_detail">The model provider blocked this reply and discarded incomplete output. Provider note: %1$s Edit or delete the triggering request and retry, or switch models.</string>
     <string name="loop_err_output_limit">Model output limit was exhausted without generating text. Check the output limit or lower reasoning effort.</string>

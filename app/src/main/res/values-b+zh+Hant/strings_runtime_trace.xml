@@ -689,6 +689,7 @@
     <string name="loop_err_reply_rewrite_incomplete">模型未回傳完整的改寫回覆；原回覆未變更。</string>
     <string name="loop_err_empty_response">模型介面第 %1$d 輪回傳為空</string>
     <string name="loop_err_empty_response_reason">模型介面第 %1$d 輪回傳為空：%2$s</string>
+    <string name="loop_tool_recovery_exhausted">【未完成】工具呼叫失敗後，Eta 已自動嘗試復原，但仍未驗證任務完成。</string>
     <string name="loop_err_content_filter">模型供應商攔截了本次回覆，未完成的內容已捨棄。請修改或刪除觸發攔截的請求後重試，或改用其他模型。</string>
     <string name="loop_err_content_filter_detail">模型供應商攔截了本次回覆，未完成的內容已捨棄。供應商說明：%1$s請修改或刪除觸發攔截的請求後重試，或改用其他模型。</string>
     <string name="loop_err_output_limit">模型輸出額度已耗盡但未產生正文，請檢查輸出上限或降低思考強度。</string>

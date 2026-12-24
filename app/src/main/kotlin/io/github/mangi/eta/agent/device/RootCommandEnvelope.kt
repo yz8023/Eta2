@@ -9,13 +9,21 @@ import java.util.UUID
  * 两条路径都写入可以保证标记不会因为流处理差异而丢失。读取时会从实际出现的流中移除标记，
  * 不影响调用方解析命令输出。
  */
-internal class RootCommandEnvelope(command: String, token: String = UUID.randomUUID().toString()) {
+internal class RootCommandEnvelope(
+    private val command: String,
+    token: String = UUID.randomUUID().toString(),
+) {
     private val marker = "ETA_ROOT_GRANTED_$token\n"
     val markerBytes: Int get() = marker.length
-    val script: String = "[ \"\$(id -u)\" = 0 ] || exit 77; " +
+    private val verifiedRootPrefix = "[ \"\$(id -u)\" = 0 ] || exit 77; " +
         "printf '%s\\n' ${quote(marker.trimEnd())} >&2; " +
-        "printf '%s\\n' ${quote(marker.trimEnd())}; " +
-        "exec /system/bin/sh -c ${quote(command)}"
+        "printf '%s\\n' ${quote(marker.trimEnd())}; "
+
+    val script: String = verifiedRootPrefix + "exec /system/bin/sh -c ${quote(command)}"
+
+    /** 先在应用命名空间确认 Root 并发出标记，再切换到全局挂载视图运行命令。 */
+    fun scriptInInitMountNamespace(): String =
+        verifiedRootPrefix + initMountNamespaceLauncher(command)
 
     fun inspect(stdout: String, stderr: String): Output {
         val stdoutIndex = stdout.indexOf(marker)

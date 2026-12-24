@@ -1,5 +1,6 @@
 package io.github.mangi.eta.agent.terminal
 
+import io.github.mangi.eta.agent.device.initMountNamespaceLauncher
 import java.io.File
 import java.io.IOException
 import java.util.UUID
@@ -578,17 +579,6 @@ internal class ShellProcessSupervisor(
         val pid: Long,
         val isolatedGroup: Boolean,
     )
-}
-
-internal fun initMountNamespaceLauncher(launcher: String): String {
-    val quotedLauncher = shellQuote(launcher)
-    return "if su --mount-master -c 'exit 0' >/dev/null 2>&1; then " +
-        "exec su --mount-master -c $quotedLauncher; " +
-        "elif command -v nsenter >/dev/null 2>&1; then " +
-        "exec nsenter -t 1 -m -- /system/bin/sh -c $quotedLauncher; " +
-        "elif /system/bin/toybox nsenter --help >/dev/null 2>&1; then " +
-        "exec /system/bin/toybox nsenter -t 1 -m -- /system/bin/sh -c $quotedLauncher; " +
-        "else echo ETA_INIT_MOUNT_NAMESPACE_UNAVAILABLE >&2; exit 126; fi"
 }
 
 internal data class ShellProcessOwnership(val pid: Long, val token: String, val isolatedGroup: Boolean)

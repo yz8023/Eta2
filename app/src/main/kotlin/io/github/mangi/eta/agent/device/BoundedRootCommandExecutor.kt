@@ -26,12 +26,18 @@ internal class BoundedRootCommandExecutor(
         timeoutMillis: Long = DEFAULT_TIMEOUT_MS,
         maxOutputBytes: Int = DEFAULT_MAX_OUTPUT_BYTES,
         input: ByteArray? = null,
+        useInitMountNamespace: Boolean = false,
     ): Result {
         if (input != null && input.size > 128 * 1024) return Result.failed("ROOT_INPUT_LIMIT")
         if (closed.get()) return Result.failed("ROOT_EXECUTOR_CLOSED")
         if (!rootAvailable()) return Result.failed("ROOT_REQUIRED")
         val envelope = RootCommandEnvelope(command)
-        val process = RootShell.start(envelope.script)
+        val rootScript = if (useInitMountNamespace) {
+            envelope.scriptInInitMountNamespace()
+        } else {
+            envelope.script
+        }
+        val process = RootShell.start(rootScript)
             ?: return Result.failed("ROOT_UNAVAILABLE")
         if (!activeProcesses.add(process) || closed.get()) {
             terminate(process)
@@ -92,6 +98,7 @@ internal class BoundedRootCommandExecutor(
             logger.debug {
                 "Agent root command outcome=${if (result.ok) "completed" else "failed"} " +
                     "exit=${result.exitCode} timeout=${result.timedOut} " +
+                    "mount_namespace=${if (useInitMountNamespace) "init" else "app"} " +
                     "output_chars=${result.stdout.length + result.stderr.length} " +
                     "truncated=${result.truncated}"
             }

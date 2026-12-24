@@ -13,7 +13,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
-internal enum class ExternalHistoryKind { ETA, AICODE, AIVERSE, RIKKAHUB }
+internal enum class ExternalHistoryKind { ETA, MELON_CODE, AICODE, AIVERSE, RIKKAHUB }
 
 internal data class ExternalHistorySource(
     val id: String,
@@ -44,14 +44,26 @@ internal data class ExternalMessageRow(
  * 支持：
  * - Eta / Eta2 系：`databases/eta.db`
  * - AiCode / AiVerse：`databases/aicode_agent_db`、`databases/aiverse_agent_db`
+ * - Melon Code（AiCode fork，`com.acaicode.app`）：Eta 系 `eta.db`，只读 SQLite 兼容读取
  * - Rikkahub：`databases/rikka_hub`
  *
- * 读取前会把数据库连同 WAL/SHM 复制到本应用私有目录，避免直接打开其他应用的数据库。
+ * Root 扫描与数据库/WAL/SHM 快照均使用 PID 1 的挂载命名空间，避免 Eta App 命名空间看不到其他应用数据；
+ * 快照复制到本应用私有目录后只读打开，避免直接操作其他应用的数据库。
  */
 internal object ExternalConversationRepository {
     private const val MAX_SOURCES = 32
     private const val MAX_CONVERSATIONS = 500
     private const val MAX_MESSAGES = 500
+    private const val MAX_TEXT_CHUNKS = 2_000
+    private const val MAX_EXTERNAL_MESSAGE_CHARS = 500_000
+    private const val PREVIEW_CHARS = 256
+    private const val MELON_CHUNK_REFERENCE_PREFIX = "@eta:chunks:v1:"
+    private val knownMelonCodePackages = setOf("com.acaicode.app")
+    private val knownAicodePackages = setOf(
+        "com.acaicode.app",
+        "com.aicode.app",
+        "com.aicode.beta",
+    )
 
     suspend fun sources(context: Context): List<ExternalHistorySource> = withContext(Dispatchers.IO) {
         RootAccess.awaitOrRetryIfPreviouslyGranted(context)
@@ -62,6 +74,7 @@ internal object ExternalConversationRepository {
                     command = buildDatabaseScanCommand(),
                     timeoutMillis = 10_000L,
                     maxOutputBytes = 256 * 1024,
+                    useInitMountNamespace = true,
                 )
             }
         }.getOrNull()
@@ -73,6 +86,7 @@ internal object ExternalConversationRepository {
                             "/data/user_de/*/*/databases -maxdepth 1 -type f 2>/dev/null || true",
                         timeoutMillis = 10_000L,
                         maxOutputBytes = 256 * 1024,
+                        useInitMountNamespace = true,
                     )
                 }
             }.getOrNull() ?: result
@@ -87,7 +101,7 @@ internal object ExternalConversationRepository {
         paths.mapNotNull { path ->
             val packageName = ExternalDataPaths.packageName(path) ?: return@mapNotNull null
             if (packageName == ownPackage) return@mapNotNull null
-            val kind: ExternalHistoryKind? = kindForDatabase(path)
+            val kind: ExternalHistoryKind? = kindForSource(packageName, path)
                 ?: if (isLikelyHistoryDatabase(path)) detectKindBySchema(context, path) else null
             if (kind == null) return@mapNotNull null
             ExternalHistorySource(
@@ -123,6 +137,11 @@ internal object ExternalConversationRepository {
                     readAgentSessions(database)
                 }.orEmpty().take(MAX_CONVERSATIONS)
 
+            ExternalHistoryKind.MELON_CODE ->
+                withSqliteDatabase(context, source) { database ->
+                    readMelonCodeConversations(database)
+                }.orEmpty().take(MAX_CONVERSATIONS)
+
             ExternalHistoryKind.RIKKAHUB ->
                 withSqliteDatabase(context, source) { database ->
                     readRikkahubConversations(database)
@@ -152,6 +171,11 @@ internal object ExternalConversationRepository {
                     readAgentMessages(database, conversationId)
                 }.orEmpty()
 
+            ExternalHistoryKind.MELON_CODE ->
+                withSqliteDatabase(context, source) { database ->
+                    readMelonCodeMessages(database, conversationId)
+                }.orEmpty()
+
             ExternalHistoryKind.RIKKAHUB ->
                 withSqliteDatabase(context, source) { database ->
                     readRikkahubMessages(database, conversationId)
@@ -169,9 +193,19 @@ internal object ExternalConversationRepository {
         val databaseFile = appContext.getDatabasePath(name)
         databaseFile.parentFile?.mkdirs()
         deleteDatabaseFiles(databaseFile)
-        if (!OriginalEtaDataSync.copyRootFile(source.databasePath, databaseFile)) return null
-        OriginalEtaDataSync.copyRootFile("${source.databasePath}-wal", File(databaseFile.path + "-wal"))
-        OriginalEtaDataSync.copyRootFile("${source.databasePath}-shm", File(databaseFile.path + "-shm"))
+        if (!OriginalEtaDataSync.copyRootFile(source.databasePath, databaseFile, useInitMountNamespace = true)) {
+            return null
+        }
+        OriginalEtaDataSync.copyRootFile(
+            "${source.databasePath}-wal",
+            File(databaseFile.path + "-wal"),
+            useInitMountNamespace = true,
+        )
+        OriginalEtaDataSync.copyRootFile(
+            "${source.databasePath}-shm",
+            File(databaseFile.path + "-shm"),
+            useInitMountNamespace = true,
+        )
         return try {
             val database = EtaDatabase.openNamedDatabase(appContext, name)
             try {
@@ -197,9 +231,19 @@ internal object ExternalConversationRepository {
         val databaseFile = appContext.getDatabasePath(name)
         databaseFile.parentFile?.mkdirs()
         deleteDatabaseFiles(databaseFile)
-        if (!OriginalEtaDataSync.copyRootFile(source.databasePath, databaseFile)) return null
-        OriginalEtaDataSync.copyRootFile("${source.databasePath}-wal", File(databaseFile.path + "-wal"))
-        OriginalEtaDataSync.copyRootFile("${source.databasePath}-shm", File(databaseFile.path + "-shm"))
+        if (!OriginalEtaDataSync.copyRootFile(source.databasePath, databaseFile, useInitMountNamespace = true)) {
+            return null
+        }
+        OriginalEtaDataSync.copyRootFile(
+            "${source.databasePath}-wal",
+            File(databaseFile.path + "-wal"),
+            useInitMountNamespace = true,
+        )
+        OriginalEtaDataSync.copyRootFile(
+            "${source.databasePath}-shm",
+            File(databaseFile.path + "-shm"),
+            useInitMountNamespace = true,
+        )
         return try {
             val database = SQLiteDatabase.openDatabase(
                 databaseFile.absolutePath,
@@ -283,6 +327,149 @@ internal object ExternalConversationRepository {
                 }
             }
         }
+    }
+
+    /**
+     * Melon Code 1.1.3 使用 Eta 系 `eta.db`，但直接以只读 SQLite 读取，避免 Room 因外部
+     * 应用的数据库版本不同而尝试迁移或拒绝打开。该包当前固定使用 conversations /
+     * conversation_messages；字段仍按表结构探测，兼容旧版缺少的可选列。
+     */
+    private fun readMelonCodeConversations(database: SQLiteDatabase): List<ExternalConversationRow> {
+        val columns = tableColumns(database, "conversations")
+        if (!setOf("id", "title").all(columns::contains)) return emptyList()
+        val updatedColumn = when {
+            "updated_at" in columns -> "updated_at"
+            "updatedAt" in columns -> "updatedAt"
+            else -> null
+        }
+        val updatedExpression = updatedColumn ?: "0"
+        val updatedOrder = updatedColumn ?: "rowid"
+        val projectExpression = if ("project_id" in columns) "project_id" else "NULL"
+        return database.rawQuery(
+            "SELECT id, title, $updatedExpression, $projectExpression FROM conversations " +
+                "ORDER BY $updatedOrder DESC LIMIT $MAX_CONVERSATIONS",
+            null,
+        ).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) {
+                    val id = cursor.getString(0).orEmpty()
+                    if (id.isBlank()) continue
+                    add(
+                        ExternalConversationRow(
+                            id = id,
+                            title = cursor.getString(1).orEmpty(),
+                            preview = lastMelonMessagePreview(database, id),
+                            updatedAt = cursor.getLong(2),
+                            projectId = cursor.getString(3),
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    private fun lastMelonMessagePreview(database: SQLiteDatabase, conversationId: String): String =
+        runCatching {
+            database.rawQuery(
+                "SELECT id, content FROM conversation_messages WHERE conversation_id = ? " +
+                    "AND type IN ('user', 'assistant') AND content <> '' " +
+                    "ORDER BY sort_index DESC LIMIT 1",
+                arrayOf(conversationId),
+            ).use { cursor ->
+                if (!cursor.moveToFirst()) return@use ""
+                restoreMelonChunkedText(
+                    database,
+                    cursor.getString(0).orEmpty(),
+                    cursor.getString(1).orEmpty(),
+                ).take(PREVIEW_CHARS)
+            }
+        }.getOrDefault("")
+
+    private fun readMelonCodeMessages(database: SQLiteDatabase, conversationId: String): List<ExternalMessageRow> {
+        val columns = tableColumns(database, "conversation_messages")
+        if (!setOf("id", "conversation_id", "type", "content").all(columns::contains)) return emptyList()
+        val orderColumn = when {
+            "sort_index" in columns -> "sort_index"
+            "timestamp" in columns -> "timestamp"
+            else -> "rowid"
+        }
+        val toolNameColumn = if ("tool_name" in columns) "tool_name" else "NULL"
+        val resultSummaryColumn = if ("result_summary" in columns) "result_summary" else "NULL"
+        return database.rawQuery(
+            "SELECT id, type, content, $toolNameColumn, $resultSummaryColumn " +
+                "FROM conversation_messages WHERE conversation_id = ? " +
+                "ORDER BY $orderColumn ASC LIMIT $MAX_MESSAGES",
+            arrayOf(conversationId),
+        ).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) {
+                    val id = cursor.getString(0).orEmpty()
+                    val type = cursor.getString(1).orEmpty().lowercase()
+                    val rawContent = cursor.getString(2).orEmpty()
+                    val toolName = cursor.getString(3)?.takeIf(String::isNotBlank)
+                    val resultSummary = cursor.getString(4).orEmpty()
+                    val content = restoreMelonChunkedText(database, id, rawContent)
+                        .ifBlank { resultSummary }
+                        .take(MAX_EXTERNAL_MESSAGE_CHARS)
+                    val role = when (type) {
+                        "user" -> "user"
+                        "tool" -> "tool"
+                        "assistant" -> "assistant"
+                        "system_notice", "system", "developer" -> "assistant"
+                        else -> continue
+                    }
+                    if (content.isBlank() && role != "tool") continue
+                    add(
+                        ExternalMessageRow(
+                            id = id,
+                            role = role,
+                            content = if (type in setOf("system_notice", "system", "developer")) {
+                                "[历史状态/说明]\n$content"
+                            } else {
+                                content
+                            },
+                            toolName = toolName,
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    /** 只解码外部 Eta 系数据库使用的文本分块引用；长度与分块索引校验失败时保留可见诊断。 */
+    private fun restoreMelonChunkedText(database: SQLiteDatabase, messageId: String, stored: String): String {
+        if (!stored.startsWith(MELON_CHUNK_REFERENCE_PREFIX)) return stored
+        val reference = stored.removePrefix(MELON_CHUNK_REFERENCE_PREFIX).split(':')
+        val chunkCount = reference.getOrNull(0)?.toIntOrNull() ?: return "[历史长文本引用无效]"
+        val expectedLength = reference.getOrNull(1)?.toIntOrNull() ?: return "[历史长文本引用无效]"
+        if (chunkCount !in 1..MAX_TEXT_CHUNKS || expectedLength !in 1..MAX_EXTERNAL_MESSAGE_CHARS) {
+            return "[历史长文本超过读取上限]"
+        }
+        if (!tableExists(database, "agent_text_chunks")) return "[历史长文本分块缺失]"
+        val result = StringBuilder(expectedLength)
+        val chunks = runCatching {
+            database.rawQuery(
+                "SELECT chunk_index, content FROM agent_text_chunks " +
+                    "WHERE owner_table = 'conversation_messages' AND owner_id = ? AND field = 'content' " +
+                    "ORDER BY chunk_index ASC LIMIT ?",
+                arrayOf(messageId, chunkCount.toString()),
+            ).use { cursor ->
+                buildList {
+                    while (cursor.moveToNext()) add(cursor.getInt(0) to cursor.getString(1).orEmpty())
+                }
+            }
+        }.getOrDefault(emptyList())
+        chunks.forEachIndexed { index, (chunkIndex, content) ->
+            if (chunkIndex != index) return "[历史长文本分块不完整]"
+            if (result.length + content.length > MAX_EXTERNAL_MESSAGE_CHARS) {
+                return result.append("\n[后续长文本已截断]").toString()
+            }
+            result.append(content)
+        }
+        if (chunks.size != chunkCount || result.length != expectedLength) {
+            result.append("\n[历史长文本可能不完整]")
+        }
+        return result.toString()
     }
 
     private fun readRikkahubConversations(database: SQLiteDatabase): List<ExternalConversationRow> {
@@ -382,11 +569,28 @@ internal object ExternalConversationRepository {
             "rikkahub.db",
             "dsh.db",
         )
-        val globs = ExternalDataPaths.rootsFor(null).flatMap { root ->
+        val namedDatabases = ExternalDataPaths.rootsFor(null).flatMap { root ->
             names.map { name -> "$root/databases/$name" }
-        }.joinToString(" ")
+        }
+        // Melon Code / AiCode builds may rename the Room database while keeping the same schema.
+        // Probe all DB files only under these known app packages; don't traverse every app database.
+        val aicodeDatabases = knownAicodePackages.flatMap { packageName ->
+            listOf(
+                "/data/data/$packageName/databases/*",
+                "/data/user/*/$packageName/databases/*",
+                "/data/user_de/*/$packageName/databases/*",
+            )
+        }
+        val globs = (namedDatabases + aicodeDatabases).joinToString(" ")
         // 末尾 true：glob 循环最后一个候选不存在时仍保持退出码 0。
         return "for f in $globs; do [ -f \"\$f\" ] && echo \"\$f\"; done; true"
+    }
+
+    private fun kindForSource(packageName: String, path: String): ExternalHistoryKind? {
+        if (packageName in knownMelonCodePackages && File(path).name in setOf("eta.db", "melon_code.db")) {
+            return ExternalHistoryKind.MELON_CODE
+        }
+        return kindForDatabase(path)
     }
 
     private fun kindForDatabase(path: String): ExternalHistoryKind? {
@@ -407,6 +611,7 @@ internal object ExternalConversationRepository {
     private fun isLikelyHistoryDatabase(path: String): Boolean {
         val name = File(path).name.lowercase()
         val packageName = ExternalDataPaths.packageName(path)?.lowercase().orEmpty()
+        if (packageName in knownAicodePackages) return true
         return listOf("chat", "conversation", "session", "agent", "message", "rikka", "aicode", "aiverse", "dsh")
             .any { it in name || it in packageName }
     }
@@ -415,7 +620,7 @@ internal object ExternalConversationRepository {
     private fun detectKindBySchema(context: Context, path: String): ExternalHistoryKind? {
         val probe = File(context.cacheDir, "history-probe-${path.hashCode().toUInt()}.db")
         deleteDatabaseFiles(probe)
-        if (!OriginalEtaDataSync.copyRootFile(path, probe)) return null
+        if (!OriginalEtaDataSync.copyRootFile(path, probe, useInitMountNamespace = true)) return null
         return try {
             SQLiteDatabase.openDatabase(probe.absolutePath, null, SQLiteDatabase.OPEN_READONLY).use { database ->
                 val tables = database.rawQuery(
@@ -429,6 +634,12 @@ internal object ExternalConversationRepository {
                 when {
                     "ConversationEntity" in tables && "message_node" in tables -> ExternalHistoryKind.RIKKAHUB
                     "chat_sessions" in tables && "agent_messages" in tables -> ExternalHistoryKind.AICODE
+                    "conversations" in tables && "conversation_messages" in tables ->
+                        if (ExternalDataPaths.packageName(path) in knownMelonCodePackages) {
+                            ExternalHistoryKind.MELON_CODE
+                        } else {
+                            ExternalHistoryKind.ETA
+                        }
                     "conversations" in tables && "messages" in tables -> ExternalHistoryKind.ETA
                     else -> null
                 }
@@ -446,11 +657,16 @@ internal object ExternalConversationRepository {
             val info = context.packageManager.getApplicationInfo(packageName, 0)
             context.packageManager.getApplicationLabel(info).toString()
         }.getOrNull()?.takeIf(String::isNotBlank)
-        return label ?: when (kind) {
-            ExternalHistoryKind.ETA -> "Eta"
-            ExternalHistoryKind.AICODE -> "AiCode"
-            ExternalHistoryKind.AIVERSE -> "AiVerse"
-            ExternalHistoryKind.RIKKAHUB -> "Rikkahub"
+        return label ?: when {
+            packageName == "com.acaicode.app" -> "Melon Code"
+            packageName in knownAicodePackages -> "AiCode"
+            else -> when (kind) {
+                ExternalHistoryKind.ETA -> "Eta"
+                ExternalHistoryKind.MELON_CODE -> "Melon Code"
+                ExternalHistoryKind.AICODE -> "AiCode"
+                ExternalHistoryKind.AIVERSE -> "AiVerse"
+                ExternalHistoryKind.RIKKAHUB -> "Rikkahub"
+            }
         }
     }
 

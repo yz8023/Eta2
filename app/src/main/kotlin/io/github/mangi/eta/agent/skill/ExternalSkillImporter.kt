@@ -7,6 +7,7 @@ import io.github.mangi.eta.agent.device.ExternalDataPaths
 import io.github.mangi.eta.agent.device.RootDiagnostics
 import io.github.mangi.eta.agent.device.RootAccess
 import io.github.mangi.eta.agent.device.RootShell
+import io.github.mangi.eta.agent.device.initMountNamespaceLauncher
 import io.github.mangi.eta.core.AndroidAgentLogger
 import java.io.File
 import java.util.concurrent.TimeUnit
@@ -68,6 +69,7 @@ internal object ExternalSkillImporter {
                     command = command,
                     timeoutMillis = SCAN_TIMEOUT_MILLIS,
                     maxOutputBytes = 1024 * 1024,
+                    useInitMountNamespace = true,
                 )
             }
         }.getOrNull()
@@ -80,6 +82,7 @@ internal object ExternalSkillImporter {
                             "-maxdepth 9 -type f -name SKILL.md 2>/dev/null || true",
                         timeoutMillis = SCAN_TIMEOUT_MILLIS,
                         maxOutputBytes = 1024 * 1024,
+                        useInitMountNamespace = true,
                     )
                 }
             }.getOrNull() ?: output
@@ -183,7 +186,10 @@ internal object ExternalSkillImporter {
             append(android.os.Process.myUid()).append(" '").append(escape(target.absolutePath)).append("'; ")
             append("restorecon -R '").append(escape(target.absolutePath)).append("' 2>/dev/null || true")
         }
-        val process = RootShell.start(script, redirectErrorStream = true) ?: return false
+        val process = RootShell.start(
+            initMountNamespaceLauncher(script),
+            redirectErrorStream = true,
+        ) ?: return false
         val output = StringBuilder()
         val reader = thread(isDaemon = true, name = "eta2-skill-import") {
             runCatching {

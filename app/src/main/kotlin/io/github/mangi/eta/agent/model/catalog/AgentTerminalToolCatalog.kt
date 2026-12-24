@@ -7,6 +7,27 @@ internal object AgentTerminalToolCatalog {
     val names = setOf("terminal", "terminal_job", "terminal_daemon")
 
     fun appendTo(tools: JSONArray) {
+        val terminalParameters = parameters(
+            commandProperties()
+                .put("command", commandText("要执行的命令，使用实际环境支持的 Shell 语法。"))
+                .put(
+                    "action",
+                    action("exec", "open", "close", "check_root")
+                        .put(
+                            "description",
+                            "默认 exec 执行命令；open 创建持久 Shell；close 关闭会话；check_root 用固定的 su -c 'id -u' 检测并更新 Root 授权，不需要 command，可能显示系统授权请求。",
+                        ),
+                )
+                .put(
+                    "session_id",
+                    text("open 返回的会话 ID。exec 沿用会话的目录、环境和身份；切换目录请在会话中执行 cd。"),
+                ),
+        )
+        requireCommandForActions(
+            terminalParameters,
+            commandRequiredByDefault = true,
+            optionalCommandActions = listOf("open", "close", "check_root"),
+        )
         tools.put(
             AgentToolSchema.function(
                 name = "terminal",
@@ -14,13 +35,26 @@ internal object AgentTerminalToolCatalog {
                     "需要保留 cd、环境变量等 Shell 状态时，先 action=open，再通过 session_id 执行命令，最后 action=close。" +
                     "单次命令结束后进程会回收，勿用 & 挂后台；耗时或后台命令使用 terminal_job，跨运行的后台服务使用 terminal_daemon。" +
                     "已知文件的读写、编辑和搜索优先使用对应文件工具。",
-                parameters = parameters(
-                    commandProperties()
-                        .put("action", action("exec", "open", "close", "check_root")
-                            .put("description", "默认 exec 执行命令；open 创建持久 Shell；close 关闭会话；check_root 用固定的 su -c 'id -u' 检测并更新 Root 授权，不需要 command，可能显示系统授权请求。"))
-                        .put("session_id", text("open 返回的会话 ID。exec 沿用会话的目录、环境和身份；切换目录请在会话中执行 cd。")),
-                ),
+                parameters = terminalParameters,
             ),
+        )
+        val jobParameters = parameters(
+            executionProperties()
+                .put("action", action("start", "list", "read", "wait", "stop"))
+                .put("command", commandText("start 要执行的完整命令。"))
+                .put("description", text("可选的简短任务说明，用于列表和完成通知。"))
+                .put("timeout_ms", integer("start 的命令运行上限，默认 600000 毫秒；0 表示不设超时。"))
+                .put("job_id", text("start 或 list 返回的任务 ID；read、wait、stop 使用。"))
+                .put("active_only", bool("list 是否只返回运行中的任务，默认 true。"))
+                .put("max_bytes", integer("read 返回的日志尾部字节数，默认 16000，最多 65536；完整日志保存在 output_path。"))
+                .put("wait_ms", integer("wait 最长等待毫秒数，默认 30000，最多 60000；等待超时不会停止命令。")),
+            "action",
+        )
+        requireCommandForActions(
+            jobParameters,
+            commandRequiredByDefault = false,
+            optionalCommandActions = listOf("list", "read", "wait", "stop"),
+            commandRequiredActions = listOf("start"),
         )
         tools.put(
             AgentToolSchema.function(
@@ -29,19 +63,21 @@ internal object AgentTerminalToolCatalog {
                     "list 查看任务，read 查看当前状态和日志，wait 在需要结果时等待，stop 终止任务。" +
                     "日志保存为文件，read 返回 output_path；预览截断时可用 read_file 分页读取完整日志。" +
                     "后台命令使用独立 Shell；不继承 terminal 会话。启动后可继续其他工作或回复用户，不必轮询等待。",
-                parameters = parameters(
-                    executionProperties()
-                        .put("action", action("start", "list", "read", "wait", "stop"))
-                        .put("command", text("start 要执行的完整命令。"))
-                        .put("description", text("可选的简短任务说明，用于列表和完成通知。"))
-                        .put("timeout_ms", integer("start 的命令运行上限，默认 600000 毫秒；0 表示不设超时。"))
-                        .put("job_id", text("start 或 list 返回的任务 ID；read、wait、stop 使用。"))
-                        .put("active_only", bool("list 是否只返回运行中的任务，默认 true。"))
-                        .put("max_bytes", integer("read 返回的日志尾部字节数，默认 16000，最多 65536；完整日志保存在 output_path。"))
-                        .put("wait_ms", integer("wait 最长等待毫秒数，默认 30000，最多 60000；等待超时不会停止命令。")),
-                    "action",
-                ),
+                parameters = jobParameters,
             ),
+        )
+        val daemonParameters = parameters(
+            executionProperties()
+                .put("action", action("start", "list", "logs", "stop"))
+                .put("command", commandText("start 要执行的命令，使用实际环境支持的 Shell 语法。"))
+                .put("task_id", text("start 或 list 返回的任务 ID；logs、stop 使用。")),
+            "action",
+        )
+        requireCommandForActions(
+            daemonParameters,
+            commandRequiredByDefault = false,
+            optionalCommandActions = listOf("list", "logs", "stop"),
+            commandRequiredActions = listOf("start"),
         )
         tools.put(
             AgentToolSchema.function(
@@ -49,15 +85,55 @@ internal object AgentTerminalToolCatalog {
                 description = "管理需要跨 Agent 运行保留的后台服务，例如 Web 服务。start 启动并返回 task_id，" +
                     "list 查看任务，logs 读取日志，stop 停止任务。服务不会随当前运行结束自动回收，" +
                     "但仍可能因进程退出、系统回收、权限变化或设备重启而终止。",
-                parameters = parameters(
-                    executionProperties()
-                        .put("action", action("start", "list", "logs", "stop"))
-                        .put("command", text("start 要执行的命令，使用实际环境支持的 Shell 语法。"))
-                        .put("task_id", text("start 或 list 返回的任务 ID；logs、stop 使用。")),
-                    "action",
-                ),
+                parameters = daemonParameters,
             ),
         )
+    }
+
+    private fun requireCommandForActions(
+        parameters: JSONObject,
+        commandRequiredByDefault: Boolean,
+        optionalCommandActions: List<String>,
+        commandRequiredActions: List<String> = emptyList(),
+    ) {
+        val properties = parameters.getJSONObject("properties")
+        val alternatives = JSONArray()
+        if (commandRequiredByDefault) {
+            alternatives.put(requirementBranch(properties, required = listOf("command")))
+        }
+        commandRequiredActions.forEach { actionName ->
+            alternatives.put(
+                requirementBranch(
+                    properties,
+                    required = listOf("action", "command"),
+                    actionSchema = JSONObject().put("const", actionName),
+                ),
+            )
+        }
+        if (optionalCommandActions.isNotEmpty()) {
+            alternatives.put(
+                requirementBranch(
+                    properties,
+                    required = listOf("action"),
+                    actionSchema = JSONObject().put("enum", JSONArray(optionalCommandActions)),
+                ),
+            )
+        }
+        parameters.put("anyOf", alternatives)
+    }
+
+    private fun requirementBranch(
+        properties: JSONObject,
+        required: List<String>,
+        actionSchema: JSONObject? = null,
+    ): JSONObject {
+        val branchProperties = JSONObject(properties.toString())
+        if (actionSchema != null) branchProperties.put("action", actionSchema)
+        return JSONObject()
+            .put("type", "object")
+            .put("properties", branchProperties)
+            .put("required", JSONArray(required))
+            .put("additionalProperties", false)
     }
 
     private fun executionProperties(): JSONObject = JSONObject()
@@ -68,7 +144,7 @@ internal object AgentTerminalToolCatalog {
         .put("cwd", text("可选工作目录，默认当前环境工作区。"))
 
     private fun commandProperties(): JSONObject = executionProperties()
-        .put("command", text("要执行的命令，使用实际环境支持的 Shell 语法。"))
+        .put("command", commandText("要执行的命令，使用实际环境支持的 Shell 语法。"))
         .put(
             "mount_namespace",
             text("Android Root 单次 exec 可选。默认 app 使用 Eta 当前挂载视图；init 切换到 PID 1 的全局挂载视图，适用于系统应用数据路径在 App 命名空间不可见时。init 仅支持 environment=android、identity=root、无 session_id；需要 su --mount-master 或 nsenter。")
@@ -85,6 +161,8 @@ internal object AgentTerminalToolCatalog {
 
     private fun action(vararg values: String): JSONObject = text("要执行的动作。")
         .put("enum", JSONArray(values.toList()))
+
+    private fun commandText(description: String): JSONObject = text(description).put("minLength", 1)
 
     private fun text(description: String) = JSONObject().put("type", "string").put("description", description)
     private fun bool(description: String) = JSONObject().put("type", "boolean").put("description", description)

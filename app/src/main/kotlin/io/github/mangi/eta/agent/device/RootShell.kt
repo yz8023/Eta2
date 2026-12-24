@@ -63,3 +63,20 @@ internal object RootShell {
         }.getOrNull()
     }
 }
+
+/**
+ * 在 PID 1 的挂载命名空间执行一条固定的 Root 命令。
+ *
+ * 系统应用私有目录可能不在 Eta 进程的 app mount namespace 中可见；优先使用 Magisk
+ * `su --mount-master`，不可用时退回 `nsenter`，两者都不可用则明确失败。
+ */
+internal fun initMountNamespaceLauncher(command: String): String {
+    val quoted = "'" + command.replace("'", "'\\''") + "'"
+    return "if su --mount-master -c 'exit 0' >/dev/null 2>&1; then " +
+        "exec su --mount-master -c $quoted; " +
+        "elif command -v nsenter >/dev/null 2>&1; then " +
+        "exec nsenter -t 1 -m -- /system/bin/sh -c $quoted; " +
+        "elif /system/bin/toybox nsenter --help >/dev/null 2>&1; then " +
+        "exec /system/bin/toybox nsenter -t 1 -m -- /system/bin/sh -c $quoted; " +
+        "else echo ETA_INIT_MOUNT_NAMESPACE_UNAVAILABLE >&2; exit 126; fi"
+}

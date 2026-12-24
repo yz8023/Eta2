@@ -75,6 +75,11 @@
   <string name="conversation_history_sources">歷史記錄來源</string>
   <string name="conversation_history_loading">正在讀取外部歷史記錄…</string>
   <string name="conversation_history_empty">找不到外部歷史記錄</string>
+  <string name="external_history_import_to_eta">匯入為 Eta 新對話</string>
+  <string name="external_history_import_note">匯入最近 200 則訊息（最多 15 萬字）到本機新對話；舊工具呼叫轉為文字，不會自動重放。</string>
+  <string name="external_history_imported_title">匯入 · %1$s · %2$s</string>
+  <string name="external_history_imported_toast">已匯入為 Eta 新對話</string>
+  <string name="history_no_supported_database">找不到支援的對話資料庫。請確認應用程式已安裝並儲存過對話，再檢查 Root 權限與應用程式資料可見性。</string>
   <string name="conversation_role_user">使用者</string>
   <string name="conversation_role_assistant">助理</string>
   <string name="conversation_role_tool">工具</string>

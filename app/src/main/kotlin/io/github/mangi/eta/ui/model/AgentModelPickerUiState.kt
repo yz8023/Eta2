@@ -207,6 +207,7 @@ internal fun formatContextUsage(
     noUsageText: String = "No usage data yet",
     noLimitText: String = "Context window unknown, so automatic compaction is off",
     locale: Locale = Locale.getDefault(),
+    compactTokenCounts: Boolean = true,
 ): String = when {
     usage.contextWindow == null || usage.contextWindow <= 0 -> noLimitText
     usage.contextTokens == null -> noUsageText
@@ -216,24 +217,32 @@ internal fun formatContextUsage(
             minimumFractionDigits = 1
             maximumFractionDigits = 1
         }
-        "${formatCompactTokenCount(usage.contextTokens, locale)} / " +
-            "${formatCompactTokenCount(usage.contextWindow, locale)} tokens · " +
+        val formatCount: (Int) -> String = if (compactTokenCounts) {
+            { formatCompactTokenCount(it, locale) }
+        } else {
+            { NumberFormat.getIntegerInstance(locale).format(it.coerceAtLeast(0)) }
+        }
+        "${formatCount(usage.contextTokens)} / " +
+            "${formatCount(usage.contextWindow)} tokens · " +
             "${percentFormat.format(percent)}%"
     }
 }
 
-internal fun formatCompactTokenCount(value: Int, locale: Locale = Locale.getDefault()): String {
-    val absolute = kotlin.math.abs(value.toLong())
+internal fun formatCompactTokenCount(value: Int, locale: Locale = Locale.getDefault()): String =
+    formatCompactTokenCount(value.toLong(), locale)
+
+internal fun formatCompactTokenCount(value: Long, locale: Locale = Locale.getDefault()): String {
+    val safeValue = value.coerceAtLeast(0L)
     val divisor = when {
-        absolute >= 1_000_000 -> 1_000_000.0
-        absolute >= 1_000 -> 1_000.0
-        else -> return NumberFormat.getIntegerInstance(locale).format(value)
+        safeValue >= 999_950L -> 1_000_000.0
+        safeValue >= 1_000L -> 1_000.0
+        else -> return NumberFormat.getIntegerInstance(locale).format(safeValue)
     }
     val suffix = if (divisor == 1_000_000.0) "M" else "K"
     val formatted = NumberFormat.getNumberInstance(locale).apply {
         minimumFractionDigits = 0
         maximumFractionDigits = 2
         isGroupingUsed = false
-    }.format(value / divisor)
+    }.format(safeValue / divisor)
     return "$formatted$suffix"
 }

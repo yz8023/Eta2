@@ -58,6 +58,11 @@
   <string name="conversation_history_sources">History sources</string>
   <string name="conversation_history_loading">Loading external history…</string>
   <string name="conversation_history_empty">No external history found</string>
+  <string name="external_history_import_to_eta">Import as an Eta chat</string>
+  <string name="external_history_import_note">Imports the latest 200 messages (up to 150K characters) into a new local chat. Old tool calls become text and will not be replayed.</string>
+  <string name="external_history_imported_title">Imported · %1$s · %2$s</string>
+  <string name="external_history_imported_toast">Imported as a new Eta chat</string>
+  <string name="history_no_supported_database">No supported chat database found. Confirm the app is installed and has saved conversations, then check Root access and app data visibility.</string>
   <string name="conversation_role_user">User</string>
   <string name="conversation_role_assistant">Assistant</string>
   <string name="conversation_role_tool">Tool</string>
