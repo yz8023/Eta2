@@ -11,6 +11,7 @@ import org.junit.Assert.assertTrue
 import org.junit.Rule
 import org.junit.Test
 import org.junit.rules.TemporaryFolder
+import io.github.mangi.eta.agent.device.initMountNamespaceLauncher
 import io.github.mangi.eta.agent.terminal.linux.AlpineEnvironmentPaths
 import io.github.mangi.eta.agent.terminal.linux.LinuxLaunchDiagnostics
 
