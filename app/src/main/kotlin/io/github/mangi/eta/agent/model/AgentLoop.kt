@@ -1,5 +1,6 @@
 package io.github.mangi.eta.agent.model
 
+import java.util.Locale
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.runtime.ipc.AgentEvent
 import io.github.mangi.eta.agent.runtime.AgentRunController
@@ -894,10 +895,28 @@ internal class AgentLoop(
 
     private fun requiresToolFailureRecovery(outcome: ToolOutcome): Boolean {
         if (traceFormatter.isSuccessResult(outcome.result)) return false
-        val code = runCatching { JSONObject(outcome.result.content).optString("code") }
-            .getOrDefault("")
-        // 超时代表用户未提供决定；不能用自动恢复重复询问或继续待批准动作。
-        return !code.equals("USER_INPUT_TIMEOUT", ignoreCase = true)
+        val payload = runCatching { JSONObject(outcome.result.content) }.getOrNull() ?: return false
+        if (payload.optBoolean("retryable", false)) return true
+
+        val code = payload.optString("code").trim().uppercase(Locale.ROOT)
+        if (code.isBlank() || code == "USER_INPUT_TIMEOUT") return false
+
+        // 只自动恢复瞬时/运行时错误；权限、参数、工具目录和用户决定等终态交给模型说明，
+        // 避免无意义地多发模型请求，或在用户拒绝/超时后继续执行。
+        if (code in RECOVERABLE_TOOL_FAILURE_CODES ||
+            code.endsWith("_TIMEOUT") ||
+            code.endsWith("_IO_ERROR") ||
+            code.endsWith("_NETWORK_ERROR")
+        ) {
+            return true
+        }
+        val httpStatus = code.takeIf { it.startsWith("HTTP_") }
+            ?.removePrefix("HTTP_")
+            ?.toIntOrNull()
+        return httpStatus == 408 ||
+            httpStatus == 425 ||
+            httpStatus == 429 ||
+            httpStatus?.let { it in 500..599 } == true
     }
 
     private fun rejectedToolOutcome(
@@ -1143,6 +1162,18 @@ internal class AgentLoop(
     }
 
     companion object {
+        private val RECOVERABLE_TOOL_FAILURE_CODES = setOf(
+            "TOOL_ERROR",
+            "NETWORK_ERROR",
+            "CONNECTION_ERROR",
+            "TEMPORARY_ERROR",
+            "TRANSIENT_ERROR",
+            "RATE_LIMITED",
+            "RATE_LIMIT_ERROR",
+            "TOO_MANY_REQUESTS",
+            "SERVICE_UNAVAILABLE",
+            "UPSTREAM_UNAVAILABLE",
+        )
         private const val MAX_TOOL_FAILURE_RECOVERY_TURNS = 2
         private const val REPEAT_BREAKER_WARN_AT = 3
         private const val REPEAT_BREAKER_FORCE_WRAP_UP = 6
