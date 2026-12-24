@@ -29,6 +29,7 @@ import io.github.mangi.eta.data.db.EtaDatabase
 import io.github.mangi.eta.data.db.UsageRecordEntity
 import io.github.mangi.eta.data.repository.ExternalConversationRepository
 import io.github.mangi.eta.data.repository.ExternalHistorySource
+import io.github.mangi.eta.data.repository.ExternalHistoryKind
 import io.github.mangi.eta.data.repository.CharacterRepository
 import io.github.mangi.eta.agent.runtime.ipc.AgentEvent
 import io.github.mangi.eta.agent.runtime.AgentConversationIdentity
@@ -1242,6 +1243,7 @@ internal class AgentAppState(
                     label = source.label,
                     packageName = source.packageName,
                     databasePath = source.databasePath,
+                    kind = source.kind,
                 ),
             )
             val summaries = rows.map { it.toSummaryUi() }
@@ -1269,6 +1271,7 @@ internal class AgentAppState(
                     label = source.label,
                     packageName = source.packageName,
                     databasePath = source.databasePath,
+                    kind = source.kind,
                 ),
                 conversationId,
             )
@@ -1417,6 +1420,7 @@ internal class AgentAppState(
         label = label,
         packageName = packageName,
         databasePath = databasePath,
+        kind = kind,
     )
 
     private fun io.github.mangi.eta.data.repository.ExternalConversationRow.toSummaryUi() =

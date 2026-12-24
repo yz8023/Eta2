@@ -1,6 +1,7 @@
 package io.github.mangi.eta.ui.model
 
 import androidx.compose.runtime.Immutable
+import io.github.mangi.eta.data.repository.ExternalHistoryKind
 
 @Immutable
 data class ExternalHistorySourceUi(
@@ -8,6 +9,7 @@ data class ExternalHistorySourceUi(
     val label: String,
     val packageName: String,
     val databasePath: String,
+    val kind: ExternalHistoryKind = ExternalHistoryKind.ETA,
 )
 
 @Immutable

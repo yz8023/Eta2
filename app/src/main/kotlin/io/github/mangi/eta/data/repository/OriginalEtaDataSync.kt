@@ -125,9 +125,19 @@ internal object OriginalEtaDataSync {
         source: String,
         target: File,
         useInitMountNamespace: Boolean = false,
+        maxBytes: Long? = null,
     ): Boolean {
+        require(maxBytes == null || maxBytes in 1 until Long.MAX_VALUE) {
+            "maxBytes must be a positive value smaller than Long.MAX_VALUE"
+        }
         target.parentFile?.mkdirs()
-        val command = "cat '${source.replace("'", "'\\''")}'"
+        val quotedSource = "'${source.replace("'", "'\\''")}'"
+        val command = if (maxBytes == null) {
+            "cat $quotedSource"
+        } else {
+            // Read one byte beyond the cap so the caller can distinguish a complete copy from truncation.
+            "head -c ${maxBytes + 1} $quotedSource"
+        }
         val launchCommand = if (useInitMountNamespace) {
             initMountNamespaceLauncher(command)
         } else {
@@ -150,7 +160,10 @@ internal object OriginalEtaDataSync {
             }
             val exited = process.waitFor(20, TimeUnit.SECONDS)
             errorReader.join(1_000)
-            val success = exited && process.exitValue() == 0 && target.length() > 0L
+            val success = exited &&
+                process.exitValue() == 0 &&
+                target.length() > 0L &&
+                (maxBytes == null || target.length() <= maxBytes)
             if (!success) {
                 target.delete()
                 if (stderr.isNotBlank()) {

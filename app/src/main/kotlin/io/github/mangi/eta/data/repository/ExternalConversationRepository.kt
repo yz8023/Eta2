@@ -2,6 +2,7 @@ package io.github.mangi.eta.data.repository
 
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
+import com.github.luben.zstd.ZstdInputStream
 import io.github.mangi.eta.agent.device.BoundedRootCommandExecutor
 import io.github.mangi.eta.agent.device.ExternalDataPaths
 import io.github.mangi.eta.agent.device.RootAccess
@@ -13,7 +14,7 @@ import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
 
-internal enum class ExternalHistoryKind { ETA, MELON_CODE, AICODE, AIVERSE, RIKKAHUB }
+enum class ExternalHistoryKind { ETA, MELON_CODE, AICODE, AIVERSE, RIKKAHUB, DSH_GO, DSH_TAVERN }
 
 internal data class ExternalHistorySource(
     val id: String,
@@ -38,6 +39,61 @@ internal data class ExternalMessageRow(
     val toolName: String? = null,
 )
 
+private data class DshSessionLog(
+    val id: String,
+    val path: String,
+    val updatedAt: Long,
+    val version: Int,
+    val compressed: Boolean,
+)
+
+private class DshMessageAccumulator(
+    private val sessionId: String,
+    private val maxMessages: Int,
+    private val maxMessageChars: Int,
+    private val maxTextChars: Int,
+    private val textOf: (Any?) -> String,
+) {
+    private val messages = LinkedHashMap<String, ExternalMessageRow>()
+    private var messageChars = 0
+
+    fun add(
+        rawId: String,
+        fallbackId: String,
+        roleValue: String,
+        contentValue: Any?,
+        toolName: String? = null,
+    ) {
+        val role = when (roleValue.trim().lowercase()) {
+            "user" -> "user"
+            "assistant", "character", "narrator" -> "assistant"
+            "tool", "tool_result", "function" -> "tool"
+            else -> return
+        }
+        val content = textOf(contentValue).take(maxMessageChars)
+        if (content.isBlank()) return
+        val id = "$sessionId:${rawId.ifBlank { fallbackId }}"
+        val previous = messages.put(
+            id,
+            ExternalMessageRow(
+                id = id,
+                role = role,
+                content = content,
+                toolName = toolName?.takeIf(String::isNotBlank),
+            ),
+        )
+        messageChars += content.length - (previous?.content?.length ?: 0)
+        while (messages.size > maxMessages || messageChars > maxTextChars) {
+            val iterator = messages.entries.iterator()
+            if (!iterator.hasNext()) break
+            messageChars -= iterator.next().value.content.length
+            iterator.remove()
+        }
+    }
+
+    fun rows(): List<ExternalMessageRow> = messages.values.toList()
+}
+
 /**
  * 只读读取设备上其他 AI 应用的历史对话。
  *
@@ -46,55 +102,68 @@ internal data class ExternalMessageRow(
  * - AiCode / AiVerse：`databases/aicode_agent_db`、`databases/aiverse_agent_db`
  * - Melon Code（AiCode fork，`com.acaicode.app`）：Eta 系 `eta.db`，只读 SQLite 兼容读取
  * - Rikkahub：`databases/rikka_hub`
+ * - DSH-Go：`files/runtime/rootfs/root/.dsh/sessions` 下的 JSONL / Zstandard 会话
  *
  * Root 扫描与数据库/WAL/SHM 快照均使用 PID 1 的挂载命名空间，避免 Eta App 命名空间看不到其他应用数据；
  * 快照复制到本应用私有目录后只读打开，避免直接操作其他应用的数据库。
  */
 internal object ExternalConversationRepository {
     private const val MAX_SOURCES = 32
+    private const val MAX_SCAN_OUTPUT_BYTES = 1024 * 1024
     private const val MAX_CONVERSATIONS = 500
     private const val MAX_MESSAGES = 500
     private const val MAX_TEXT_CHUNKS = 2_000
     private const val MAX_EXTERNAL_MESSAGE_CHARS = 500_000
+    private const val MAX_DSH_SESSION_FILE_BYTES = 64L * 1024 * 1024
+    private const val MAX_DSH_SESSION_SCAN_BYTES = 512 * 1024
+    private const val MAX_DSH_SESSION_TEXT_CHARS = 2_000_000
     private const val PREVIEW_CHARS = 256
     private const val MELON_CHUNK_REFERENCE_PREFIX = "@eta:chunks:v1:"
     private val knownMelonCodePackages = setOf("com.acaicode.app")
-    private val knownAicodePackages = setOf(
+    private val knownAiCodePackages = setOf(
         "com.acaicode.app",
+        "com.aicode",
         "com.aicode.app",
         "com.aicode.beta",
+        "com.aicode.debug",
     )
+    private val knownAiVersePackages = setOf(
+        "com.aiverse",
+        "com.aiverse.app",
+        "com.aiverse.beta",
+        "com.aiverse.debug",
+    )
+    private val knownRikkahubPackages = setOf(
+        "me.rerere.rikkahub",
+        "me.rerere.rikkahub.debug",
+    )
+    private val knownDshPackages = setOf(
+        "io.github.ccch1mneyyy.dsh_app",
+        "io.github.ccch1mneyyy.dsh_app.debug",
+        "io.github.ccch1mneyyy.dsh_app.test",
+        "io.github.ccch1mneyyy.dsh_app.run",
+    )
+    private val knownAgentPackages =
+        knownMelonCodePackages + knownAiCodePackages + knownAiVersePackages + knownRikkahubPackages + knownDshPackages
 
     suspend fun sources(context: Context): List<ExternalHistorySource> = withContext(Dispatchers.IO) {
         RootAccess.awaitOrRetryIfPreviouslyGranted(context)
         if (!RootAccess.isGranted) return@withContext emptyList()
-        var result = runCatching {
+        val result = runCatching {
             BoundedRootCommandExecutor(AndroidAgentLogger).use { executor ->
                 executor.execute(
                     command = buildDatabaseScanCommand(),
-                    timeoutMillis = 10_000L,
-                    maxOutputBytes = 256 * 1024,
+                    timeoutMillis = 20_000L,
+                    maxOutputBytes = MAX_SCAN_OUTPUT_BYTES,
                     useInitMountNamespace = true,
                 )
             }
         }.getOrNull()
-        if (result?.ok == true && result.stdout.isBlank()) {
-            result = runCatching {
-                BoundedRootCommandExecutor(AndroidAgentLogger).use { executor ->
-                    executor.execute(
-                        command = "find /data/data/*/databases /data/user/*/*/databases " +
-                            "/data/user_de/*/*/databases -maxdepth 1 -type f 2>/dev/null || true",
-                        timeoutMillis = 10_000L,
-                        maxOutputBytes = 256 * 1024,
-                        useInitMountNamespace = true,
-                    )
-                }
-            }.getOrNull() ?: result
-        }
         val paths = result?.stdout?.takeIf { result.ok || it.isNotBlank() }
             ?.lineSequence()
             ?.map(String::trim)
             ?.filter { ExternalDataPaths.isExternalDataPath(it) }
+            ?.filterNot(::isSqliteSidecar)
             ?.toList()
             .orEmpty()
         val ownPackage = context.packageName
@@ -111,7 +180,7 @@ internal object ExternalConversationRepository {
                 databasePath = path,
                 kind = kind,
             )
-        }.distinctBy { it.databasePath }.take(MAX_SOURCES)
+        }.distinctBy { it.id }.take(MAX_SOURCES)
     }
 
     suspend fun conversations(
@@ -146,6 +215,14 @@ internal object ExternalConversationRepository {
                 withSqliteDatabase(context, source) { database ->
                     readRikkahubConversations(database)
                 }.orEmpty().take(MAX_CONVERSATIONS)
+
+            ExternalHistoryKind.DSH_GO ->
+                readDshConversations(source).take(MAX_CONVERSATIONS)
+
+            ExternalHistoryKind.DSH_TAVERN ->
+                withSqliteDatabase(context, source) { database ->
+                    readDshTavernConversations(database)
+                }.orEmpty().take(MAX_CONVERSATIONS)
         }
     }
 
@@ -179,6 +256,14 @@ internal object ExternalConversationRepository {
             ExternalHistoryKind.RIKKAHUB ->
                 withSqliteDatabase(context, source) { database ->
                     readRikkahubMessages(database, conversationId)
+                }.orEmpty()
+
+            ExternalHistoryKind.DSH_GO ->
+                readDshMessages(context, source, conversationId)
+
+            ExternalHistoryKind.DSH_TAVERN ->
+                withSqliteDatabase(context, source) { database ->
+                    readDshTavernMessages(database, conversationId)
                 }.orEmpty()
         }
     }
@@ -538,6 +623,338 @@ internal object ExternalConversationRepository {
         }
     }
 
+    private fun readDshTavernConversations(database: SQLiteDatabase): List<ExternalConversationRow> {
+        val chatColumns = tableColumns(database, "chats")
+        if (!setOf("id", "title", "updated_at").all(chatColumns::contains)) return emptyList()
+        val nodeColumns = tableColumns(database, "nodes")
+        if (!setOf("chat_id", "text").all(nodeColumns::contains)) return emptyList()
+        return database.rawQuery(
+            "SELECT id, title, updated_at FROM chats ORDER BY updated_at DESC LIMIT $MAX_CONVERSATIONS",
+            null,
+        ).use { cursor ->
+            buildList {
+                while (cursor.moveToNext()) {
+                    val id = cursor.getString(0).orEmpty()
+                    if (id.isBlank()) continue
+                    add(
+                        ExternalConversationRow(
+                            id = id,
+                            title = cursor.getString(1).orEmpty(),
+                            preview = lastDshTavernPreview(database, id, nodeColumns),
+                            updatedAt = cursor.getLong(2),
+                        ),
+                    )
+                }
+            }
+        }
+    }
+
+    private fun lastDshTavernPreview(
+        database: SQLiteDatabase,
+        conversationId: String,
+        nodeColumns: Set<String>,
+    ): String {
+        val hiddenFilter = if ("hidden" in nodeColumns) " AND hidden = 0" else ""
+        val orderColumn = if ("seq" in nodeColumns) "seq" else "rowid"
+        return runCatching {
+            database.rawQuery(
+                "SELECT text FROM nodes WHERE chat_id = ?$hiddenFilter ORDER BY $orderColumn DESC LIMIT 1",
+                arrayOf(conversationId),
+            ).use { cursor ->
+                if (cursor.moveToFirst()) cursor.getString(0).orEmpty().take(PREVIEW_CHARS) else ""
+            }
+        }.getOrDefault("")
+    }
+
+    private fun readDshTavernMessages(
+        database: SQLiteDatabase,
+        conversationId: String,
+    ): List<ExternalMessageRow> {
+        val chatColumns = tableColumns(database, "chats")
+        val nodeColumns = tableColumns(database, "nodes")
+        if (!setOf("id", "chat_id", "role", "text").all(nodeColumns::contains)) return emptyList()
+
+        val leafId = dshTavernCurrentLeaf(database, conversationId, chatColumns)
+        if (leafId.isNullOrBlank() || "parent_id" !in nodeColumns || "depth" !in nodeColumns) {
+            return readDshTavernFlatMessages(database, conversationId, nodeColumns)
+        }
+
+        val hiddenExpression = if ("hidden" in nodeColumns) "hidden" else "0"
+        val parentHiddenExpression = if ("hidden" in nodeColumns) "parent.hidden" else "0"
+        val speakerExpression = if ("speaker" in nodeColumns) "speaker" else "''"
+        val parentSpeakerExpression = if ("speaker" in nodeColumns) "parent.speaker" else "''"
+        val query = """
+            WITH RECURSIVE selected_path(id, parent_id, depth, role, speaker, text, hidden) AS (
+                SELECT id, parent_id, depth, role, $speakerExpression, text, $hiddenExpression
+                FROM nodes WHERE id = ? AND chat_id = ?
+                UNION ALL
+                SELECT parent.id, parent.parent_id, parent.depth, parent.role,
+                    $parentSpeakerExpression, parent.text, $parentHiddenExpression
+                FROM nodes AS parent
+                JOIN selected_path AS child ON parent.id = child.parent_id
+                WHERE parent.chat_id = ?
+            )
+            SELECT id, role, speaker, text FROM selected_path
+            WHERE hidden = 0 ORDER BY depth ASC LIMIT $MAX_MESSAGES
+        """.trimIndent()
+        val rows = mutableListOf<ExternalMessageRow>()
+        database.rawQuery(query, arrayOf(leafId, conversationId, conversationId)).use { cursor ->
+            while (cursor.moveToNext()) {
+                val row = addDshTavernMessage(
+                    id = cursor.getString(0).orEmpty(),
+                    role = cursor.getString(1).orEmpty(),
+                    speaker = cursor.getString(2).orEmpty(),
+                    content = cursor.getString(3).orEmpty(),
+                )
+                if (row != null) rows += row
+            }
+        }
+        return rows
+    }
+
+    private fun dshTavernCurrentLeaf(
+        database: SQLiteDatabase,
+        conversationId: String,
+        chatColumns: Set<String>,
+    ): String? {
+        if ("current_leaf_id" !in chatColumns) return null
+        return runCatching {
+            database.rawQuery(
+                "SELECT current_leaf_id FROM chats WHERE id = ? LIMIT 1",
+                arrayOf(conversationId),
+            ).use { cursor -> if (cursor.moveToFirst()) cursor.getString(0) else null }
+        }.getOrNull()
+    }
+
+    private fun readDshTavernFlatMessages(
+        database: SQLiteDatabase,
+        conversationId: String,
+        nodeColumns: Set<String>,
+    ): List<ExternalMessageRow> {
+        val hiddenFilter = if ("hidden" in nodeColumns) " AND hidden = 0" else ""
+        val speakerExpression = if ("speaker" in nodeColumns) "speaker" else "''"
+        val depthExpression = if ("seq" in nodeColumns) "seq" else "rowid"
+        val rows = mutableListOf<ExternalMessageRow>()
+        database.rawQuery(
+            "SELECT id, role, $speakerExpression, text FROM nodes " +
+                "WHERE chat_id = ?$hiddenFilter ORDER BY $depthExpression ASC LIMIT $MAX_MESSAGES",
+            arrayOf(conversationId),
+        ).use { cursor ->
+            while (cursor.moveToNext()) {
+                val row = addDshTavernMessage(
+                    id = cursor.getString(0).orEmpty(),
+                    role = cursor.getString(1).orEmpty(),
+                    speaker = cursor.getString(2).orEmpty(),
+                    content = cursor.getString(3).orEmpty(),
+                )
+                if (row != null) rows += row
+            }
+        }
+        return rows
+    }
+
+    private fun addDshTavernMessage(
+        id: String,
+        role: String,
+        speaker: String,
+        content: String,
+    ): ExternalMessageRow? {
+        if (content.isBlank()) return null
+        val mappedRole = when (role.lowercase()) {
+            "user" -> "user"
+            "character", "narrator" -> "assistant"
+            "system" -> "assistant"
+            else -> return null
+        }
+        val renderedContent = when {
+            role.equals("system", ignoreCase = true) -> "[历史系统说明]\n$content"
+            role.equals("character", ignoreCase = true) && speaker.isNotBlank() -> "[$speaker]\n$content"
+            else -> content
+        }
+        return ExternalMessageRow(id = id, role = mappedRole, content = renderedContent)
+    }
+
+    private fun readDshConversations(source: ExternalHistorySource): List<ExternalConversationRow> =
+        listDshSessionLogs(source).take(MAX_CONVERSATIONS).map { session ->
+            ExternalConversationRow(
+                id = session.id,
+                title = session.id,
+                preview = "",
+                updatedAt = session.updatedAt,
+                projectId = File(session.path).parentFile?.parentFile?.name,
+            )
+        }
+
+    private fun readDshMessages(
+        context: Context,
+        source: ExternalHistorySource,
+        conversationId: String,
+    ): List<ExternalMessageRow> {
+        val session = listDshSessionLogs(source).firstOrNull { it.id == conversationId } ?: return emptyList()
+        val localFile = File(
+            context.cacheDir,
+            "external-dsh-${source.id.hashCode().toUInt()}-${conversationId.hashCode().toUInt()}.jsonl",
+        )
+        localFile.parentFile?.mkdirs()
+        localFile.delete()
+        if (!OriginalEtaDataSync.copyRootFile(
+                session.path,
+                localFile,
+                useInitMountNamespace = true,
+                maxBytes = MAX_DSH_SESSION_FILE_BYTES,
+            )
+        ) {
+            AndroidAgentLogger.warn("External DSH session copy failed or exceeded the read limit: ${session.path}")
+            return emptyList()
+        }
+
+        return try {
+            val fileInput = localFile.inputStream()
+            val decodedInput = if (session.compressed) ZstdInputStream(fileInput) else fileInput
+            val reader = decodedInput.bufferedReader(Charsets.UTF_8)
+            val messages = DshMessageAccumulator(
+                conversationId,
+                MAX_MESSAGES,
+                MAX_EXTERNAL_MESSAGE_CHARS,
+                MAX_DSH_SESSION_TEXT_CHARS,
+                ::dshText,
+            )
+            reader.use {
+                var lineIndex = 0
+                while (true) {
+                    val line = it.readLine() ?: break
+                    if (lineIndex++ == 0 || line.isBlank() || line.length > MAX_EXTERNAL_MESSAGE_CHARS * 4) {
+                        continue
+                    }
+                    val event = runCatching { JSONObject(line) }.getOrNull() ?: continue
+                    appendDshEvent(event, lineIndex, messages)
+                }
+            }
+            messages.rows()
+        } catch (failure: Exception) {
+            AndroidAgentLogger.warn("External DSH session read failed: ${failure.message}")
+            emptyList()
+        } finally {
+            localFile.delete()
+        }
+    }
+
+    private fun appendDshEvent(
+        event: JSONObject,
+        lineIndex: Int,
+        messages: DshMessageAccumulator,
+    ) {
+        val type = event.optString("type")
+        val data = event.optJSONObject("data") ?: return
+        val sequence = event.optLong("seq", lineIndex.toLong()).toString()
+        when (type) {
+            "agent/inbox/spliced" -> {
+                val inserted = data.optJSONArray("inserted") ?: return
+                for (index in 0 until inserted.length()) {
+                    val message = inserted.optJSONObject(index) ?: continue
+                    val role = message.optString("role").ifBlank {
+                        if (message.optJSONObject("source")?.optString("kind") == "user") "user" else ""
+                    }
+                    messages.add(
+                        message.optString("id"),
+                        "$type-$sequence-$index",
+                        role,
+                        message.opt("content"),
+                    )
+                }
+            }
+            "user/message" -> messages.add(
+                data.optString("id"),
+                "$type-$sequence",
+                "user",
+                data.opt("content"),
+            )
+            "assistant/message", "tool/result" -> {
+                val message = data.optJSONObject("message") ?: return
+                val isTool = type == "tool/result"
+                val toolName = message.optString("toolName")
+                    .ifBlank { message.optString("name").ifBlank { data.optString("toolName") } }
+                messages.add(
+                    message.optString("id"),
+                    "$type-$sequence",
+                    if (isTool) "tool" else "assistant",
+                    message.opt("content"),
+                    toolName,
+                )
+            }
+        }
+    }
+
+    private fun listDshSessionLogs(source: ExternalHistorySource): List<DshSessionLog> {
+        val root = shellQuote(source.databasePath)
+        val names = "\\( -name 'session.jsonl' -o -name 'session.v*.jsonl' " +
+            "-o -name 'session.jsonl.zstd' -o -name 'session.v*.jsonl.zstd' \\)"
+        val find = "find $root -maxdepth 4 -type f $names -print 2>/dev/null"
+        val command = "$find | while IFS= read -r f; do " +
+            "mtime=\$(stat -c %Y \"\$f\" 2>/dev/null || echo 0); " +
+            "printf '%s\\t%s\\n' \"\$mtime\" \"\$f\"; done; true"
+        val result = runCatching {
+            BoundedRootCommandExecutor(AndroidAgentLogger).use { executor ->
+                executor.execute(
+                    command = command,
+                    timeoutMillis = 10_000L,
+                    maxOutputBytes = MAX_DSH_SESSION_SCAN_BYTES,
+                    useInitMountNamespace = true,
+                )
+            }
+        }.getOrNull() ?: return emptyList()
+        if (!result.ok && result.stdout.isBlank()) return emptyList()
+
+        val generationPattern = Regex("""^session(?:\.v(\d+))?\.jsonl(?:\.zstd)?$""")
+        val entries = result.stdout.lineSequence().mapNotNull { line ->
+            val separator = line.indexOf('\t')
+            if (separator <= 0) return@mapNotNull null
+            val updatedAtSeconds = line.substring(0, separator).toLongOrNull() ?: 0L
+            val path = line.substring(separator + 1).trim()
+            if (!path.startsWith("${source.databasePath.trimEnd('/')}/")) return@mapNotNull null
+            val file = File(path)
+            val match = generationPattern.matchEntire(file.name) ?: return@mapNotNull null
+            val sessionDirectory = file.parentFile ?: return@mapNotNull null
+            DshSessionLog(
+                id = sessionDirectory.name,
+                path = path,
+                updatedAt = updatedAtSeconds.coerceAtLeast(0L) * 1000L,
+                version = match.groupValues.getOrNull(1)?.toIntOrNull() ?: 0,
+                compressed = file.name.endsWith(".zstd"),
+            )
+        }.toList()
+
+        return entries
+            .groupBy(DshSessionLog::id)
+            .values
+            .mapNotNull { versions ->
+                versions.maxWithOrNull(compareBy<DshSessionLog> { it.version }.thenBy { it.updatedAt })
+            }
+            .sortedByDescending(DshSessionLog::updatedAt)
+            .take(MAX_CONVERSATIONS)
+    }
+
+    private fun dshText(value: Any?): String = when (value) {
+        is String -> value
+        is JSONArray -> buildString {
+            for (index in 0 until value.length()) {
+                val part = value.optJSONObject(index) ?: continue
+                when (part.optString("type")) {
+                    "text", "input_text", "output_text", "markdown" -> append(part.optString("text"))
+                    "image", "input_image" -> append("[图片]")
+                    "file", "input_file" -> append("[文件]")
+                }
+            }
+        }
+        is JSONObject -> {
+            val directText = value.optString("text")
+            if (directText.isNotBlank()) directText else dshText(value.opt("content"))
+        }
+        else -> ""
+    }
+
+    private fun shellQuote(value: String): String = "'" + value.replace("'", "'\\''") + "'"
+
     private fun tableColumns(database: SQLiteDatabase, table: String): Set<String> =
         runCatching {
             database.rawQuery("PRAGMA table_info($table)", null).use { cursor ->
@@ -574,27 +991,50 @@ internal object ExternalConversationRepository {
         }
         // Melon Code / AiCode builds may rename the Room database while keeping the same schema.
         // Probe all DB files only under these known app packages; don't traverse every app database.
-        val aicodeDatabases = knownAicodePackages.flatMap { packageName ->
+        val knownAgentDatabases = knownAgentPackages.flatMap { packageName ->
             listOf(
                 "/data/data/$packageName/databases/*",
                 "/data/user/*/$packageName/databases/*",
                 "/data/user_de/*/$packageName/databases/*",
             )
         }
-        val globs = (namedDatabases + aicodeDatabases).joinToString(" ")
-        // 末尾 true：glob 循环最后一个候选不存在时仍保持退出码 0。
-        return "for f in $globs; do [ -f \"\$f\" ] && echo \"\$f\"; done; true"
+        val globs = (namedDatabases + knownAgentDatabases).joinToString(" ")
+        val knownNameScan = "for f in $globs; do [ -f \"\$f\" ] && echo \"\$f\"; done"
+        val genericScan = "find /data/data/*/databases /data/user/*/*/databases " +
+            "/data/user_de/*/*/databases -maxdepth 1 -type f -print 2>/dev/null"
+        val dshSessionRoots = knownDshPackages.flatMap { packageName ->
+            listOf(
+                "/data/data/$packageName/files/runtime/rootfs/root/.dsh/sessions",
+                "/data/user/*/$packageName/files/runtime/rootfs/root/.dsh/sessions",
+                "/data/user_de/*/$packageName/files/runtime/rootfs/root/.dsh/sessions",
+            )
+        }.joinToString(" ")
+        val dshSessionScan = "for d in $dshSessionRoots; do [ -d \"\$d\" ] && echo \"\$d\"; done"
+        // 同时执行已知文件名扫描与通用目录扫描；不能因 Eta 的 eta.db 存在而跳过其他应用的改名数据库。
+        return "$knownNameScan; $genericScan; $dshSessionScan; true"
+    }
+
+    private fun isSqliteSidecar(path: String): Boolean {
+        val name = File(path).name
+        return name.endsWith("-wal") || name.endsWith("-shm") || name.endsWith("-journal")
     }
 
     private fun kindForSource(packageName: String, path: String): ExternalHistoryKind? {
-        if (packageName in knownMelonCodePackages && File(path).name in setOf("eta.db", "melon_code.db")) {
+        val name = File(path).name.lowercase()
+        if (packageName in knownDshPackages && path.endsWith("/.dsh/sessions")) {
+            return ExternalHistoryKind.DSH_GO
+        }
+        if (packageName in knownMelonCodePackages && name in setOf("eta.db", "melon_code.db")) {
             return ExternalHistoryKind.MELON_CODE
         }
+        // eta.db 不是足够的来源标识：其他应用也可能使用这个文件名，交给 schema 探测，
+        // 只有原版 Eta 包名才直接走 Eta Room 读取器。
+        if (name == "eta.db" && packageName != "io.github.mangi.eta") return null
         return kindForDatabase(path)
     }
 
     private fun kindForDatabase(path: String): ExternalHistoryKind? {
-        val name = File(path).name
+        val name = File(path).name.lowercase()
         return when {
             name == "eta.db" || name == "milkcode.db" -> ExternalHistoryKind.ETA
             name == "aicode_agent_db" || name == "aicode_agent_db.db" -> ExternalHistoryKind.AICODE
@@ -603,6 +1043,7 @@ internal object ExternalConversationRepository {
             name == "aiverse.db" -> ExternalHistoryKind.AIVERSE
             name == "rikka_hub" || name == "rikka_hub.db" -> ExternalHistoryKind.RIKKAHUB
             name == "rikkahub.db" -> ExternalHistoryKind.RIKKAHUB
+            name == "tavern.sqlite3" -> ExternalHistoryKind.DSH_TAVERN
             else -> null
         }
     }
@@ -611,8 +1052,21 @@ internal object ExternalConversationRepository {
     private fun isLikelyHistoryDatabase(path: String): Boolean {
         val name = File(path).name.lowercase()
         val packageName = ExternalDataPaths.packageName(path)?.lowercase().orEmpty()
-        if (packageName in knownAicodePackages) return true
-        return listOf("chat", "conversation", "session", "agent", "message", "rikka", "aicode", "aiverse", "dsh")
+        if (packageName in knownAgentPackages) return true
+        return listOf(
+            "chat",
+            "conversation",
+            "session",
+            "agent",
+            "message",
+            "rikka",
+            "aicode",
+            "aiverse",
+            "dsh",
+            "tavern",
+            "assistant",
+            "llm",
+        )
             .any { it in name || it in packageName }
     }
 
@@ -621,6 +1075,16 @@ internal object ExternalConversationRepository {
         val probe = File(context.cacheDir, "history-probe-${path.hashCode().toUInt()}.db")
         deleteDatabaseFiles(probe)
         if (!OriginalEtaDataSync.copyRootFile(path, probe, useInitMountNamespace = true)) return null
+        OriginalEtaDataSync.copyRootFile(
+            "$path-wal",
+            File(probe.path + "-wal"),
+            useInitMountNamespace = true,
+        )
+        OriginalEtaDataSync.copyRootFile(
+            "$path-shm",
+            File(probe.path + "-shm"),
+            useInitMountNamespace = true,
+        )
         return try {
             SQLiteDatabase.openDatabase(probe.absolutePath, null, SQLiteDatabase.OPEN_READONLY).use { database ->
                 val tables = database.rawQuery(
@@ -633,7 +1097,9 @@ internal object ExternalConversationRepository {
                 }
                 when {
                     "ConversationEntity" in tables && "message_node" in tables -> ExternalHistoryKind.RIKKAHUB
-                    "chat_sessions" in tables && "agent_messages" in tables -> ExternalHistoryKind.AICODE
+                    "chat_sessions" in tables && "agent_messages" in tables ->
+                        kindForAgentDatabase(ExternalDataPaths.packageName(path))
+                    "chats" in tables && "nodes" in tables -> ExternalHistoryKind.DSH_TAVERN
                     "conversations" in tables && "conversation_messages" in tables ->
                         if (ExternalDataPaths.packageName(path) in knownMelonCodePackages) {
                             ExternalHistoryKind.MELON_CODE
@@ -659,16 +1125,26 @@ internal object ExternalConversationRepository {
         }.getOrNull()?.takeIf(String::isNotBlank)
         return label ?: when {
             packageName == "com.acaicode.app" -> "Melon Code"
-            packageName in knownAicodePackages -> "AiCode"
+            packageName in knownAiCodePackages -> "AiCode"
+            packageName in knownAiVersePackages -> "AiVerse"
             else -> when (kind) {
                 ExternalHistoryKind.ETA -> "Eta"
                 ExternalHistoryKind.MELON_CODE -> "Melon Code"
                 ExternalHistoryKind.AICODE -> "AiCode"
                 ExternalHistoryKind.AIVERSE -> "AiVerse"
                 ExternalHistoryKind.RIKKAHUB -> "Rikkahub"
+                ExternalHistoryKind.DSH_GO -> "DSH Go"
+                ExternalHistoryKind.DSH_TAVERN -> "DSH Go"
             }
         }
     }
+
+    private fun kindForAgentDatabase(packageName: String?): ExternalHistoryKind =
+        if (packageName != null && packageName in knownAiVersePackages) {
+            ExternalHistoryKind.AIVERSE
+        } else {
+            ExternalHistoryKind.AICODE
+        }
 
     private fun deleteDatabaseFiles(databaseFile: File) {
         listOf("", "-wal", "-shm", "-journal").forEach { suffix ->

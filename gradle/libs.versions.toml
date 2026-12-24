@@ -29,11 +29,13 @@ json = "20260814"
 robolectric = "4.18.1"
 commonsCompress = "1.28.0"
 xz = "1.12"
+zstdJni = "1.6.0-3"
 
 [libraries]
 kotlin-gradle-plugin = { group = "org.jetbrains.kotlin", name = "kotlin-gradle-plugin", version.ref = "kotlin" }
 commons-compress = { group = "org.apache.commons", name = "commons-compress", version.ref = "commonsCompress" }
 xz = { group = "org.tukaani", name = "xz", version.ref = "xz" }
+zstdJni = { group = "com.github.luben", name = "zstd-jni", version.ref = "zstdJni" }
 libxposed-api = { group = "io.github.libxposed", name = "api", version.ref = "libxposedApi" }
 libxposed-service = { group = "io.github.libxposed", name = "service", version.ref = "libxposedService" }
 dexkit = { group = "org.luckypray", name = "dexkit", version.ref = "dexkit" }
