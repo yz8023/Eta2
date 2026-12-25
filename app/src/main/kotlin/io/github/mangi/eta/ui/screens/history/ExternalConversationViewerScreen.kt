@@ -10,6 +10,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -20,6 +24,7 @@ import io.github.mangi.eta.R
 import io.github.mangi.eta.ui.components.ScaffoldPage
 import io.github.mangi.eta.ui.model.ExternalConversationMessageUi
 import io.github.mangi.eta.ui.model.ExternalConversationViewerState
+import io.github.mangi.eta.ui.model.ProjectSummaryUi
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
@@ -30,24 +35,29 @@ import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
 @Composable
 fun ExternalConversationViewerScreen(
     state: ExternalConversationViewerState,
+    projects: List<ProjectSummaryUi>,
     onBack: () -> Unit,
-    onImportAsEtaConversation: () -> Unit,
+    onContinueInEta: () -> Unit,
+    onImportToProject: (String) -> Unit,
+    onCreateProject: () -> Unit,
+    onCopyConversationId: () -> Unit,
 ) {
+    var showingProjects by remember(state.source.id, state.conversationId) { mutableStateOf(false) }
     ScaffoldPage(
         title = state.title.ifBlank { state.source.label },
         onBack = onBack,
     ) {
         if (!state.loading && state.messages.isNotEmpty()) {
-            item(key = "external_history_import_action") {
+            item(key = "external_history_actions") {
                 Column(
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 20.dp, vertical = 8.dp),
-                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     TextButton(
-                        text = stringResource(R.string.external_history_import_to_eta),
-                        onClick = onImportAsEtaConversation,
+                        text = stringResource(R.string.external_history_continue),
+                        onClick = onContinueInEta,
                         minWidth = 0.dp,
                         minHeight = 36.dp,
                         cornerRadius = 18.dp,
@@ -55,6 +65,61 @@ fun ExternalConversationViewerScreen(
                         insideMargin = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
                         modifier = Modifier.fillMaxWidth(),
                     )
+                    TextButton(
+                        text = stringResource(R.string.external_history_add_to_project),
+                        onClick = { showingProjects = !showingProjects },
+                        minWidth = 0.dp,
+                        minHeight = 36.dp,
+                        cornerRadius = 18.dp,
+                        insideMargin = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    TextButton(
+                        text = stringResource(R.string.external_history_copy_id),
+                        onClick = onCopyConversationId,
+                        minWidth = 0.dp,
+                        minHeight = 36.dp,
+                        cornerRadius = 18.dp,
+                        insideMargin = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    )
+                    if (showingProjects) {
+                        Text(
+                            text = stringResource(R.string.external_history_choose_project),
+                            modifier = Modifier.padding(horizontal = 8.dp, vertical = 2.dp),
+                            style = MiuixTheme.textStyles.footnote2,
+                            color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.62f),
+                        )
+                        if (projects.isEmpty()) {
+                            Text(
+                                text = stringResource(R.string.external_history_no_projects),
+                                modifier = Modifier.padding(horizontal = 8.dp),
+                                style = MiuixTheme.textStyles.footnote2,
+                                color = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.62f),
+                            )
+                        } else {
+                            projects.forEach { project ->
+                                TextButton(
+                                    text = project.name,
+                                    onClick = { onImportToProject(project.id) },
+                                    minWidth = 0.dp,
+                                    minHeight = 36.dp,
+                                    cornerRadius = 18.dp,
+                                    insideMargin = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+                                    modifier = Modifier.fillMaxWidth(),
+                                )
+                            }
+                        }
+                        TextButton(
+                            text = stringResource(R.string.external_history_create_project),
+                            onClick = onCreateProject,
+                            minWidth = 0.dp,
+                            minHeight = 36.dp,
+                            cornerRadius = 18.dp,
+                            insideMargin = PaddingValues(horizontal = 16.dp, vertical = 6.dp),
+                            modifier = Modifier.fillMaxWidth(),
+                        )
+                    }
                     Text(
                         text = stringResource(R.string.external_history_import_note),
                         modifier = Modifier.padding(horizontal = 8.dp),

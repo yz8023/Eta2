@@ -76,7 +76,13 @@
   <string name="conversation_history_loading">正在讀取外部歷史記錄…</string>
   <string name="conversation_history_empty">找不到外部歷史記錄</string>
   <string name="external_history_import_to_eta">匯入為 Eta 新對話</string>
-  <string name="external_history_import_note">匯入最近 200 則訊息（最多 15 萬字）到本機新對話；舊工具呼叫轉為文字，不會自動重放。</string>
+  <string name="external_history_continue">在 Eta 中續聊</string>
+  <string name="external_history_add_to_project">匯入到專案</string>
+  <string name="external_history_choose_project">選擇專案。Eta 會將這段對話匯入所選專案。</string>
+  <string name="external_history_no_projects">尚無專案。建立專案後即可匯入這段對話。</string>
+  <string name="external_history_create_project">建立專案</string>
+  <string name="external_history_copy_id">複製對話 ID</string>
+  <string name="external_history_import_note">查看時為唯讀。只有選擇「續聊」或專案後，才會匯入最近 200 則訊息（最多 15 萬字）；舊工具呼叫會轉為文字，不會重播。</string>
   <string name="external_history_imported_title">匯入 · %1$s · %2$s</string>
   <string name="external_history_imported_toast">已匯入為 Eta 新對話</string>
   <string name="history_no_supported_database">找不到支援的對話資料庫。請確認應用程式已安裝並儲存過對話，再檢查 Root 權限與應用程式資料可見性。</string>

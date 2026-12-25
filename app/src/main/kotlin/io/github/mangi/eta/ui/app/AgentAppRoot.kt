@@ -671,7 +671,10 @@ fun AgentAppRoot(
             onRefreshExternalHistorySources = {
                 agentState.refreshExternalHistorySources(forceRefresh = true)
             },
-            onOpenExternalConversation = agentState::openExternalConversation,
+            onOpenExternalConversation = { source, conversationId ->
+                closeConversationPane(animate = true)
+                agentState.openExternalConversation(source, conversationId)
+            },
         ) { padding ->
             Box(
                 modifier = Modifier
@@ -1758,6 +1761,7 @@ fun AgentAppRoot(
                                 Toast.LENGTH_SHORT,
                             ).show()
                         }
+                        request.onCreated(created)
                         request.onCompleted()
                     },
                 )
@@ -1844,9 +1848,41 @@ fun AgentAppRoot(
             ) {
                 ExternalConversationViewerScreen(
                     state = viewer,
+                    projects = agentState.conversationPaneState.projects,
                     onBack = agentState::closeExternalConversationViewer,
-                    onImportAsEtaConversation = {
+                    onContinueInEta = {
                         agentState.importExternalConversation(viewer.source, viewer.conversationId)
+                    },
+                    onImportToProject = { projectId ->
+                        agentState.importExternalConversation(
+                            viewer.source,
+                            viewer.conversationId,
+                            projectId,
+                        )
+                    },
+                    onCreateProject = {
+                        projectEditorRequest = ProjectEditorRequest(
+                            editingProject = null,
+                            openAfterCreate = false,
+                            onCreated = { project ->
+                                agentState.importExternalConversation(
+                                    viewer.source,
+                                    viewer.conversationId,
+                                    project.id,
+                                )
+                            },
+                        )
+                    },
+                    onCopyConversationId = {
+                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
+                        clipboard.setPrimaryClip(
+                            ClipData.newPlainText("External conversation id", viewer.conversationId),
+                        )
+                        Toast.makeText(
+                            context,
+                            resources.getString(R.string.conversation_id_copied),
+                            Toast.LENGTH_SHORT,
+                        ).show()
                     },
                 )
             }
@@ -1922,6 +1958,7 @@ private data class ProjectEditorRequest(
     val editingProject: Project?,
     val openAfterCreate: Boolean = true,
     val moveConversationIdsAfterCreate: List<String> = emptyList(),
+    val onCreated: (Project) -> Unit = {},
     val onCompleted: () -> Unit = {},
 )
 

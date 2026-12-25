@@ -11,6 +11,12 @@ import androidx.room.Upsert
 @Dao
 internal interface ConversationDao : ChunkedTextDao {
     @Query(
+        "SELECT id, title, updated_at, project_id FROM conversations " +
+            "ORDER BY updated_at DESC, id ASC"
+    )
+    suspend fun conversationListMetadata(): List<ConversationListRow>
+
+    @Query(
         "SELECT c.id, c.title, c.reasoning_effort, c.created_at, c.updated_at, c.model_id, c.is_pinned, c.project_id, " +
             "(c.roleplay_json != '') AS has_roleplay, " +
             "m.id AS message_id, m.type AS message_type, m.tool_name, " +

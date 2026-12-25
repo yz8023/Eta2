@@ -10,6 +10,8 @@ import io.github.mangi.eta.agent.device.RootAccess
 import io.github.mangi.eta.core.AndroidAgentLogger
 import io.github.mangi.eta.data.db.EtaDatabase
 import java.io.File
+import java.security.MessageDigest
+import java.util.concurrent.ConcurrentHashMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
@@ -33,10 +35,15 @@ internal data class ExternalHistorySourcesCache(
     val isFresh: Boolean,
 )
 
+internal data class ExternalHistoryConversationsCache(
+    val conversations: List<ExternalConversationRow>,
+    val scannedAtMillis: Long,
+    val isFresh: Boolean,
+)
+
 internal data class ExternalConversationRow(
     val id: String,
     val title: String,
-    val preview: String,
     val updatedAt: Long,
     val projectId: String? = null,
 )
@@ -54,6 +61,12 @@ private data class DshSessionLog(
     val updatedAt: Long,
     val version: Int,
     val compressed: Boolean,
+)
+
+private data class DshSessionLogsCache(
+    val sessions: List<DshSessionLog>,
+    val scannedAtMillis: Long,
+    val isFresh: Boolean,
 )
 
 private class DshMessageAccumulator(
@@ -125,6 +138,12 @@ internal object ExternalConversationRepository {
     private const val SOURCE_CACHE_VERSION_KEY = "version"
     private const val SOURCE_CACHE_VERSION = 1
     private const val SOURCE_CACHE_TTL_MS = 5 * 60 * 1000L
+    private const val CONVERSATION_CACHE_VERSION = 2
+    private const val CONVERSATION_CACHE_TTL_MS = 5 * 60 * 1000L
+    private const val DATABASE_SNAPSHOT_TTL_MS = 10 * 60 * 1000L
+    private const val DSH_SESSION_CACHE_TTL_MS = 5 * 60 * 1000L
+    private const val DSH_MESSAGE_CACHE_TTL_MS = 60 * 1000L
+    private const val DSH_SESSION_CACHE_VERSION = 1
     private const val MAX_CONVERSATIONS = 500
     private const val MAX_MESSAGES = 500
     private const val MAX_TEXT_CHUNKS = 2_000
@@ -132,7 +151,6 @@ internal object ExternalConversationRepository {
     private const val MAX_DSH_SESSION_FILE_BYTES = 64L * 1024 * 1024
     private const val MAX_DSH_SESSION_SCAN_BYTES = 512 * 1024
     private const val MAX_DSH_SESSION_TEXT_CHARS = 2_000_000
-    private const val PREVIEW_CHARS = 256
     private const val MELON_CHUNK_REFERENCE_PREFIX = "@eta:chunks:v1:"
     private val knownMelonCodePackages = setOf("com.acaicode.app")
     private val knownAiCodePackages = setOf(
@@ -161,6 +179,8 @@ internal object ExternalConversationRepository {
     private val knownAgentPackages =
         knownMelonCodePackages + knownAiCodePackages + knownAiVersePackages + knownRikkahubPackages + knownDshPackages
     private val sourceScanMutex = Mutex()
+    private val conversationScanMutexes = ConcurrentHashMap<String, Mutex>()
+    private val sourceDatabaseMutexes = ConcurrentHashMap<String, Mutex>()
 
     /** Cached source index is shown immediately while a stale index is refreshed in the background. */
     fun cachedSources(context: Context): ExternalHistorySourcesCache? {
@@ -280,46 +300,167 @@ internal object ExternalConversationRepository {
             .apply()
     }
 
+    /** A small private on-disk index lets the history pane show its rows before Root refresh completes. */
+    fun cachedConversations(
+        context: Context,
+        source: ExternalHistorySource,
+    ): ExternalHistoryConversationsCache? {
+        val cacheFile = conversationCacheFile(context, source)
+        if (!cacheFile.isFile) return null
+        if (cacheFile.length() !in 1..512_000) {
+            cacheFile.delete()
+            return null
+        }
+        val root = runCatching { JSONObject(cacheFile.readText(Charsets.UTF_8)) }.getOrNull()
+        if (root == null) {
+            cacheFile.delete()
+            return null
+        }
+        if (root.optInt("version") != CONVERSATION_CACHE_VERSION) {
+            cacheFile.delete()
+            return null
+        }
+        val scannedAt = root.optLong("scannedAt")
+        if (scannedAt <= 0L) return null
+        val array = root.optJSONArray("rows") ?: return null
+        val rows = buildList {
+            for (index in 0 until array.length()) {
+                val item = array.optJSONObject(index) ?: continue
+                val id = item.optString("id").takeIf(String::isNotBlank) ?: continue
+                add(
+                    ExternalConversationRow(
+                        id = id,
+                        title = item.optString("title"),
+                        updatedAt = item.optLong("updatedAt"),
+                        projectId = if (item.isNull("projectId")) null else {
+                            item.optString("projectId").takeIf(String::isNotBlank)
+                        },
+                    ),
+                )
+            }
+        }.take(MAX_CONVERSATIONS)
+        val age = System.currentTimeMillis() - scannedAt
+        return ExternalHistoryConversationsCache(
+            conversations = rows,
+            scannedAtMillis = scannedAt,
+            isFresh = age in 0 until CONVERSATION_CACHE_TTL_MS,
+        )
+    }
+
+    private fun writeConversationCache(
+        context: Context,
+        source: ExternalHistorySource,
+        conversations: List<ExternalConversationRow>,
+    ) {
+        val rows = JSONArray()
+        conversations.take(MAX_CONVERSATIONS).forEach { row ->
+            rows.put(
+                JSONObject()
+                    .put("id", row.id)
+                    .put("title", row.title)
+                    .put("updatedAt", row.updatedAt)
+                    .put("projectId", row.projectId ?: JSONObject.NULL),
+            )
+        }
+        val root = JSONObject()
+            .put("version", CONVERSATION_CACHE_VERSION)
+            .put("scannedAt", System.currentTimeMillis())
+            .put("rows", rows)
+        val target = conversationCacheFile(context, source)
+        val temporary = File(target.parentFile, "${target.name}.tmp")
+        runCatching {
+            target.parentFile?.mkdirs()
+            temporary.writeText(root.toString(), Charsets.UTF_8)
+            if (!temporary.renameTo(target)) {
+                temporary.copyTo(target, overwrite = true)
+                temporary.delete()
+            }
+        }.onFailure {
+            temporary.delete()
+            AndroidAgentLogger.warn("External history index cache write failed: ${it.javaClass.simpleName}")
+        }
+    }
+
+    private fun conversationCacheFile(context: Context, source: ExternalHistorySource): File =
+        File(
+            context.applicationContext.cacheDir,
+            "external-history-index-${cacheToken("${source.id}\u0000${source.databasePath}")}.json",
+        )
+
+    private fun databaseSnapshotFile(context: Context, source: ExternalHistorySource): File =
+        File(
+            context.applicationContext.cacheDir,
+            "external-history-snapshot-${cacheToken("${source.id}\u0000${source.databasePath}")}.db",
+        )
+
+    private fun cacheToken(value: String): String =
+        MessageDigest.getInstance("SHA-256")
+            .digest(value.toByteArray(Charsets.UTF_8))
+            .take(12)
+            .joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
+
     suspend fun conversations(
         context: Context,
         source: ExternalHistorySource,
+        forceRefresh: Boolean = false,
     ): List<ExternalConversationRow> = withContext(Dispatchers.IO) {
-        when (source.kind) {
-            ExternalHistoryKind.ETA -> withEtaDatabase(context, source) { database ->
-                database.conversationDao().conversationIndex().mapNotNull { row ->
-                    if (row.id.isBlank()) return@mapNotNull null
-                    ExternalConversationRow(
-                        id = row.id,
-                        title = row.title,
-                        preview = row.messagePreview.orEmpty(),
-                        updatedAt = row.updatedAt,
-                        projectId = row.projectId,
-                    )
-                }
-            }.orEmpty().take(MAX_CONVERSATIONS)
-
-            ExternalHistoryKind.AICODE, ExternalHistoryKind.AIVERSE ->
-                withSqliteDatabase(context, source) { database ->
-                    readAgentSessions(database)
+        val appContext = context.applicationContext
+        val cacheKey = "${source.id}\u0000${source.databasePath}"
+        val mutex = conversationScanMutexes.getOrPut(cacheKey) { Mutex() }
+        mutex.withLock {
+            val previousCache = cachedConversations(appContext, source)
+            previousCache?.let { cached ->
+                if (cached.isFresh && !forceRefresh) return@withLock cached.conversations
+            }
+            val scanStartedAt = SystemClock.elapsedRealtime()
+            val rows = when (source.kind) {
+                ExternalHistoryKind.ETA -> withEtaDatabase(appContext, source, forceRefresh) { database ->
+                    database.conversationDao().conversationListMetadata().mapNotNull { row ->
+                        if (row.id.isBlank()) return@mapNotNull null
+                        ExternalConversationRow(
+                            id = row.id,
+                            title = row.title,
+                            updatedAt = row.updatedAt,
+                            projectId = row.projectId,
+                        )
+                    }
                 }.orEmpty().take(MAX_CONVERSATIONS)
 
-            ExternalHistoryKind.MELON_CODE ->
-                withSqliteDatabase(context, source) { database ->
-                    readMelonCodeConversations(database)
-                }.orEmpty().take(MAX_CONVERSATIONS)
+                ExternalHistoryKind.AICODE, ExternalHistoryKind.AIVERSE ->
+                    withSqliteDatabase(appContext, source, forceRefresh) { database ->
+                        readAgentSessions(database)
+                    }.orEmpty().take(MAX_CONVERSATIONS)
 
-            ExternalHistoryKind.RIKKAHUB ->
-                withSqliteDatabase(context, source) { database ->
-                    readRikkahubConversations(database)
-                }.orEmpty().take(MAX_CONVERSATIONS)
+                ExternalHistoryKind.MELON_CODE ->
+                    withSqliteDatabase(appContext, source, forceRefresh) { database ->
+                        readMelonCodeConversations(database)
+                    }.orEmpty().take(MAX_CONVERSATIONS)
 
-            ExternalHistoryKind.DSH_GO ->
-                readDshConversations(source).take(MAX_CONVERSATIONS)
+                ExternalHistoryKind.RIKKAHUB ->
+                    withSqliteDatabase(appContext, source, forceRefresh) { database ->
+                        readRikkahubConversations(database)
+                    }.orEmpty().take(MAX_CONVERSATIONS)
 
-            ExternalHistoryKind.DSH_TAVERN ->
-                withSqliteDatabase(context, source) { database ->
-                    readDshTavernConversations(database)
-                }.orEmpty().take(MAX_CONVERSATIONS)
+                ExternalHistoryKind.DSH_GO ->
+                    readDshConversations(appContext, source, forceRefresh).take(MAX_CONVERSATIONS)
+
+                ExternalHistoryKind.DSH_TAVERN ->
+                    withSqliteDatabase(appContext, source, forceRefresh) { database ->
+                        readDshTavernConversations(database)
+                    }.orEmpty().take(MAX_CONVERSATIONS)
+            }
+            if (rows.isEmpty() && previousCache?.conversations?.isNotEmpty() == true) {
+                AndroidAgentLogger.warn(
+                    "External history refresh returned no rows; preserving stale cache: kind=${source.kind}",
+                )
+                return@withLock previousCache.conversations
+            }
+            writeConversationCache(appContext, source, rows)
+            AndroidAgentLogger.debug {
+                "External history conversation index completed: kind=${source.kind} " +
+                    "duration_ms=${SystemClock.elapsedRealtime() - scanStartedAt} rows=${rows.size}"
+            }
+            rows
         }
     }
 
@@ -328,7 +469,8 @@ internal object ExternalConversationRepository {
         source: ExternalHistorySource,
         conversationId: String,
     ): List<ExternalMessageRow> = withContext(Dispatchers.IO) {
-        when (source.kind) {
+        val readStartedAt = SystemClock.elapsedRealtime()
+        val messages = when (source.kind) {
             ExternalHistoryKind.ETA -> withEtaDatabase(context, source) { database ->
                 database.conversationDao().messagesPage(conversationId, MAX_MESSAGES, 0).map { row ->
                     ExternalMessageRow(
@@ -356,133 +498,178 @@ internal object ExternalConversationRepository {
                 }.orEmpty()
 
             ExternalHistoryKind.DSH_GO ->
-                readDshMessages(context, source, conversationId)
+            readDshMessages(context, source, conversationId)
 
             ExternalHistoryKind.DSH_TAVERN ->
                 withSqliteDatabase(context, source) { database ->
                     readDshTavernMessages(database, conversationId)
                 }.orEmpty()
         }
+        AndroidAgentLogger.debug {
+            "External history messages completed: kind=${source.kind} " +
+                "duration_ms=${SystemClock.elapsedRealtime() - readStartedAt} count=${messages.size}"
+        }
+        messages
     }
 
     private suspend fun <T> withEtaDatabase(
         context: Context,
         source: ExternalHistorySource,
+        forceRefresh: Boolean = false,
         block: suspend (EtaDatabase) -> T,
     ): T? {
         val appContext = context.applicationContext
-        val name = "external-history-${source.id.replace(Regex("[^A-Za-z0-9._-]"), "_")}.db"
-        val databaseFile = appContext.getDatabasePath(name)
-        databaseFile.parentFile?.mkdirs()
-        deleteDatabaseFiles(databaseFile)
-        if (!OriginalEtaDataSync.copyRootFile(source.databasePath, databaseFile, useInitMountNamespace = true)) {
-            return null
-        }
-        OriginalEtaDataSync.copyRootFile(
-            "${source.databasePath}-wal",
-            File(databaseFile.path + "-wal"),
-            useInitMountNamespace = true,
-        )
-        OriginalEtaDataSync.copyRootFile(
-            "${source.databasePath}-shm",
-            File(databaseFile.path + "-shm"),
-            useInitMountNamespace = true,
-        )
-        return try {
-            val database = EtaDatabase.openNamedDatabase(appContext, name)
-            try {
-                block(database)
-            } finally {
-                runCatching { database.close() }
-            }
-        } catch (failure: Exception) {
-            AndroidAgentLogger.warn("External history read failed: ${failure.message}")
-            null
-        } finally {
+        val mutex = sourceDatabaseMutexes.getOrPut("${source.id}\u0000${source.databasePath}") { Mutex() }
+        return mutex.withLock {
+            val snapshot = ensureDatabaseSnapshot(appContext, source, forceRefresh) ?: return@withLock null
+            // Room may migrate its copy. Keep the cached root snapshot pristine and use a throwaway local copy.
+            val name = "external-history-${cacheToken("${source.id}\u0000${source.databasePath}")}.db"
+            val databaseFile = appContext.getDatabasePath(name)
+            databaseFile.parentFile?.mkdirs()
             deleteDatabaseFiles(databaseFile)
+            try {
+                snapshot.copyTo(databaseFile, overwrite = true)
+                listOf("-wal", "-shm").forEach { suffix ->
+                    val sourceSidecar = File(snapshot.path + suffix)
+                    if (sourceSidecar.isFile) sourceSidecar.copyTo(File(databaseFile.path + suffix), overwrite = true)
+                }
+            } catch (failure: Exception) {
+                deleteDatabaseFiles(databaseFile)
+                AndroidAgentLogger.warn(
+                    "External history local snapshot copy failed: ${failure.javaClass.simpleName}",
+                )
+                return@withLock null
+            }
+            try {
+                val database = EtaDatabase.openNamedDatabase(appContext, name)
+                try {
+                    block(database)
+                } finally {
+                    try {
+                        database.close()
+                    } catch (_: Exception) {}
+                }
+            } catch (failure: Exception) {
+                AndroidAgentLogger.warn("External history read failed: ${failure.message}")
+                null
+            } finally {
+                deleteDatabaseFiles(databaseFile)
+            }
         }
     }
 
-    private fun <T> withSqliteDatabase(
+    private suspend fun <T> withSqliteDatabase(
         context: Context,
         source: ExternalHistorySource,
+        forceRefresh: Boolean = false,
         block: (SQLiteDatabase) -> T,
     ): T? {
         val appContext = context.applicationContext
-        val name = "external-history-${source.id.replace(Regex("[^A-Za-z0-9._-]"), "_")}.db"
-        val databaseFile = appContext.getDatabasePath(name)
-        databaseFile.parentFile?.mkdirs()
-        deleteDatabaseFiles(databaseFile)
-        if (!OriginalEtaDataSync.copyRootFile(source.databasePath, databaseFile, useInitMountNamespace = true)) {
-            return null
-        }
-        OriginalEtaDataSync.copyRootFile(
-            "${source.databasePath}-wal",
-            File(databaseFile.path + "-wal"),
-            useInitMountNamespace = true,
-        )
-        OriginalEtaDataSync.copyRootFile(
-            "${source.databasePath}-shm",
-            File(databaseFile.path + "-shm"),
-            useInitMountNamespace = true,
-        )
-        return try {
-            val database = SQLiteDatabase.openDatabase(
-                databaseFile.absolutePath,
-                null,
-                SQLiteDatabase.OPEN_READONLY,
-            )
+        val mutex = sourceDatabaseMutexes.getOrPut("${source.id}\u0000${source.databasePath}") { Mutex() }
+        return mutex.withLock {
+            val databaseFile = ensureDatabaseSnapshot(appContext, source, forceRefresh) ?: return@withLock null
             try {
-                block(database)
-            } finally {
-                runCatching { database.close() }
+                val database = SQLiteDatabase.openDatabase(
+                    databaseFile.absolutePath,
+                    null,
+                    SQLiteDatabase.OPEN_READONLY,
+                )
+                try {
+                    block(database)
+                } finally {
+                    try {
+                        database.close()
+                    } catch (_: Exception) {}
+                }
+            } catch (failure: Exception) {
+                AndroidAgentLogger.warn("External history read failed (${source.kind}): ${failure.message}")
+                null
             }
-        } catch (failure: Exception) {
-            AndroidAgentLogger.warn("External history read failed (${source.kind}): ${failure.message}")
-            null
-        } finally {
-            deleteDatabaseFiles(databaseFile)
         }
+    }
+
+    /** Retain one read-only snapshot briefly so listing and opening a row don't repeat Root file copies. */
+    private fun ensureDatabaseSnapshot(
+        context: Context,
+        source: ExternalHistorySource,
+        forceRefresh: Boolean,
+    ): File? {
+        val target = databaseSnapshotFile(context, source)
+        val age = System.currentTimeMillis() - target.lastModified()
+        if (!forceRefresh && target.isFile && age in 0 until DATABASE_SNAPSHOT_TTL_MS) return target
+
+        val temporary = File(target.parentFile, "${target.name}.tmp")
+        deleteDatabaseFiles(temporary)
+        if (!OriginalEtaDataSync.copyRootFile(source.databasePath, temporary, useInitMountNamespace = true)) {
+            deleteDatabaseFiles(temporary)
+            return target.takeIf { it.isFile && it.length() > 0L }
+        }
+        listOf("-wal", "-shm").forEach { suffix ->
+            OriginalEtaDataSync.copyRootFile(
+                "${source.databasePath}$suffix",
+                File(temporary.path + suffix),
+                useInitMountNamespace = true,
+            )
+        }
+        deleteDatabaseFiles(target)
+        if (!temporary.renameTo(target)) {
+            runCatching { temporary.copyTo(target, overwrite = true) }
+                .onFailure {
+                    deleteDatabaseFiles(temporary)
+                    deleteDatabaseFiles(target)
+                    AndroidAgentLogger.warn("External history snapshot cache failed: ${it.javaClass.simpleName}")
+                    return null
+                }
+            listOf("-wal", "-shm").forEach { suffix ->
+                val temporarySidecar = File(temporary.path + suffix)
+                if (temporarySidecar.isFile) {
+                    try {
+                        temporarySidecar.copyTo(File(target.path + suffix), overwrite = true)
+                    } catch (_: Exception) {}
+                }
+            }
+            deleteDatabaseFiles(temporary)
+        } else {
+            listOf("-wal", "-shm").forEach { suffix ->
+                val temporarySidecar = File(temporary.path + suffix)
+                if (temporarySidecar.isFile) {
+                    val targetSidecar = File(target.path + suffix)
+                    if (!temporarySidecar.renameTo(targetSidecar)) {
+                        try {
+                            temporarySidecar.copyTo(targetSidecar, overwrite = true)
+                        } catch (_: Exception) {}
+                        temporarySidecar.delete()
+                    }
+                }
+            }
+        }
+        target.setLastModified(System.currentTimeMillis())
+        return target.takeIf { it.isFile && it.length() > 0L }
     }
 
     private fun readAgentSessions(database: SQLiteDatabase): List<ExternalConversationRow> {
         val columns = tableColumns(database, "chat_sessions")
         if (columns.isEmpty()) return emptyList()
-        val parentFilter = if ("parentId" in columns) " WHERE parentId IS NULL" else ""
-        val query = "SELECT id, title, updatedAt FROM chat_sessions$parentFilter " +
-            "ORDER BY updatedAt DESC LIMIT $MAX_CONVERSATIONS"
+        val parentFilter = if ("parentId" in columns) " WHERE session.parentId IS NULL" else ""
+        val query = "SELECT session.id, session.title, session.updatedAt " +
+            "FROM chat_sessions AS session$parentFilter " +
+            "ORDER BY session.updatedAt DESC LIMIT $MAX_CONVERSATIONS"
         return database.rawQuery(query, null).use { cursor ->
             buildList {
                 while (cursor.moveToNext()) {
                     val id = cursor.getString(0).orEmpty()
                     if (id.isBlank()) continue
-                    val title = cursor.getString(1).orEmpty()
-                    val updatedAt = cursor.getLong(2)
-                    val preview = lastAgentMessagePreview(database, id)
                     add(
                         ExternalConversationRow(
                             id = id,
-                            title = title,
-                            preview = preview,
-                            updatedAt = updatedAt,
+                            title = cursor.getString(1).orEmpty(),
+                            updatedAt = cursor.getLong(2),
                         ),
                     )
                 }
             }
         }
     }
-
-    private fun lastAgentMessagePreview(database: SQLiteDatabase, conversationId: String): String =
-        runCatching {
-            database.rawQuery(
-                "SELECT content FROM agent_messages WHERE sessionId = ? " +
-                    "AND role IN ('USER', 'ASSISTANT') AND content <> '' " +
-                    "ORDER BY timestamp DESC LIMIT 1",
-                arrayOf(conversationId),
-            ).use { cursor ->
-                if (cursor.moveToFirst()) cursor.getString(0).orEmpty() else ""
-            }
-        }.getOrDefault("")
 
     private fun readAgentMessages(database: SQLiteDatabase, conversationId: String): List<ExternalMessageRow> {
         val columns = tableColumns(database, "agent_messages")
@@ -524,12 +711,17 @@ internal object ExternalConversationRepository {
             "updatedAt" in columns -> "updatedAt"
             else -> null
         }
-        val updatedExpression = updatedColumn ?: "0"
-        val updatedOrder = updatedColumn ?: "rowid"
-        val projectExpression = if ("project_id" in columns) "project_id" else "NULL"
+        val updatedExpression = updatedColumn?.let { "conversation.$it" } ?: "0"
+        val updatedOrder = updatedColumn?.let { "conversation.$it" } ?: "conversation.rowid"
+        val projectExpression = if ("project_id" in columns) "conversation.project_id" else "NULL"
         return database.rawQuery(
-            "SELECT id, title, $updatedExpression, $projectExpression FROM conversations " +
-                "ORDER BY $updatedOrder DESC LIMIT $MAX_CONVERSATIONS",
+            """
+                SELECT conversation.id, conversation.title, $updatedExpression,
+                    $projectExpression
+                FROM conversations AS conversation
+                ORDER BY $updatedOrder DESC
+                LIMIT $MAX_CONVERSATIONS
+            """.trimIndent(),
             null,
         ).use { cursor ->
             buildList {
@@ -540,7 +732,6 @@ internal object ExternalConversationRepository {
                         ExternalConversationRow(
                             id = id,
                             title = cursor.getString(1).orEmpty(),
-                            preview = lastMelonMessagePreview(database, id),
                             updatedAt = cursor.getLong(2),
                             projectId = cursor.getString(3),
                         ),
@@ -549,23 +740,6 @@ internal object ExternalConversationRepository {
             }
         }
     }
-
-    private fun lastMelonMessagePreview(database: SQLiteDatabase, conversationId: String): String =
-        runCatching {
-            database.rawQuery(
-                "SELECT id, content FROM conversation_messages WHERE conversation_id = ? " +
-                    "AND type IN ('user', 'assistant') AND content <> '' " +
-                    "ORDER BY sort_index DESC LIMIT 1",
-                arrayOf(conversationId),
-            ).use { cursor ->
-                if (!cursor.moveToFirst()) return@use ""
-                restoreMelonChunkedText(
-                    database,
-                    cursor.getString(0).orEmpty(),
-                    cursor.getString(1).orEmpty(),
-                ).take(PREVIEW_CHARS)
-            }
-        }.getOrDefault("")
 
     private fun readMelonCodeMessages(database: SQLiteDatabase, conversationId: String): List<ExternalMessageRow> {
         val columns = tableColumns(database, "conversation_messages")
@@ -657,7 +831,7 @@ internal object ExternalConversationRepository {
     private fun readRikkahubConversations(database: SQLiteDatabase): List<ExternalConversationRow> {
         if (!tableExists(database, "ConversationEntity")) return emptyList()
         return database.rawQuery(
-            "SELECT id, title, preview, update_at FROM ConversationEntity " +
+            "SELECT id, title, update_at FROM ConversationEntity " +
                 "ORDER BY update_at DESC LIMIT $MAX_CONVERSATIONS",
             null,
         ).use { cursor ->
@@ -669,8 +843,7 @@ internal object ExternalConversationRepository {
                         ExternalConversationRow(
                             id = id,
                             title = cursor.getString(1).orEmpty(),
-                            preview = cursor.getString(2).orEmpty(),
-                            updatedAt = cursor.getLong(3),
+                            updatedAt = cursor.getLong(2),
                         ),
                     )
                 }
@@ -723,10 +896,9 @@ internal object ExternalConversationRepository {
     private fun readDshTavernConversations(database: SQLiteDatabase): List<ExternalConversationRow> {
         val chatColumns = tableColumns(database, "chats")
         if (!setOf("id", "title", "updated_at").all(chatColumns::contains)) return emptyList()
-        val nodeColumns = tableColumns(database, "nodes")
-        if (!setOf("chat_id", "text").all(nodeColumns::contains)) return emptyList()
         return database.rawQuery(
-            "SELECT id, title, updated_at FROM chats ORDER BY updated_at DESC LIMIT $MAX_CONVERSATIONS",
+            "SELECT id, title, updated_at FROM chats " +
+                "ORDER BY updated_at DESC LIMIT $MAX_CONVERSATIONS",
             null,
         ).use { cursor ->
             buildList {
@@ -737,30 +909,12 @@ internal object ExternalConversationRepository {
                         ExternalConversationRow(
                             id = id,
                             title = cursor.getString(1).orEmpty(),
-                            preview = lastDshTavernPreview(database, id, nodeColumns),
                             updatedAt = cursor.getLong(2),
                         ),
                     )
                 }
             }
         }
-    }
-
-    private fun lastDshTavernPreview(
-        database: SQLiteDatabase,
-        conversationId: String,
-        nodeColumns: Set<String>,
-    ): String {
-        val hiddenFilter = if ("hidden" in nodeColumns) " AND hidden = 0" else ""
-        val orderColumn = if ("seq" in nodeColumns) "seq" else "rowid"
-        return runCatching {
-            database.rawQuery(
-                "SELECT text FROM nodes WHERE chat_id = ?$hiddenFilter ORDER BY $orderColumn DESC LIMIT 1",
-                arrayOf(conversationId),
-            ).use { cursor ->
-                if (cursor.moveToFirst()) cursor.getString(0).orEmpty().take(PREVIEW_CHARS) else ""
-            }
-        }.getOrDefault("")
     }
 
     private fun readDshTavernMessages(
@@ -871,12 +1025,15 @@ internal object ExternalConversationRepository {
         return ExternalMessageRow(id = id, role = mappedRole, content = renderedContent)
     }
 
-    private fun readDshConversations(source: ExternalHistorySource): List<ExternalConversationRow> =
-        listDshSessionLogs(source).take(MAX_CONVERSATIONS).map { session ->
+    private fun readDshConversations(
+        context: Context,
+        source: ExternalHistorySource,
+        forceRefresh: Boolean,
+    ): List<ExternalConversationRow> =
+        listDshSessionLogs(context, source, forceRefresh).take(MAX_CONVERSATIONS).map { session ->
             ExternalConversationRow(
                 id = session.id,
                 title = session.id,
-                preview = "",
                 updatedAt = session.updatedAt,
                 projectId = File(session.path).parentFile?.parentFile?.name,
             )
@@ -887,22 +1044,29 @@ internal object ExternalConversationRepository {
         source: ExternalHistorySource,
         conversationId: String,
     ): List<ExternalMessageRow> {
-        val session = listDshSessionLogs(source).firstOrNull { it.id == conversationId } ?: return emptyList()
+        val appContext = context.applicationContext
+        val session = listDshSessionLogs(appContext, source, forceRefresh = false)
+            .firstOrNull { it.id == conversationId } ?: return emptyList()
         val localFile = File(
-            context.cacheDir,
-            "external-dsh-${source.id.hashCode().toUInt()}-${conversationId.hashCode().toUInt()}.jsonl",
+            appContext.cacheDir,
+            "external-dsh-message-${cacheToken("${source.id}\u0000${source.databasePath}\u0000$conversationId")}.jsonl",
         )
         localFile.parentFile?.mkdirs()
-        localFile.delete()
-        if (!OriginalEtaDataSync.copyRootFile(
-                session.path,
-                localFile,
-                useInitMountNamespace = true,
-                maxBytes = MAX_DSH_SESSION_FILE_BYTES,
-            )
-        ) {
-            AndroidAgentLogger.warn("External DSH session copy failed or exceeded the read limit: ${session.path}")
-            return emptyList()
+        val cacheAge = System.currentTimeMillis() - localFile.lastModified()
+        if (!localFile.isFile || cacheAge !in 0 until DSH_MESSAGE_CACHE_TTL_MS) {
+            localFile.delete()
+            pruneDshMessageCache(appContext, localFile)
+            if (!OriginalEtaDataSync.copyRootFile(
+                    session.path,
+                    localFile,
+                    useInitMountNamespace = true,
+                    maxBytes = MAX_DSH_SESSION_FILE_BYTES,
+                )
+            ) {
+                AndroidAgentLogger.warn("External DSH session copy failed or exceeded the read limit: ${session.path}")
+                return emptyList()
+            }
+            localFile.setLastModified(System.currentTimeMillis())
         }
 
         return try {
@@ -931,9 +1095,18 @@ internal object ExternalConversationRepository {
         } catch (failure: Exception) {
             AndroidAgentLogger.warn("External DSH session read failed: ${failure.message}")
             emptyList()
-        } finally {
-            localFile.delete()
         }
+    }
+
+    private fun pruneDshMessageCache(context: Context, keep: File) {
+        val files = context.cacheDir.listFiles()
+            .orEmpty()
+            .filter { file -> file.name.startsWith("external-dsh-message-") && file.extension == "jsonl" }
+            .sortedByDescending(File::lastModified)
+        val staleBefore = System.currentTimeMillis() - DSH_MESSAGE_CACHE_TTL_MS
+        files.filter { it != keep && it.lastModified() < staleBefore }.forEach(File::delete)
+        val active = files.filter { it == keep || it.lastModified() >= staleBefore }
+        active.drop(2).filter { it != keep }.forEach(File::delete)
     }
 
     private fun appendDshEvent(
@@ -982,7 +1155,13 @@ internal object ExternalConversationRepository {
         }
     }
 
-    private fun listDshSessionLogs(source: ExternalHistorySource): List<DshSessionLog> {
+    private fun listDshSessionLogs(
+        context: Context,
+        source: ExternalHistorySource,
+        forceRefresh: Boolean,
+    ): List<DshSessionLog> {
+        val cached = cachedDshSessionLogs(context, source)
+        if (cached?.isFresh == true && !forceRefresh) return cached.sessions
         val root = shellQuote(source.databasePath)
         val names = "\\( -name 'session.jsonl' -o -name 'session.v*.jsonl' " +
             "-o -name 'session.jsonl.zstd' -o -name 'session.v*.jsonl.zstd' \\)"
@@ -999,8 +1178,8 @@ internal object ExternalConversationRepository {
                     useInitMountNamespace = true,
                 )
             }
-        }.getOrNull() ?: return emptyList()
-        if (!result.ok && result.stdout.isBlank()) return emptyList()
+        }.getOrNull() ?: return cached?.sessions.orEmpty()
+        if (!result.ok && result.stdout.isBlank()) return cached?.sessions.orEmpty()
 
         val generationPattern = Regex("""^session(?:\.v(\d+))?\.jsonl(?:\.zstd)?$""")
         val entries = result.stdout.lineSequence().mapNotNull { line ->
@@ -1021,7 +1200,7 @@ internal object ExternalConversationRepository {
             )
         }.toList()
 
-        return entries
+        val sessions = entries
             .groupBy(DshSessionLog::id)
             .values
             .mapNotNull { versions ->
@@ -1029,7 +1208,86 @@ internal object ExternalConversationRepository {
             }
             .sortedByDescending(DshSessionLog::updatedAt)
             .take(MAX_CONVERSATIONS)
+        if (sessions.isEmpty() && cached?.sessions?.isNotEmpty() == true) return cached.sessions
+        writeDshSessionLogsCache(context, source, sessions)
+        return sessions
     }
+
+    private fun cachedDshSessionLogs(context: Context, source: ExternalHistorySource): DshSessionLogsCache? {
+        val file = dshSessionLogsCacheFile(context, source)
+        if (!file.isFile || file.length() !in 1..512_000) return null
+        val root = runCatching { JSONObject(file.readText(Charsets.UTF_8)) }.getOrNull() ?: return null
+        if (root.optInt("version") != DSH_SESSION_CACHE_VERSION) return null
+        val scannedAt = root.optLong("scannedAt")
+        if (scannedAt <= 0L) return null
+        val rows = root.optJSONArray("sessions") ?: return null
+        val sessions = buildList {
+            for (index in 0 until rows.length()) {
+                val item = rows.optJSONObject(index) ?: continue
+                val id = item.optString("id").takeIf(String::isNotBlank) ?: continue
+                val path = item.optString("path")
+                    .takeIf { it.startsWith("${source.databasePath.trimEnd('/')}/") } ?: continue
+                add(
+                    DshSessionLog(
+                        id = id,
+                        path = path,
+                        updatedAt = item.optLong("updatedAt"),
+                        version = item.optInt("version"),
+                        compressed = item.optBoolean("compressed"),
+                    ),
+                )
+            }
+        }.take(MAX_CONVERSATIONS)
+        val age = System.currentTimeMillis() - scannedAt
+        return DshSessionLogsCache(
+            sessions = sessions,
+            scannedAtMillis = scannedAt,
+            isFresh = age in 0 until DSH_SESSION_CACHE_TTL_MS,
+        )
+    }
+
+    private fun writeDshSessionLogsCache(
+        context: Context,
+        source: ExternalHistorySource,
+        sessions: List<DshSessionLog>,
+    ) {
+        val rows = JSONArray()
+        sessions.take(MAX_CONVERSATIONS).forEach { session ->
+            rows.put(
+                JSONObject()
+                    .put("id", session.id)
+                    .put("path", session.path)
+                    .put("updatedAt", session.updatedAt)
+                    .put("version", session.version)
+                    .put("compressed", session.compressed),
+            )
+        }
+        val target = dshSessionLogsCacheFile(context, source)
+        val temporary = File(target.parentFile, "${target.name}.tmp")
+        runCatching {
+            temporary.writeText(
+                JSONObject()
+                    .put("version", DSH_SESSION_CACHE_VERSION)
+                    .put("scannedAt", System.currentTimeMillis())
+                    .put("sessions", rows)
+                    .toString(),
+                Charsets.UTF_8,
+            )
+            if (!temporary.renameTo(target)) {
+                temporary.copyTo(target, overwrite = true)
+                temporary.delete()
+            }
+        }.onFailure {
+            temporary.delete()
+            AndroidAgentLogger.warn("External DSH history index cache write failed: ${it.javaClass.simpleName}")
+        }
+    }
+
+    private fun dshSessionLogsCacheFile(context: Context, source: ExternalHistorySource): File =
+        File(
+            context.applicationContext.cacheDir,
+            "external-history-dsh-index-${cacheToken("${source.id}\u0000${source.databasePath}")}.json",
+        )
 
     private fun dshText(value: Any?): String = when (value) {
         is String -> value

@@ -73,6 +73,14 @@ internal data class ConversationIdentity(
     @ColumnInfo(name = "project_id") val projectId: String? = null,
 )
 
+/** 外部历史列表仅需要标题、更新时间和项目归属，不投影任何消息正文或预览。 */
+internal data class ConversationListRow(
+    val id: String,
+    val title: String,
+    @ColumnInfo(name = "updated_at") val updatedAt: Long,
+    @ColumnInfo(name = "project_id") val projectId: String?,
+)
+
 internal data class ConversationMessageContent(val id: String, val content: String)
 
 /**

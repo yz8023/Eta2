@@ -462,9 +462,10 @@ internal fun ConversationPanePanel(
                                                         selectedIds + conversation.id
                                                     }
                                                 } else if (externalHistoryMode) {
-                                                    selectedExternalHistorySource?.let { source ->
-                                                        onOpenExternalConversation(source, conversation.id)
-                                                    }
+                                                    onOpenExternalConversation(
+                                                        selectedExternalHistorySource,
+                                                        conversation.id,
+                                                    )
                                                 } else {
                                                     onConversationSelected(conversation.id)
                                                 }
@@ -484,7 +485,7 @@ internal fun ConversationPanePanel(
                                 }
                             }
 
-                            if (!isSearching) {
+                            if (!isSearching && !externalHistoryMode) {
                                 item(key = "section-projects") {
                                     PaneSectionHeader(
                                         label = stringResource(R.string.project_section_title),
@@ -610,15 +611,7 @@ internal fun ConversationPanePanel(
                                                                     } else {
                                                                         selectedIds + conversation.id
                                                                     }
-                                                                } else {
-                                                                    if (externalHistoryMode) {
-                                                                        selectedExternalHistorySource?.let { source ->
-                                                                            onOpenExternalConversation(source, conversation.id)
-                                                                        }
-                                                                    } else {
-                                                                        onConversationSelected(conversation.id)
-                                                                    }
-                                                                }
+                                                                } else onConversationSelected(conversation.id)
                                                             },
                                                             onTogglePin = { onConversationTogglePin(conversation) },
                                                             onRename = { onConversationRename(conversation) },
@@ -694,6 +687,7 @@ internal fun ConversationPanePanel(
                                         },
                                         showProjectBadge = isSearching,
                                         selectionMode = selectionMode,
+                                        allowContextActions = !externalHistoryMode,
                                         keepSelectionSlot = isSelectionTransitionActive,
                                         selectionProgress = selectionProgressProvider,
                                         checked = isChecked,
@@ -706,7 +700,14 @@ internal fun ConversationPanePanel(
                                                     selectedIds + conversation.id
                                                 }
                                             } else {
-                                                onConversationSelected(conversation.id)
+                                                if (externalHistoryMode) {
+                                                    onOpenExternalConversation(
+                                                        selectedExternalHistorySource,
+                                                        conversation.id,
+                                                    )
+                                                } else {
+                                                    onConversationSelected(conversation.id)
+                                                }
                                             }
                                         },
                                         onTogglePin = { onConversationTogglePin(conversation) },
@@ -1605,6 +1606,7 @@ private fun ConversationHistoryRow(
     showProjectBadge: Boolean,
     leadingIndent: Dp = 0.dp,
     selectionMode: Boolean,
+    allowContextActions: Boolean = true,
     keepSelectionSlot: Boolean,
     selectionProgress: () -> Float,
     checked: Boolean,
@@ -1688,7 +1690,7 @@ private fun ConversationHistoryRow(
                     interactionSource = interactionSource,
                     indication = null,
                     onClick = onClick,
-                    onLongClick = if (selectionMode) {
+                    onLongClick = if (selectionMode || !allowContextActions) {
                         null
                     } else {
                         {
@@ -1789,7 +1791,7 @@ private fun ConversationHistoryRow(
                 )
             }
 
-            if (isCurrentConversation) {
+            if (isCurrentConversation && allowContextActions) {
                 val moreLabel = stringResource(R.string.action_more)
                 Box(
                     modifier = Modifier
@@ -1942,7 +1944,7 @@ private fun ConversationHistoryRow(
             )
         }
         TopLayer {
-            if (selected && !selectionMode) {
+            if (selected && !selectionMode && allowContextActions) {
                 GlassTransformPopup(
                     show = showActionMenu,
                     onDismissRequest = { showActionMenu = false },
