@@ -115,7 +115,9 @@ internal class AgentAppState(
     private val runStore = AgentRunStore(scope) { runId, event -> applyRunEvent(runId, event) }
     private val pendingConversationDeletes = mutableSetOf<String>()
     private val persistenceLock = Any()
+    private val externalHistorySourcesRefreshLock = Any()
     private var persistenceJob: Job? = null
+    private var externalHistorySourcesRefreshJob: Job? = null
     // 导入期间暂停保存：旧状态的增量保存会删除刚导入的会话；导入成功后整体重载，失败时数据库已回滚。
     private var persistencePaused = false
     private val runtimeRecoveryInProgress = AtomicBoolean(false)
@@ -198,6 +200,8 @@ internal class AgentAppState(
 
     var externalHistorySources by mutableStateOf<List<ExternalHistorySourceUi>>(emptyList())
         private set
+    var externalHistorySourcesLoading by mutableStateOf(false)
+        private set
     var selectedExternalHistorySource by mutableStateOf<ExternalHistorySourceUi?>(null)
         private set
     var externalConversations by mutableStateOf<List<ConversationSummaryUi>>(emptyList())
@@ -271,7 +275,7 @@ internal class AgentAppState(
         scope.launch {
             var wasGranted = RootAccess.isGranted
             RootAccess.state.collect { state ->
-                if (state.isGranted && !wasGranted) refreshExternalHistorySources()
+                if (state.isGranted && !wasGranted) refreshExternalHistorySources(forceRefresh = true)
                 wasGranted = state.isGranted
             }
         }
@@ -1219,10 +1223,53 @@ internal class AgentAppState(
         reloadConversationsAfterBackup()
     }
 
-    fun refreshExternalHistorySources() {
-        scope.launch(Dispatchers.IO) {
-            val sources = ExternalConversationRepository.sources(appContext).map { it.toUi() }
-            withContext(Dispatchers.Main.immediate) { externalHistorySources = sources }
+    fun refreshExternalHistorySources(forceRefresh: Boolean = false) {
+        val cached = if (RootAccess.isGranted) {
+            ExternalConversationRepository.cachedSources(appContext)
+        } else {
+            null
+        }
+        if (cached != null) {
+            externalHistorySources = cached.sources.map { it.toUi() }
+        } else if (forceRefresh || !RootAccess.isGranted) {
+            externalHistorySources = emptyList()
+        }
+        if (!forceRefresh && cached?.isFresh == true) {
+            externalHistorySourcesLoading = false
+            return
+        }
+
+        synchronized(externalHistorySourcesRefreshLock) {
+            if (externalHistorySourcesRefreshJob?.isActive == true) return
+            externalHistorySourcesLoading = true
+            val refreshJob = scope.launch(
+                context = Dispatchers.Main.immediate,
+                start = CoroutineStart.LAZY,
+            ) {
+                try {
+                    val sources = withContext(Dispatchers.IO) {
+                        ExternalConversationRepository.sources(
+                            appContext,
+                            forceRefresh = forceRefresh,
+                        )
+                    }.map { it.toUi() }
+                    externalHistorySources = sources
+                    val selectedId = selectedExternalHistorySource?.id
+                    if (selectedId != null) {
+                        val refreshedSelection = sources.firstOrNull { it.id == selectedId }
+                        selectedExternalHistorySource = refreshedSelection
+                        if (refreshedSelection == null) externalConversations = emptyList()
+                    }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled
+                } catch (failure: Exception) {
+                    AndroidAgentLogger.warn("External history source refresh failed: ${failure.javaClass.simpleName}")
+                } finally {
+                    externalHistorySourcesLoading = false
+                }
+            }
+            externalHistorySourcesRefreshJob = refreshJob
+            refreshJob.start()
         }
     }
 

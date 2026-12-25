@@ -663,10 +663,14 @@ fun AgentAppRoot(
                 ).show()
             },
             externalHistorySources = agentState.externalHistorySources,
+            externalHistorySourcesLoading = agentState.externalHistorySourcesLoading,
             selectedExternalHistorySource = agentState.selectedExternalHistorySource,
             externalConversations = agentState.externalConversations,
             externalHistoryLoading = agentState.externalHistoryLoading,
             onSelectExternalHistorySource = agentState::selectExternalHistorySource,
+            onRefreshExternalHistorySources = {
+                agentState.refreshExternalHistorySources(forceRefresh = true)
+            },
             onOpenExternalConversation = agentState::openExternalConversation,
         ) { padding ->
             Box(

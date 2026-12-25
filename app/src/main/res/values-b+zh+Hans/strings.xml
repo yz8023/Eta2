@@ -1148,6 +1148,10 @@
   <string name="chat_skills_clear">清空</string>
   <string name="skills_requesting_root">正在请求 Root 授权…</string>
   <string name="history_no_external_sources">未发现其他应用</string>
+  <string name="history_sources_scanning">正在扫描其他应用…</string>
+  <string name="history_sources_refreshing">正在更新来源列表…</string>
+  <string name="history_refresh_sources">重新扫描来源</string>
+  <string name="history_refresh_sources_summary">检查已安装应用中是否有新的对话</string>
   <string name="history_request_root">请求 Root</string>
   <string name="history_source_local_summary">Eta2 本机对话</string>
   <string name="history_request_root_summary">授权后读取其他应用对话</string>

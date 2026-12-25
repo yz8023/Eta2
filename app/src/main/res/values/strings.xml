@@ -1155,6 +1155,10 @@
   <string name="chat_skills_clear">Clear</string>
   <string name="skills_requesting_root">Requesting root access…</string>
   <string name="history_no_external_sources">No other apps found</string>
+  <string name="history_sources_scanning">Scanning other apps…</string>
+  <string name="history_sources_refreshing">Refreshing source list…</string>
+  <string name="history_refresh_sources">Refresh sources</string>
+  <string name="history_refresh_sources_summary">Check installed apps for saved conversations</string>
   <string name="history_request_root">Request root</string>
   <string name="history_source_local_summary">Conversations stored in Eta2</string>
   <string name="history_request_root_summary">Grant root to read other apps</string>

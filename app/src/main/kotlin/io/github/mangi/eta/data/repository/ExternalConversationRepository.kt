@@ -2,6 +2,7 @@ package io.github.mangi.eta.data.repository
 
 import android.content.Context
 import android.database.sqlite.SQLiteDatabase
+import android.os.SystemClock
 import com.github.luben.zstd.ZstdInputStream
 import io.github.mangi.eta.agent.device.BoundedRootCommandExecutor
 import io.github.mangi.eta.agent.device.ExternalDataPaths
@@ -10,6 +11,8 @@ import io.github.mangi.eta.core.AndroidAgentLogger
 import io.github.mangi.eta.data.db.EtaDatabase
 import java.io.File
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
 import kotlinx.coroutines.withContext
 import org.json.JSONArray
 import org.json.JSONObject
@@ -22,6 +25,12 @@ internal data class ExternalHistorySource(
     val packageName: String,
     val databasePath: String,
     val kind: ExternalHistoryKind = ExternalHistoryKind.ETA,
+)
+
+internal data class ExternalHistorySourcesCache(
+    val sources: List<ExternalHistorySource>,
+    val scannedAtMillis: Long,
+    val isFresh: Boolean,
 )
 
 internal data class ExternalConversationRow(
@@ -110,6 +119,12 @@ private class DshMessageAccumulator(
 internal object ExternalConversationRepository {
     private const val MAX_SOURCES = 32
     private const val MAX_SCAN_OUTPUT_BYTES = 1024 * 1024
+    private const val SOURCE_CACHE_PREFS = "external_history_source_index"
+    private const val SOURCE_CACHE_KEY = "sources"
+    private const val SOURCE_CACHE_TIME_KEY = "scanned_at"
+    private const val SOURCE_CACHE_VERSION_KEY = "version"
+    private const val SOURCE_CACHE_VERSION = 1
+    private const val SOURCE_CACHE_TTL_MS = 5 * 60 * 1000L
     private const val MAX_CONVERSATIONS = 500
     private const val MAX_MESSAGES = 500
     private const val MAX_TEXT_CHUNKS = 2_000
@@ -145,42 +160,124 @@ internal object ExternalConversationRepository {
     )
     private val knownAgentPackages =
         knownMelonCodePackages + knownAiCodePackages + knownAiVersePackages + knownRikkahubPackages + knownDshPackages
+    private val sourceScanMutex = Mutex()
 
-    suspend fun sources(context: Context): List<ExternalHistorySource> = withContext(Dispatchers.IO) {
-        RootAccess.awaitOrRetryIfPreviouslyGranted(context)
-        if (!RootAccess.isGranted) return@withContext emptyList()
-        val result = runCatching {
-            BoundedRootCommandExecutor(AndroidAgentLogger).use { executor ->
-                executor.execute(
-                    command = buildDatabaseScanCommand(),
-                    timeoutMillis = 20_000L,
-                    maxOutputBytes = MAX_SCAN_OUTPUT_BYTES,
-                    useInitMountNamespace = true,
+    /** Cached source index is shown immediately while a stale index is refreshed in the background. */
+    fun cachedSources(context: Context): ExternalHistorySourcesCache? {
+        val prefs = context.applicationContext.getSharedPreferences(SOURCE_CACHE_PREFS, Context.MODE_PRIVATE)
+        if (prefs.getInt(SOURCE_CACHE_VERSION_KEY, 0) != SOURCE_CACHE_VERSION) return null
+        val raw = prefs.getString(SOURCE_CACHE_KEY, null) ?: return null
+        val scannedAt = prefs.getLong(SOURCE_CACHE_TIME_KEY, 0L)
+        if (scannedAt <= 0L) return null
+        val array = runCatching { JSONArray(raw) }.getOrNull() ?: return null
+        val sources = buildList {
+            for (index in 0 until array.length()) {
+                val item = array.optJSONObject(index) ?: continue
+                val id = item.optString("id").takeIf(String::isNotBlank) ?: continue
+                val packageName = item.optString("packageName").takeIf(String::isNotBlank) ?: continue
+                val path = item.optString("databasePath").takeIf(ExternalDataPaths::isExternalDataPath) ?: continue
+                val kind = runCatching {
+                    ExternalHistoryKind.valueOf(item.optString("kind"))
+                }.getOrNull() ?: continue
+                add(
+                    ExternalHistorySource(
+                        id = id,
+                        label = item.optString("label").ifBlank { packageName },
+                        packageName = packageName,
+                        databasePath = path,
+                        kind = kind,
+                    ),
                 )
             }
-        }.getOrNull()
-        val paths = result?.stdout?.takeIf { result.ok || it.isNotBlank() }
-            ?.lineSequence()
-            ?.map(String::trim)
-            ?.filter { ExternalDataPaths.isExternalDataPath(it) }
-            ?.filterNot(::isSqliteSidecar)
-            ?.toList()
-            .orEmpty()
-        val ownPackage = context.packageName
-        paths.mapNotNull { path ->
-            val packageName = ExternalDataPaths.packageName(path) ?: return@mapNotNull null
-            if (packageName == ownPackage) return@mapNotNull null
-            val kind: ExternalHistoryKind? = kindForSource(packageName, path)
-                ?: if (isLikelyHistoryDatabase(path)) detectKindBySchema(context, path) else null
-            if (kind == null) return@mapNotNull null
-            ExternalHistorySource(
-                id = "$packageName:${kind.name}",
-                label = labelFor(context, packageName, kind),
-                packageName = packageName,
-                databasePath = path,
-                kind = kind,
+        }.take(MAX_SOURCES)
+        val age = System.currentTimeMillis() - scannedAt
+        return ExternalHistorySourcesCache(
+            sources = sources,
+            scannedAtMillis = scannedAt,
+            isFresh = age in 0 until SOURCE_CACHE_TTL_MS,
+        )
+    }
+
+    suspend fun sources(
+        context: Context,
+        forceRefresh: Boolean = false,
+    ): List<ExternalHistorySource> = withContext(Dispatchers.IO) {
+        RootAccess.awaitOrRetryIfPreviouslyGranted(context)
+        if (!RootAccess.isGranted) return@withContext emptyList()
+
+        val appContext = context.applicationContext
+        cachedSources(appContext)?.let { cache ->
+            if (cache.isFresh && !forceRefresh) return@withContext cache.sources
+        }
+
+        sourceScanMutex.withLock {
+            val latestCache = cachedSources(appContext)
+            if (latestCache?.isFresh == true && !forceRefresh) return@withLock latestCache.sources
+            val scanStartedAt = SystemClock.elapsedRealtime()
+            val result = runCatching {
+                BoundedRootCommandExecutor(AndroidAgentLogger).use { executor ->
+                    executor.execute(
+                        command = buildDatabaseScanCommand(),
+                        timeoutMillis = 20_000L,
+                        maxOutputBytes = MAX_SCAN_OUTPUT_BYTES,
+                        useInitMountNamespace = true,
+                    )
+                }
+            }.getOrNull()
+            if (result == null || (!result.ok && result.stdout.isBlank())) {
+                AndroidAgentLogger.warn("External history scan failed; keeping the previous source index")
+                return@withLock latestCache?.sources.orEmpty()
+            }
+            val paths = result.stdout.lineSequence()
+                .map(String::trim)
+                .filter { ExternalDataPaths.isExternalDataPath(it) }
+                .filterNot(::isSqliteSidecar)
+                .map(::canonicalizeExternalPath)
+                .distinct()
+                .toList()
+            val ownPackage = appContext.packageName
+            val discovered = paths.mapNotNull { path ->
+                val packageName = ExternalDataPaths.packageName(path) ?: return@mapNotNull null
+                if (packageName == ownPackage) return@mapNotNull null
+                val kind: ExternalHistoryKind? = kindForSource(packageName, path)
+                    ?: if (isLikelyHistoryDatabase(path)) detectKindBySchema(appContext, path) else null
+                if (kind == null) return@mapNotNull null
+                ExternalHistorySource(
+                    id = "$packageName:${kind.name}",
+                    label = labelFor(appContext, packageName, kind),
+                    packageName = packageName,
+                    databasePath = path,
+                    kind = kind,
+                )
+            }.distinctBy { it.id }.take(MAX_SOURCES)
+            writeSourceCache(appContext, discovered)
+            AndroidAgentLogger.debug {
+                "External history scan completed: duration_ms=${SystemClock.elapsedRealtime() - scanStartedAt} " +
+                    "paths=${paths.size} sources=${discovered.size} truncated=${result.truncated}"
+            }
+            discovered
+        }
+    }
+
+    private fun writeSourceCache(context: Context, sources: List<ExternalHistorySource>) {
+        val array = JSONArray()
+        sources.forEach { source ->
+            array.put(
+                JSONObject()
+                    .put("id", source.id)
+                    .put("label", source.label)
+                    .put("packageName", source.packageName)
+                    .put("databasePath", source.databasePath)
+                    .put("kind", source.kind.name),
             )
-        }.distinctBy { it.id }.take(MAX_SOURCES)
+        }
+        context.applicationContext
+            .getSharedPreferences(SOURCE_CACHE_PREFS, Context.MODE_PRIVATE)
+            .edit()
+            .putString(SOURCE_CACHE_KEY, array.toString())
+            .putLong(SOURCE_CACHE_TIME_KEY, System.currentTimeMillis())
+            .putInt(SOURCE_CACHE_VERSION_KEY, SOURCE_CACHE_VERSION)
+            .apply()
     }
 
     suspend fun conversations(
@@ -1017,6 +1114,17 @@ internal object ExternalConversationRepository {
     private fun isSqliteSidecar(path: String): Boolean {
         val name = File(path).name
         return name.endsWith("-wal") || name.endsWith("-shm") || name.endsWith("-journal")
+    }
+
+    /** Collapse Android's common user-0 aliases before schema probing the same physical database twice. */
+    private fun canonicalizeExternalPath(path: String): String = when {
+        path.startsWith("/data/data/") ->
+            path.replaceFirst("/data/data/", "/data/user/0/")
+        path.startsWith("/sdcard/Android/data/") ->
+            path.replaceFirst("/sdcard/Android/data/", "/storage/emulated/0/Android/data/")
+        path.startsWith("/data/media/0/Android/data/") ->
+            path.replaceFirst("/data/media/0/Android/data/", "/storage/emulated/0/Android/data/")
+        else -> path
     }
 
     private fun kindForSource(packageName: String, path: String): ExternalHistoryKind? {

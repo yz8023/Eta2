@@ -130,6 +130,7 @@ import top.yukonga.miuix.kmp.icon.symbol.MoveFile
 import top.yukonga.miuix.kmp.icon.symbol.MultiSelect
 import top.yukonga.miuix.kmp.icon.symbol.Processor
 import top.yukonga.miuix.kmp.icon.symbol.Remove2
+import top.yukonga.miuix.kmp.icon.symbol.Refresh
 import top.yukonga.miuix.kmp.icon.symbol.Search
 import top.yukonga.miuix.kmp.icon.symbol.Waiting
 import top.yukonga.miuix.kmp.symbol.VariableSymbol
@@ -204,10 +205,12 @@ internal fun ConversationPanePanel(
     onOpenScheduledTasks: () -> Unit = {},
     onOpenPermissions: () -> Unit,
     externalHistorySources: List<io.github.mangi.eta.ui.model.ExternalHistorySourceUi> = emptyList(),
+    externalHistorySourcesLoading: Boolean = false,
     selectedExternalHistorySource: io.github.mangi.eta.ui.model.ExternalHistorySourceUi? = null,
     externalConversations: List<ConversationSummaryUi> = emptyList(),
     externalHistoryLoading: Boolean = false,
     onSelectExternalHistorySource: (io.github.mangi.eta.ui.model.ExternalHistorySourceUi?) -> Unit = {},
+    onRefreshExternalHistorySources: () -> Unit = {},
     onOpenExternalConversation: (io.github.mangi.eta.ui.model.ExternalHistorySourceUi, String) -> Unit = { _, _ -> },
     showEdgeBorder: Boolean = true,
     modifier: Modifier = Modifier,
@@ -412,9 +415,11 @@ internal fun ConversationPanePanel(
                                 item(key = "pane_history_sources") {
                                     HistorySourceRow(
                                         sources = externalHistorySources,
+                                        sourcesLoading = externalHistorySourcesLoading,
                                         selectedSource = selectedExternalHistorySource,
                                         enabled = !selectionMode,
                                         onSelect = onSelectExternalHistorySource,
+                                        onRefresh = onRefreshExternalHistorySources,
                                     )
                                 }
                             }
@@ -793,9 +798,11 @@ private data class PaneShortcutEntry(
 @Composable
 private fun HistorySourceRow(
     sources: List<ExternalHistorySourceUi>,
+    sourcesLoading: Boolean,
     selectedSource: ExternalHistorySourceUi?,
     enabled: Boolean,
     onSelect: (ExternalHistorySourceUi?) -> Unit,
+    onRefresh: () -> Unit,
 ) {
     val colors = MiuixTheme.colorScheme
     val context = LocalContext.current
@@ -896,13 +903,39 @@ private fun HistorySourceRow(
                         onClick = { onSelect(if (selectedSource?.id == source.id) null else source) },
                     )
                 }
-                if (rootState.isGranted && sources.isEmpty()) {
+                if (rootState.isGranted && sourcesLoading) {
+                    HistorySourceListRow(
+                        label = stringResource(
+                            if (sources.isEmpty()) {
+                                R.string.history_sources_scanning
+                            } else {
+                                R.string.history_sources_refreshing
+                            },
+                        ),
+                        summary = null,
+                        selected = false,
+                        enabled = false,
+                        onClick = {},
+                        leadingIcon = MiuixIcons.Symbol.Refresh,
+                    )
+                }
+                if (rootState.isGranted && sources.isEmpty() && !sourcesLoading) {
                     HistorySourceListRow(
                         label = stringResource(R.string.history_no_external_sources),
                         summary = stringResource(R.string.history_no_supported_database),
                         selected = false,
                         enabled = false,
                         onClick = {},
+                    )
+                }
+                if (rootState.isGranted) {
+                    HistorySourceListRow(
+                        label = stringResource(R.string.history_refresh_sources),
+                        summary = stringResource(R.string.history_refresh_sources_summary),
+                        selected = false,
+                        enabled = enabled && !sourcesLoading,
+                        onClick = onRefresh,
+                        leadingIcon = MiuixIcons.Symbol.Refresh,
                     )
                 }
             }
@@ -918,6 +951,7 @@ private fun HistorySourceListRow(
     enabled: Boolean,
     onClick: () -> Unit,
     packageName: String? = null,
+    leadingIcon: VariableSymbol? = null,
 ) {
     val colors = MiuixTheme.colorScheme
     val isDark = colors.background.luminance() < 0.5f
@@ -939,7 +973,22 @@ private fun HistorySourceListRow(
             ),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        if (packageName != null) {
+        if (leadingIcon != null) {
+            Box(
+                modifier = Modifier
+                    .size(18.dp)
+                    .clip(CircleShape)
+                    .background(colors.primary.copy(alpha = 0.14f)),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    painter = rememberSymbolPainter(leadingIcon),
+                    contentDescription = null,
+                    modifier = Modifier.size(12.dp),
+                    tint = colors.primary,
+                )
+            }
+        } else if (packageName != null) {
             HistorySourceIcon(packageName = packageName)
         } else {
             Box(
