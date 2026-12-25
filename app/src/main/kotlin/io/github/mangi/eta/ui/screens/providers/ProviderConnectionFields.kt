@@ -10,7 +10,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -22,7 +21,6 @@ import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.unit.dp
 import io.github.mangi.eta.R
-import io.github.mangi.eta.agent.model.provider.CodexClientVersion
 import io.github.mangi.eta.agent.model.provider.ProviderUrls
 import io.github.mangi.eta.data.model.ApiProtocol
 import io.github.mangi.eta.data.model.ProviderAuthModes
@@ -203,12 +201,6 @@ internal fun ProviderConnectionFields(
     if (!oauth && draft.protocol.isOpenAi) {
         val preset = remember(draft.headers) {
             ProviderClientPreset.fromHeaders(draft.headers.map { it.header })
-        }
-        LaunchedEffect(preset) {
-            if (preset == ProviderClientPreset.CODEX_COMPAT || preset == ProviderClientPreset.CODEX_CLI) {
-                // 打开已配置 Codex 身份的服务商时预热最新版本，避免首次请求仍使用旧版 UA。
-                CodexClientVersion.refreshAsync()
-            }
         }
         val presets = ProviderClientPreset.entries
         val presetSummary = when {

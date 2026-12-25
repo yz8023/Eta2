@@ -1907,9 +1907,11 @@
   <string name="route_stats">Data statistics</string>
   <string name="settings_stats_summary">Conversations, activity heatmap, token usage and model distribution</string>
   <string name="stats_page_title">Data statistics</string>
-  <string name="stats_heatmap_title">Conversation activity</string>
+  <string name="stats_heatmap_title">Model request activity</string>
   <string name="stats_heatmap_less">Less</string>
   <string name="stats_heatmap_more">More</string>
+  <string name="stats_heatmap_tap_hint">Tap a day to see its model request count.</string>
+  <string name="stats_heatmap_day_detail">%1$s · %2$d model requests</string>
   <string name="stats_dow_mon">M</string>
   <string name="stats_dow_wed">W</string>
   <string name="stats_dow_fri">F</string>

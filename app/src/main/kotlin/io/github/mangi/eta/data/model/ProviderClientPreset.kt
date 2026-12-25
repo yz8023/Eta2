@@ -1,10 +1,11 @@
 package io.github.mangi.eta.data.model
 
 /**
- * 中转站按客户端身份放行 OpenAI 模型时使用的请求标识。
+ * 服务商兼容配置中使用的协议与请求标识。
  *
  * 每个预设同时定义 User-Agent、身份请求头以及该客户端实际使用的线协议；选择预设时会整体替换
- * 上一套预设管理的请求头，避免不同客户端的标识互相污染。用户手工添加的其它请求头保持不变。
+ * 上一套预设管理的请求头，避免不同配置的标识互相污染。预设只修改请求，不会让 Eta2 变成对应的官方客户端；
+ * 只有服务商明确允许时才应使用特定预设。用户手工添加的其它请求头保持不变。
  */
 internal enum class ProviderClientPreset(
     val id: String,
@@ -24,8 +25,7 @@ internal enum class ProviderClientPreset(
         id = "codex_compat",
         displayName = "Codex CLI 兼容（旧版单请求头）",
         protocol = ApiProtocol.OPENAI_RESPONSES,
-        // 保存时只保留最小身份头，请求时由运行时补齐最新版 Codex User-Agent；
-        // Keyruo 等站点会校验版本，旧版 0.150.x 已返回 403 client_not_allowed。
+        // 旧配置只保留 originator 标记；默认仍使用 Eta User-Agent，不在线追踪 Codex 版本。
         userAgent = "",
         headers = listOf(CustomHeader("originator", "codex_cli_rs")),
     ),

@@ -10,7 +10,7 @@ import okhttp3.Headers
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
 
 internal object ProviderRequestHeaders {
-    // 订阅代理以此校验协议兼容版本，不能使用 Eta 的应用版本；客户端身份仍由 User-Agent 表达。
+    // xAI 订阅代理校验的是它自己的协议兼容版本，不能用 Eta 的应用版本替代。
     private const val GROK_PROTOCOL_VERSION = "1.0.77"
 
     fun mergeInto(
@@ -32,10 +32,9 @@ internal object ProviderRequestHeaders {
         CustomHeaderFilter.mergeInto(builder, customHeaders)
         applyClientSessionHeaders(builder, preset, sessionId)
         if (preset == ProviderClientPreset.CODEX_COMPAT || preset == ProviderClientPreset.CODEX_CLI) {
-            // Keyruo 等站点校验「最新官方 Codex」版本，旧版 UA 会被 403 client_not_allowed 拒绝。
+            // 清除与当前预设不一致的旧字段；客户端身份受上游策略控制，不通过在线追踪版本伪装成最新版。
             builder.removeAll("OpenAI-Beta")
             builder.removeAll("session-id")
-            builder.set("User-Agent", CodexClientVersion.userAgent())
         }
         if (profile == ProviderConnectionProfile.XAI_GROK) {
             builder.set("X-XAI-Token-Auth", "xai-grok-cli")

@@ -72,6 +72,17 @@ internal class AgentModelFailure(
             ).joinToString("|"),
             RegexOption.IGNORE_CASE,
         )
+        private val thirdPartyPolicyPattern = Regex(
+            listOf(
+                "third[ -]party.{0,40}(?:client|application|app|proxy|traffic|request)",
+                "low[ -]quality.{0,40}(?:traffic|request)",
+                "第三方.{0,24}(?:客户端|应用|代理|流量|调用)",
+                "低质量.{0,24}(?:流量|请求)",
+                "自动封号",
+                "免封保留",
+            ).joinToString("|"),
+            RegexOption.IGNORE_CASE,
+        )
         private val nonOverflowPattern = Regex(
             "rate.?limit|too many requests|throttling|service.?unavailable|overloaded",
             RegexOption.IGNORE_CASE,
@@ -117,6 +128,7 @@ internal class AgentModelFailure(
             }
             authenticationFailure(error)?.let { return it }
             clientGateFailure(error, body)?.let { return it }
+            upstreamClientPolicyFailure(body, status)?.let { return it }
             if (isContextOverflow(error, status)) return AgentModelFailure(
                 "CONTEXT_OVERFLOW",
                 false,
@@ -162,6 +174,8 @@ internal class AgentModelFailure(
 
         fun stream(error: JSONObject, message: String): AgentModelFailure {
             authenticationFailure(error)?.let { return it }
+            clientGateFailure(error, error.toString())?.let { return it }
+            upstreamClientPolicyFailure(error.optString("message"), null)?.let { return it }
             if (isContextOverflow(error)) return AgentModelFailure(
                 "CONTEXT_OVERFLOW",
                 false,
@@ -236,10 +250,7 @@ internal class AgentModelFailure(
             } else null
         }
 
-        /**
-         * 中转站的客户端门禁错误：Keyruo 等站点关闭 Chat Completions 或只放行最新版官方客户端。
-         * 这两类错误必须给出可操作的提示，不能只显示笼统的 HTTP 400/403。
-         */
+        /** 服务商明确返回的客户端或接口门禁错误；这类策略限制不应自动重试。 */
         private fun clientGateFailure(error: JSONObject?, body: String): AgentModelFailure? {
             val code = error?.optString("code").orEmpty().ifBlank { topLevelString(body, "code") }
                 .trim().lowercase()
@@ -252,7 +263,7 @@ internal class AgentModelFailure(
                     appendDetail(
                         AppStrings.get(
                             R.string.model_err_client_not_allowed,
-                            "中转站拒绝了当前客户端标识。请在服务商设置中把客户端身份切换为「Codex CLI」并使用 Responses API；Keyruo 等站点还要求最新版客户端。",
+                            "上游拒绝了当前 API 客户端或请求方式（client_not_allowed）。这是服务商访问策略；Eta2 不会自动切换身份或重试。请查看服务商支持列表，或联系服务商确认。",
                         ),
                         detail,
                     ),
@@ -264,12 +275,30 @@ internal class AgentModelFailure(
                     appendDetail(
                         AppStrings.get(
                             R.string.model_err_chat_completions_disabled,
-                            "该中转站已关闭 Chat Completions 接口。请把客户端身份切换为「Codex CLI」并使用 Responses API。",
+                            "上游已关闭 Chat Completions 接口。仅在服务商文档明确支持时切换到其他协议；单改客户端身份或请求头不能开启该接口。",
                         ),
                         detail,
                     ),
                 )
             }
+        }
+
+        /**
+         * 有些服务商会把第三方客户端政策作为非结构化错误正文返回。
+         * 这类明确政策提示不能按限流错误重试，也不能通过自动轮换身份预设处理。
+         */
+        private fun upstreamClientPolicyFailure(body: String, status: Int?): AgentModelFailure? {
+            if (!thirdPartyPolicyPattern.containsMatchIn(body)) return null
+            val httpDetail = status?.let { "（HTTP $it）" }.orEmpty()
+            return AgentModelFailure(
+                "UPSTREAM_CLIENT_POLICY",
+                false,
+                AppStrings.get(
+                    R.string.model_err_upstream_client_policy,
+                    "服务商返回了第三方客户端/代理调用的策略提示%1\$s。Eta2 不会自动重试；请查看服务商支持范围或联系服务商确认。",
+                    httpDetail,
+                ),
+            )
         }
 
         private fun topLevelString(body: String, key: String): String =

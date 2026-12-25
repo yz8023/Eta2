@@ -112,19 +112,19 @@
   <string name="provider_i18n_no_browser">未找到可用浏览器</string>
   <string name="provider_i18n_cannot_open_browser">无法打开浏览器，请检查系统设置</string>
   <string name="provider_i18n_custom_headers">额外请求头（可选）</string>
-  <string name="provider_client_identity">客户端身份</string>
-  <string name="provider_client_identity_compat_summary">兼容旧版 Codex 配置；请求时自动补齐最新 Codex 标识和会话头。</string>
-  <string name="provider_client_identity_generic_summary">不添加客户端身份头，适用于大多数 OpenAI 兼容中转站（推荐）</string>
-  <string name="provider_client_identity_other_summary">自动应用 %1$s 所需的协议和请求标识；仅在中转站明确要求时选择</string>
-  <string name="provider_client_identity_hint">选中身份后会自动设置协议、客户端标识和会话头；通常不用改下方额外请求头。若某个模型单独设置了接口类型，则优先使用模型设置。普通中转站选「通用」，Keyruo 等严格中转站选「Codex CLI」。</string>
-  <string name="provider_headers_identity_managed_hint">上方客户端身份已自动配置对应请求头；此处只添加服务商另外要求的请求头，一般留空即可。</string>
+  <string name="provider_client_identity">API 兼容预设</string>
+  <string name="provider_client_identity_compat_summary">旧版 Codex 兼容标识；仅发送 originator 标记和 Eta User-Agent，不在线查询 Codex 版本。</string>
+  <string name="provider_client_identity_generic_summary">使用 Eta 标识，不添加其他客户端标识；适用于服务商允许的通用 OpenAI 兼容接口。</string>
+  <string name="provider_client_identity_other_summary">应用 %1$s 的协议和请求头兼容配置；不会让 Eta2 变成对应的官方客户端。</string>
+  <string name="provider_client_identity_hint">此选项只调整 API 协议和请求头，不会把 Eta2 变成对应的官方客户端。默认选「通用」。仅在服务商文档明确允许时选用其他预设；若上游提示不支持第三方客户端或代理，切换预设无法保证解除限制。模型单独配置的接口类型优先；额外请求头通常留空。</string>
+  <string name="provider_headers_identity_managed_hint">上方兼容预设已自动配置对应请求头；此处只添加服务商另外要求的请求头，一般留空即可。</string>
   <string name="provider_codex_compat_mode">Codex 兼容模式</string>
-  <string name="provider_codex_compat_summary">自动添加 originator: codex_cli_rs，用于只允许 Codex 客户端的中转站；接口类型请选择 Responses API。</string>
+  <string name="provider_codex_compat_summary">添加 originator: codex_cli_rs 兼容标识；这不会让 Eta2 变成 Codex。仅在服务商文档明确要求时使用，并按文档选择 API 协议。</string>
   <string name="provider_i18n_headers_unset">未设置</string>
   <plurals name="provider_i18n_headers_count">
     <item quantity="other">已设置 %d 项</item>
   </plurals>
-  <string name="provider_i18n_headers_summary">通常留空。客户端身份已自动设置身份请求头；这里只填服务商另外要求的请求头。</string>
+  <string name="provider_i18n_headers_summary">通常留空。上方兼容预设已自动设置对应请求头；这里只填服务商另外要求的请求头。</string>
   <string name="provider_i18n_add_header">添加请求头</string>
   <string name="provider_i18n_header_name">名称</string>
   <string name="provider_i18n_header_value">值</string>

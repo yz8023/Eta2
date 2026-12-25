@@ -1783,9 +1783,11 @@
   <string name="route_stats">資料統計</string>
   <string name="settings_stats_summary">對話數、活躍熱力圖、Token 用量與模型分佈</string>
   <string name="stats_page_title">資料統計</string>
-  <string name="stats_heatmap_title">對話活躍度</string>
+  <string name="stats_heatmap_title">模型請求熱力圖</string>
   <string name="stats_heatmap_less">少</string>
   <string name="stats_heatmap_more">多</string>
+  <string name="stats_heatmap_tap_hint">點擊某天查看模型請求次數</string>
+  <string name="stats_heatmap_day_detail">%1$s · %2$d 次模型請求</string>
   <string name="stats_dow_mon">一</string>
   <string name="stats_dow_wed">三</string>
   <string name="stats_dow_fri">五</string>

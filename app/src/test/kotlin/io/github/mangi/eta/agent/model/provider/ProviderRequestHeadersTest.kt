@@ -160,8 +160,7 @@ class ProviderRequestHeadersTest {
             builder, "https://relay.example.com/v1", headers, sessionId = "conversation-3",
         )
         val result = builder.build()
-        assertTrue(result["User-Agent"].orEmpty().startsWith("codex_cli_rs/"))
-        assertTrue(result["User-Agent"].orEmpty().endsWith(" (Windows 11; x86_64) codex-cli"))
+        assertEquals("Eta", result["User-Agent"])
         assertEquals("codex_cli_rs", result["originator"])
         assertNull(result["OpenAI-Beta"])
         assertEquals("conversation-3", result["session_id"])
@@ -197,8 +196,7 @@ class ProviderRequestHeadersTest {
         assertNull(result["OpenAI-Beta"])
         assertNull(result["session-id"])
         assertEquals("conversation-4", result["session_id"])
-        assertTrue(result["User-Agent"].orEmpty().startsWith("codex_cli_rs/"))
-        assertTrue(result["User-Agent"].orEmpty().endsWith(" (Windows 11; x86_64) codex-cli"))
+        assertEquals("Eta", result["User-Agent"])
     }
 
     @Test

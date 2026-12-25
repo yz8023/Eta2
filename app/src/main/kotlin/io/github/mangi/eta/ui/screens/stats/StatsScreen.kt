@@ -2,7 +2,6 @@ package io.github.mangi.eta.ui.screens.stats
 
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectTapGestures
 import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.layout.Arrangement
@@ -29,11 +28,14 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.RoundRect
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Path
-import androidx.compose.ui.graphics.luminance
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.platform.LocalLocale
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.drawText
 import androidx.compose.ui.text.rememberTextMeasurer
@@ -44,6 +46,7 @@ import io.github.mangi.eta.R
 import io.github.mangi.eta.data.db.UsageSource
 import io.github.mangi.eta.ui.components.ChoiceChip
 import io.github.mangi.eta.ui.components.ScaffoldPage
+import io.github.mangi.eta.ui.model.ActivityHeatmapGridBuilder
 import io.github.mangi.eta.ui.model.AgentStatsUiState
 import io.github.mangi.eta.ui.model.StatsOverviewUi
 import io.github.mangi.eta.ui.model.StatsRange
@@ -51,11 +54,9 @@ import io.github.mangi.eta.ui.model.UsagePointUi
 import io.github.mangi.eta.ui.model.UsageStatsUi
 import java.math.BigDecimal
 import java.math.RoundingMode
-import java.time.DayOfWeek
 import java.time.LocalDate
 import java.time.format.DateTimeFormatter
 import java.time.format.FormatStyle
-import java.time.temporal.TemporalAdjusters
 import kotlin.math.min
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
@@ -185,17 +186,52 @@ private fun HeatmapCard(requestsPerDay: Map<LocalDate, Int>, modifier: Modifier 
 @Composable
 private fun ChatHeatmap(requestsPerDay: Map<LocalDate, Int>) {
     val today = LocalDate.now()
-    val startSunday = today
-        .with(TemporalAdjusters.previousOrSame(DayOfWeek.SUNDAY))
-        .minusWeeks(52)
-    val numWeeks = 53
-    val activeCounts = requestsPerDay.values.filter { it > 0 }.sorted()
-    val q1 = activeCounts.getOrElse((activeCounts.size * 0.25).toInt()) { 1 }
-    val q2 = activeCounts.getOrElse((activeCounts.size * 0.50).toInt()) { 2 }
-    val q3 = activeCounts.getOrElse((activeCounts.size * 0.75).toInt()) { 3 }
+    val grid = remember(requestsPerDay, today) {
+        ActivityHeatmapGridBuilder.build(requestsPerDay, today)
+    }
+    var selectedEpochDay by rememberSaveable { mutableStateOf<Long?>(null) }
+    val selectedDay = selectedEpochDay?.let { grid.dayFor(LocalDate.ofEpochDay(it)) }
+    val locale = LocalLocale.current.platformLocale
+    val dateFormatter = remember(locale) {
+        DateTimeFormatter.ofLocalizedDate(FormatStyle.MEDIUM).withLocale(locale)
+    }
+    val daySummary = if (selectedDay != null) {
+        stringResource(
+            R.string.stats_heatmap_day_detail,
+            selectedDay.date.format(dateFormatter),
+            selectedDay.requestCount,
+        )
+    } else {
+        stringResource(R.string.stats_heatmap_tap_hint)
+    }
+    val colors = MiuixTheme.colorScheme
+    val labelStyle = TextStyle(fontSize = 8.sp, color = colors.onSurfaceVariantSummary)
+    val textMeasurer = rememberTextMeasurer()
+    val monthLabels = remember(grid.startSunday, grid.weeks, locale, labelStyle, textMeasurer) {
+        (0 until grid.weeks).mapNotNull { weekIndex ->
+            val weekStart = grid.startSunday.plusDays((weekIndex * 7).toLong())
+            val firstOfMonth = (0..6)
+                .asSequence()
+                .map { weekStart.plusDays(it.toLong()) }
+                .firstOrNull { it.dayOfMonth == 1 }
+                ?: return@mapNotNull null
+            val label = if (firstOfMonth.monthValue == 1) {
+                firstOfMonth.year.toString()
+            } else {
+                firstOfMonth.month.getDisplayName(
+                    java.time.format.TextStyle.SHORT,
+                    locale,
+                )
+            }
+            weekIndex to textMeasurer.measure(label, labelStyle)
+        }
+    }
     val cellSize = 11.dp
     val cellSpacing = 2.dp
     val monthLabelHeight = 14.dp
+    val monthLabelGap = 2.dp
+    val gridWidth = cellSize * grid.weeks + cellSpacing * (grid.weeks - 1)
+    val gridHeight = monthLabelHeight + monthLabelGap + cellSize * 7 + cellSpacing * 6
     val dowLabels = listOf(
         "",
         stringResource(R.string.stats_dow_mon),
@@ -212,7 +248,7 @@ private fun ChatHeatmap(requestsPerDay: Map<LocalDate, Int>) {
             modifier = Modifier.width(12.dp),
             verticalArrangement = Arrangement.spacedBy(cellSpacing),
         ) {
-            Spacer(Modifier.height(monthLabelHeight + 2.dp))
+            Spacer(Modifier.height(monthLabelHeight))
             dowLabels.forEach { label ->
                 Box(
                     modifier = Modifier.size(cellSize),
@@ -230,60 +266,90 @@ private fun ChatHeatmap(requestsPerDay: Map<LocalDate, Int>) {
         }
         Column(
             modifier = Modifier.horizontalScroll(scrollState),
-            verticalArrangement = Arrangement.spacedBy(2.dp),
         ) {
-            Row(horizontalArrangement = Arrangement.spacedBy(cellSpacing)) {
-                for (weekIdx in 0 until numWeeks) {
-                    val weekStart = startSunday.plusDays((weekIdx * 7).toLong())
-                    val labelDate = (0..6)
-                        .map { weekStart.plusDays(it.toLong()) }
-                        .firstOrNull { it.dayOfMonth == 1 }
-                    Box(
-                        modifier = Modifier
-                            .width(cellSize)
-                            .height(monthLabelHeight),
-                        contentAlignment = Alignment.BottomStart,
-                    ) {
-                        if (labelDate != null) {
-                            Text(
-                                text = if (labelDate.monthValue == 1) {
-                                    labelDate.year.toString()
-                                } else {
-                                    labelDate.month.getDisplayName(
-                                        java.time.format.TextStyle.SHORT,
-                                        LocalLocale.current.platformLocale,
-                                    )
-                                },
-                                style = MiuixTheme.textStyles.footnote2.copy(fontSize = 8.sp),
-                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                                maxLines = 1,
-                            )
+            Canvas(
+                modifier = Modifier
+                    .width(gridWidth)
+                    .height(gridHeight)
+                    .semantics { contentDescription = daySummary }
+                    .pointerInput(grid, today) {
+                        detectTapGestures { offset ->
+                            val cellPx = cellSize.toPx()
+                            val spacingPx = cellSpacing.toPx()
+                            val monthHeightPx = monthLabelHeight.toPx()
+                            val monthGapPx = monthLabelGap.toPx()
+                            val stride = cellPx + spacingPx
+                            val rowY = offset.y - monthHeightPx - monthGapPx
+                            if (rowY < 0f) return@detectTapGestures
+                            val weekIndex = (offset.x / stride).toInt()
+                            val dayIndex = (rowY / stride).toInt()
+                            if (weekIndex !in 0 until grid.weeks || dayIndex !in 0..6) {
+                                return@detectTapGestures
+                            }
+                            val withinCellX = offset.x - weekIndex * stride
+                            val withinCellY = rowY - dayIndex * stride
+                            if (withinCellX > cellPx || withinCellY > cellPx) {
+                                return@detectTapGestures
+                            }
+                            grid.dayAt(weekIndex, dayIndex)
+                                ?.takeUnless { it.isFuture }
+                                ?.let { selectedEpochDay = it.date.toEpochDay() }
                         }
                     }
+            ) {
+                val cellPx = cellSize.toPx()
+                val spacingPx = cellSpacing.toPx()
+                val stride = cellPx + spacingPx
+                val monthHeightPx = monthLabelHeight.toPx()
+                val monthGapPx = monthLabelGap.toPx()
+                val gridTop = monthHeightPx + monthGapPx
+                val cornerRadius = CornerRadius(2.dp.toPx())
+                val borderWidth = 1.25.dp.toPx()
+                val intensityAlpha = listOf(0f, 0.25f, 0.5f, 0.75f, 1f)
+
+                monthLabels.forEach { (weekIndex, label) ->
+                    val y = (monthHeightPx - label.size.height) / 2f
+                    drawText(
+                        label,
+                        topLeft = Offset(weekIndex * stride, y),
+                    )
                 }
-            }
-            Row(horizontalArrangement = Arrangement.spacedBy(cellSpacing)) {
-                for (weekIdx in 0 until numWeeks) {
-                    Column(verticalArrangement = Arrangement.spacedBy(cellSpacing)) {
-                        for (dow in 0..6) {
-                            val date = startSunday.plusDays((weekIdx * 7 + dow).toLong())
-                            val isFuture = date.isAfter(today)
-                            val count = if (isFuture) 0 else (requestsPerDay[date] ?: 0)
-                            val alpha = when {
-                                isFuture -> -1f
-                                count == 0 -> 0f
-                                count <= q1 -> 0.25f
-                                count <= q2 -> 0.5f
-                                count <= q3 -> 0.75f
-                                else -> 1f
-                            }
-                            HeatmapCell(alpha = alpha, sizeDp = cellSize.value.toInt())
-                        }
+                grid.days.forEachIndexed { index, day ->
+                    val weekIndex = index / 7
+                    val dayOfWeekIndex = index % 7
+                    val left = weekIndex * stride
+                    val top = gridTop + dayOfWeekIndex * stride
+                    val color = when {
+                        day.isFuture -> colors.surfaceVariant.copy(alpha = 0.3f)
+                        day.intensity == 0 -> colors.surfaceVariant
+                        else -> colors.primary.copy(alpha = intensityAlpha[day.intensity])
+                    }
+                    val cellTopLeft = Offset(left, top)
+                    val cellSizePx = Size(cellPx, cellPx)
+                    drawRoundRect(
+                        color = color,
+                        topLeft = cellTopLeft,
+                        size = cellSizePx,
+                        cornerRadius = cornerRadius,
+                    )
+                    if (selectedEpochDay == day.date.toEpochDay()) {
+                        drawRoundRect(
+                            color = colors.onSurface,
+                            topLeft = cellTopLeft,
+                            size = cellSizePx,
+                            cornerRadius = cornerRadius,
+                            style = Stroke(width = borderWidth),
+                        )
                     }
                 }
             }
         }
     }
+    Text(
+        text = daySummary,
+        style = MiuixTheme.textStyles.footnote2,
+        color = colors.onSurfaceVariantSummary,
+    )
 }
 
 @Composable

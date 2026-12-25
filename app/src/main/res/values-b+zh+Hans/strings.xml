@@ -1886,9 +1886,11 @@
   <string name="route_stats">数据统计</string>
   <string name="settings_stats_summary">对话数、活跃热力图、Token 用量与模型分布</string>
   <string name="stats_page_title">数据统计</string>
-  <string name="stats_heatmap_title">对话活跃度</string>
+  <string name="stats_heatmap_title">模型请求热力图</string>
   <string name="stats_heatmap_less">少</string>
   <string name="stats_heatmap_more">多</string>
+  <string name="stats_heatmap_tap_hint">点击某天查看模型请求次数</string>
+  <string name="stats_heatmap_day_detail">%1$s · %2$d 次模型请求</string>
   <string name="stats_dow_mon">一</string>
   <string name="stats_dow_wed">三</string>
   <string name="stats_dow_fri">五</string>

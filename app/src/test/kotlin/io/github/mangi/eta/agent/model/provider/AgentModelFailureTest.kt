@@ -76,7 +76,7 @@ class AgentModelFailureTest {
     }
 
     @Test
-    fun clientNotAllowedExplainsIdentityAndVersionGate() {
+    fun clientNotAllowedExplainsProviderPolicyWithoutImpersonationAdvice() {
         val failure = AgentModelFailure.http(
             403,
             """{"error":{"code":"client_not_allowed","type":"permission_error",
@@ -84,8 +84,8 @@ class AgentModelFailureTest {
         )
         assertEquals("CLIENT_NOT_ALLOWED", failure.code)
         assertFalse(failure.retryable)
-        assertTrue(failure.message.orEmpty().contains("Codex CLI"))
-        assertTrue(failure.message.orEmpty().contains("Responses"))
+        assertTrue(failure.message.orEmpty().contains("服务商访问策略"))
+        assertFalse(failure.message.orEmpty().contains("Codex CLI"))
         assertTrue(failure.message.orEmpty().contains("code=client_not_allowed"))
         assertFalse(failure.message.orEmpty().contains("请升级客户端"))
     }
@@ -100,7 +100,33 @@ class AgentModelFailureTest {
         assertEquals("CHAT_COMPLETIONS_DISABLED", failure.code)
         assertFalse(failure.retryable)
         assertTrue(failure.message.orEmpty().contains("Chat Completions"))
-        assertTrue(failure.message.orEmpty().contains("Responses"))
+        assertTrue(failure.message.orEmpty().contains("请求头"))
+    }
+
+    @Test
+    fun thirdPartyPolicyNoticeIsClassifiedAndNotRetried() {
+        val failure = AgentModelFailure.http(
+            403,
+            """检测到近期正在使用第三方客户端或代理调用 API，低质量负收益的第三方客户端流量将触发自动封号。""",
+        )
+
+        assertEquals("UPSTREAM_CLIENT_POLICY", failure.code)
+        assertFalse(failure.retryable)
+        assertTrue(failure.message.orEmpty().contains("不会自动重试"))
+        assertFalse(failure.message.orEmpty().contains("低质量负收益"))
+    }
+
+    @Test
+    fun thirdPartyPolicyStreamErrorIsNotRetried() {
+        val failure = AgentModelFailure.stream(
+            org.json.JSONObject(
+                """{"message":"This third-party client/proxy policy notice requires an authorized client."}""",
+            ),
+            "stream error",
+        )
+
+        assertEquals("UPSTREAM_CLIENT_POLICY", failure.code)
+        assertFalse(failure.retryable)
     }
 
     @Test

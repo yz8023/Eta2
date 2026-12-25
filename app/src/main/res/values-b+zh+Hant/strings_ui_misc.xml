@@ -112,19 +112,19 @@
   <string name="provider_i18n_no_browser">找不到可用的瀏覽器</string>
   <string name="provider_i18n_cannot_open_browser">無法開啟瀏覽器，請檢查系統設定</string>
   <string name="provider_i18n_custom_headers">額外請求標頭（選填）</string>
-  <string name="provider_client_identity">用戶端身份</string>
-  <string name="provider_client_identity_compat_summary">相容舊版 Codex 設定；請求時自動補齊最新 Codex 標識與工作階段標頭。</string>
-  <string name="provider_client_identity_generic_summary">不新增用戶端身分標頭，適用於大多數 OpenAI 相容中轉站（推薦）</string>
-  <string name="provider_client_identity_other_summary">自動套用 %1$s 所需的協定與請求標識；僅在中轉站明確要求時選擇</string>
-  <string name="provider_client_identity_hint">選取身份後會自動設定協定、用戶端標識與工作階段標頭；通常不用改下方額外請求標頭。若個別模型另設介面類型，則優先使用該模型設定。一般中轉站選「通用」，Keyruo 等嚴格中轉站選「Codex CLI」。</string>
-  <string name="provider_headers_identity_managed_hint">上方用戶端身份已自動設定對應請求標頭；此處只新增服務商另外要求的標頭，通常留空即可。</string>
+  <string name="provider_client_identity">API 相容預設</string>
+  <string name="provider_client_identity_compat_summary">舊版 Codex 相容標識；僅傳送 originator 標記與 Eta User-Agent，不會線上查詢 Codex 版本。</string>
+  <string name="provider_client_identity_generic_summary">使用 Eta 標識，不新增其他用戶端標識；適用於服務商允許的通用 OpenAI 相容介面。</string>
+  <string name="provider_client_identity_other_summary">套用 %1$s 的協定與請求標頭相容設定；不會讓 Eta2 變成對應的官方用戶端。</string>
+  <string name="provider_client_identity_hint">此選項只會調整 API 協定與請求標頭，不會把 Eta2 變成對應的官方用戶端。預設選「通用」。僅在服務商文件明確允許時使用其他預設；若上游提示不支援第三方用戶端或代理，切換預設無法保證解除限制。模型個別設定的介面類型優先；額外請求標頭通常留空。</string>
+  <string name="provider_headers_identity_managed_hint">上方相容預設已自動設定對應請求標頭；此處只新增服務商另外要求的標頭，通常留空即可。</string>
   <string name="provider_codex_compat_mode">Codex 相容模式</string>
-  <string name="provider_codex_compat_summary">自動加入 originator: codex_cli_rs，用於只允許 Codex 用戶端的中轉站；介面類型請選擇 Responses API。</string>
+  <string name="provider_codex_compat_summary">加入 originator: codex_cli_rs 相容標識；這不會讓 Eta2 變成 Codex。僅在服務商文件明確要求時使用，並依文件選擇 API 協定。</string>
   <string name="provider_i18n_headers_unset">未設定</string>
   <plurals name="provider_i18n_headers_count">
     <item quantity="other">已設定 %d 項</item>
   </plurals>
-  <string name="provider_i18n_headers_summary">通常留空。用戶端身份已自動設定身份標頭；此處只填服務商另外要求的標頭。</string>
+  <string name="provider_i18n_headers_summary">通常留空。上方相容預設已自動設定對應標頭；此處只填服務商另外要求的標頭。</string>
   <string name="provider_i18n_add_header">新增請求標頭</string>
   <string name="provider_i18n_header_name">名稱</string>
   <string name="provider_i18n_header_value">值</string>
