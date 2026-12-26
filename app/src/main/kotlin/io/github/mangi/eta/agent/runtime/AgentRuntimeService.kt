@@ -938,7 +938,7 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
         if (run != null && changedAuthorizationMode != null) {
             val autoAnswered = run.session.controller.updateAuthorizationMode(changedAuthorizationMode)
             if (autoAnswered) {
-                AndroidAgentLogger.info("Agent runtime continued a read-only diagnostic under authorize-all mode")
+                AndroidAgentLogger.info("Agent runtime continued an authorized scope under authorize-all mode")
             }
         }
         val event = if (run != null && text.isNotBlank()) run.supplement(text) else null

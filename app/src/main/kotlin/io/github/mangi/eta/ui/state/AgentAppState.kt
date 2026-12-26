@@ -1889,11 +1889,20 @@ internal class AgentAppState(
         val previousSyncVersion = homeState.inputSyncVersion
         val sourceTitle = conversationTitles[conversationId].orEmpty()
             .ifBlank { appContext.getString(R.string.conversation_unnamed) }
+        val continuationTitle = ConversationContinuationTitle.next(
+            sourceTitle = sourceTitle,
+            existingTitles = conversationTitles.values,
+            fallbackTitle = appContext.getString(R.string.conversation_unnamed),
+        )
         val projectId = conversationProjectIds[conversationId]
             ?.takeIf { id -> projects.any { it.id == id } }
         val newId = newConversationId()
         val now = System.currentTimeMillis()
-        val title = appContext.getString(R.string.conversation_continue_title, sourceTitle)
+        val title = appContext.getString(
+            R.string.conversation_continue_title,
+            continuationTitle.rootTitle,
+            continuationTitle.number,
+        )
         conversationSelectionVersion += 1
         cancelHistoryPageLoad()
         conversationSelectionJob?.cancel()

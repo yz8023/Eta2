@@ -21,9 +21,19 @@ internal object AgentUserQuestionToolCatalog {
         val options: List<Option>,
     )
 
+    enum class AutoAuthorizationKind {
+        READ_ONLY_DIAGNOSTIC,
+        REQUESTED_CODE_CHANGE,
+    }
+
+    data class AutoAuthorization(
+        val option: Option,
+        val kind: AutoAuthorizationKind,
+    )
+
     fun schema(): JSONObject = AgentToolSchema.function(
         name = NAME,
-        description = "暂停当前运行并向用户显示可点选选项，等待其选择后在同一任务上下文中继续。仅在重要方案选择会改变结果、缺少关键范围，或当前授权模式要求确认有副作用操作时使用；用户已明确要求或已授权的常规步骤不要重复询问。授权全部模式下，用户请求范围内的只读诊断即使有可恢复的 App 崩溃风险也不必询问，应说明风险后继续；Runtime 会自动继续明确的只读诊断许可卡。最多 4 个选项。",
+        description = "暂停当前运行并向用户显示可点选选项，等待其选择后在同一任务上下文中继续。仅在重要方案选择会改变结果、缺少关键范围，或当前授权模式要求确认未授权操作时使用；用户已明确要求或已授权的同一范围不要重复询问。授权全部模式下，明确范围内的只读诊断、源码修改和本地构建许可会由 Runtime 自动继续；安装、替换、发布、付款和对外操作仍需明确选择。最多 4 个选项。",
         parameters = JSONObject()
             .put("type", "object")
             .put(
@@ -87,41 +97,82 @@ internal object AgentUserQuestionToolCatalog {
     }
 
     /**
-     * “授权全部”只自动处理明确属于只读诊断的许可卡；重要方案和有副作用的动作仍交给用户。
-     * 只有问题明确询问许可、明确说明只读检查/诊断，且存在唯一正向选项时才返回选项。
+     * “授权全部”可自动处理用户请求范围内的只读诊断，以及明确的源码修改/本地构建许可。
+     * 安装、替换、删除、发布、付款、登录等动作仍要求显式选择。
      */
-    fun autoAuthorizationOption(request: Request): Option? {
+    fun autoAuthorization(request: Request): AutoAuthorization? {
         val question = request.question.normalizedPolicyText()
         val asksPermission = PERMISSION_SIGNALS.any { signal -> question.contains(signal) }
-        val isReadOnlyDiagnostic =
-            READ_ONLY_DIAGNOSTIC_SIGNALS.any { signal -> question.contains(signal) }
-        if (!asksPermission || !isReadOnlyDiagnostic) return null
-        if (UNSAFE_ACTION_SIGNALS.any { signal -> question.contains(signal) }) return null
+        if (!asksPermission) return null
+
+        val kind = when {
+            READ_ONLY_DIAGNOSTIC_SIGNALS.any { signal -> question.contains(signal) } -> {
+                if (READ_ONLY_BLOCKED_ACTION_SIGNALS.any { signal -> question.contains(signal) }) return null
+                AutoAuthorizationKind.READ_ONLY_DIAGNOSTIC
+            }
+            CODE_WORK_CONTEXT_SIGNALS.any { signal -> question.contains(signal) } &&
+                CODE_WORK_ACTION_SIGNALS.any { signal -> question.contains(signal) } -> {
+                if (CODE_WORK_BLOCKED_ACTION_SIGNALS.any { signal -> question.contains(signal) }) return null
+                AutoAuthorizationKind.REQUESTED_CODE_CHANGE
+            }
+            else -> return null
+        }
 
         val affirmative = request.options.filter { option ->
             val choice = "${option.id} ${option.label}".normalizedPolicyText()
+            val choiceScope = if (kind == AutoAuthorizationKind.REQUESTED_CODE_CHANGE) {
+                "$choice ${option.description.normalizedPolicyText()}"
+            } else {
+                choice
+            }
             val exactAffirmative = option.label.normalizedPolicyText() in EXACT_AFFIRMATIVE_LABELS
-            val safeChoice = UNSAFE_ACTION_SIGNALS.none { signal -> choice.contains(signal) }
+            val blockedSignals = when (kind) {
+                AutoAuthorizationKind.READ_ONLY_DIAGNOSTIC -> READ_ONLY_BLOCKED_ACTION_SIGNALS
+                AutoAuthorizationKind.REQUESTED_CODE_CHANGE -> CODE_WORK_BLOCKED_ACTION_SIGNALS
+            }
+            val safeChoice = blockedSignals.none { signal -> choiceScope.contains(signal) }
             safeChoice &&
                 (AFFIRMATIVE_SIGNALS.any { signal -> choice.contains(signal) } || exactAffirmative) &&
                 NEGATIVE_SIGNALS.none { signal -> choice.contains(signal) }
         }
-        return affirmative.singleOrNull()
+        val option = affirmative.singleOrNull() ?: return null
+        return AutoAuthorization(option = option, kind = kind)
     }
 
-    fun autoAuthorizationResult(request: Request, option: Option): String =
-        JSONObject()
+    fun autoAuthorizationOption(request: Request): Option? = autoAuthorization(request)?.option
+
+    fun authorizationFingerprint(request: Request): String {
+        val canonicalQuestion = request.question.normalizedPolicyText().replace(WHITESPACE, " ")
+        val canonicalOptions = request.options
+            .map { option ->
+                (
+                    "${option.id.normalizedPolicyText()} ${option.label.normalizedPolicyText()} " +
+                        option.description.normalizedPolicyText()
+                    ).replace(WHITESPACE, " ")
+            }
+            .sorted()
+            .joinToString("|")
+        return "$canonicalQuestion\u001f$canonicalOptions"
+    }
+
+    fun autoAuthorizationResult(request: Request, authorization: AutoAuthorization): String {
+        val instruction = when (authorization.kind) {
+            AutoAuthorizationKind.READ_ONLY_DIAGNOSTIC ->
+                "当前操作授权模式为“授权全部”。此项属于用户请求范围内的只读诊断，已按正向选项继续。" +
+                    "仅执行只读步骤，并向用户说明可能发生的临时应用重启；不要进行写入、删除或对外操作。"
+            AutoAuthorizationKind.REQUESTED_CODE_CHANGE ->
+                "当前操作授权模式为“授权全部”。此项属于任务范围内的源码修改/本地构建许可，已自动继续。" +
+                    "仅修改问题涉及的源文件并执行本地构建和验证；不要安装、替换模块或发布，也不要扩展到其他文件或目录，除非用户明确要求。"
+        }
+        return JSONObject()
             .put("ok", true)
             .put("status", "authorized_by_mode")
-            .put("choice_id", option.id)
-            .put("choice", option.label)
+            .put("choice_id", authorization.option.id)
+            .put("choice", authorization.option.label)
             .put("question", request.question)
-            .put(
-                "instruction",
-                "当前操作授权模式为“授权全部”。此项属于用户请求范围内的只读诊断，已按正向选项继续。" +
-                    "仅执行只读步骤，并向用户说明可能发生的临时应用重启；不要进行写入、删除或对外操作。",
-            )
+            .put("instruction", instruction)
             .toString()
+    }
 
     fun preview(request: Request): String =
         JSONObject()
@@ -214,7 +265,7 @@ internal object AgentUserQuestionToolCatalog {
         "health check",
     )
 
-    private val UNSAFE_ACTION_SIGNALS = listOf(
+    private val READ_ONLY_BLOCKED_ACTION_SIGNALS = listOf(
         "删除",
         "写入",
         "修改",
@@ -248,6 +299,85 @@ internal object AgentUserQuestionToolCatalog {
         "send",
         "submit",
         "publish",
+        "login",
+        "password",
+        "credential",
+        "secret",
+    )
+
+    private val CODE_WORK_CONTEXT_SIGNALS = listOf(
+        "模块源码",
+        "源代码",
+        "源码",
+        "源文件",
+        "source code",
+        "source file",
+        "code file",
+        "codebase",
+        ".java",
+        ".kt",
+        ".py",
+    )
+
+    private val CODE_WORK_ACTION_SIGNALS = listOf(
+        "修改",
+        "编辑",
+        "修复",
+        "构建",
+        "重新构建",
+        "重建",
+        "编译",
+        "测试",
+        "fix",
+        "edit",
+        "modify",
+        "build",
+        "rebuild",
+        "compile",
+        "test",
+    )
+
+    private val CODE_WORK_BLOCKED_ACTION_SIGNALS = listOf(
+        "删除",
+        "清空",
+        "格式化",
+        "安装",
+        "卸载",
+        "替换模块",
+        "manifest",
+        "权限",
+        "permission",
+        "permissions",
+        "系统设置",
+        "system setting",
+        "付款",
+        "支付",
+        "购买",
+        "转账",
+        "发送",
+        "提交",
+        "发布",
+        "部署",
+        "上传",
+        "登录",
+        "验证码",
+        "密码",
+        "密钥",
+        "凭据",
+        "delete",
+        "erase",
+        "format",
+        "install",
+        "uninstall",
+        "replace module",
+        "pay",
+        "purchase",
+        "transfer",
+        "send",
+        "submit",
+        "publish",
+        "deploy",
+        "upload",
         "login",
         "password",
         "credential",
@@ -297,6 +427,8 @@ internal object AgentUserQuestionToolCatalog {
     )
 
     private val EXACT_AFFIRMATIVE_LABELS = setOf("是", "是的", "可以", "确定", "好")
+
+    private val WHITESPACE = Regex("\\s+")
 
     private fun String.normalizedPolicyText(): String = lowercase(Locale.ROOT).trim()
 }

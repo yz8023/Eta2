@@ -4,6 +4,7 @@ import io.github.mangi.eta.config.AgentAuthorizationMode
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.ArrayDeque
+import java.util.LinkedHashMap
 import java.util.concurrent.CopyOnWriteArraySet
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.locks.ReentrantLock
@@ -25,6 +26,12 @@ internal class AgentRunController {
     private var activeUserQuestionId: String? = null
     private var activeUserQuestionAnswer: String? = null
     private var activeUserQuestionAutoAnswer: String? = null
+    private var activeUserQuestionFingerprint: String? = null
+    private var activeUserQuestionAutoAuthorized = false
+    private val answeredUserQuestions = LinkedHashMap<String, CachedUserQuestionAnswer>()
+    private var lastResolvedUserQuestionId: String? = null
+    private var lastResolvedUserQuestionAnswer: String? = null
+    private var lastResolvedUserQuestionAutoAuthorized = false
     @Volatile
     private var paused = false
 
@@ -39,6 +46,12 @@ internal class AgentRunController {
             activeUserQuestionId = null
             activeUserQuestionAnswer = null
             activeUserQuestionAutoAnswer = null
+            activeUserQuestionFingerprint = null
+            activeUserQuestionAutoAuthorized = false
+            answeredUserQuestions.clear()
+            lastResolvedUserQuestionId = null
+            lastResolvedUserQuestionAnswer = null
+            lastResolvedUserQuestionAutoAuthorized = false
             paused = false
             pauseCondition.signalAll()
         }
@@ -82,6 +95,7 @@ internal class AgentRunController {
         questionId: String,
         autoAuthorizationOptionId: String? = null,
         authorizationMode: AgentAuthorizationMode = AgentAuthorizationMode.ASK_EVERY_TIME,
+        questionFingerprint: String? = null,
     ) {
         require(questionId.isNotBlank())
         lock.withLock {
@@ -92,9 +106,18 @@ internal class AgentRunController {
             val autoAnswer = autoAuthorizationOptionId
                 ?.trim()
                 ?.takeIf(String::isNotBlank)
+            val cachedAnswer = questionFingerprint
+                ?.takeIf(String::isNotBlank)
+                ?.let(answeredUserQuestions::get)
             activeUserQuestionAutoAnswer = autoAnswer
-            activeUserQuestionAnswer =
-                autoAnswer.takeIf { authorizationMode == AgentAuthorizationMode.AUTHORIZE_ALL }
+            activeUserQuestionFingerprint = questionFingerprint
+            activeUserQuestionAnswer = cachedAnswer?.optionId
+                ?: autoAnswer.takeIf { authorizationMode == AgentAuthorizationMode.AUTHORIZE_ALL }
+            activeUserQuestionAutoAuthorized = when {
+                cachedAnswer != null -> cachedAnswer.autoAuthorized
+                activeUserQuestionAnswer != null -> true
+                else -> false
+            }
         }
     }
 
@@ -112,6 +135,8 @@ internal class AgentRunController {
                 activeUserQuestionId = questionId
                 activeUserQuestionAnswer = null
                 activeUserQuestionAutoAnswer = null
+                activeUserQuestionFingerprint = null
+                activeUserQuestionAutoAuthorized = false
             } else {
                 check(activeUserQuestionId == questionId) { "A different user question is already waiting" }
             }
@@ -131,18 +156,31 @@ internal class AgentRunController {
                     }
                 }
                 if (cancelled) throw AgentRunCancelledException()
-                activeUserQuestionAnswer
+                val answer = activeUserQuestionAnswer
+                if (answer != null) {
+                    rememberUserQuestionAnswer(
+                        fingerprint = activeUserQuestionFingerprint,
+                        optionId = answer,
+                        autoAuthorized = activeUserQuestionAutoAuthorized,
+                    )
+                    lastResolvedUserQuestionId = questionId
+                    lastResolvedUserQuestionAnswer = answer
+                    lastResolvedUserQuestionAutoAuthorized = activeUserQuestionAutoAuthorized
+                }
+                answer
             } finally {
                 if (activeUserQuestionId == questionId) {
                     activeUserQuestionId = null
                     activeUserQuestionAnswer = null
                     activeUserQuestionAutoAnswer = null
+                    activeUserQuestionFingerprint = null
+                    activeUserQuestionAutoAuthorized = false
                 }
             }
         }
     }
 
-    /** 切换到“授权全部”时，解除已显示且已判定为安全只读诊断的待答卡片。 */
+    /** 切换到“授权全部”时，解除已显示且已判定为可自动授权的待答卡片。 */
     fun updateAuthorizationMode(mode: AgentAuthorizationMode): Boolean {
         if (mode != AgentAuthorizationMode.AUTHORIZE_ALL) return false
         return lock.withLock {
@@ -156,6 +194,7 @@ internal class AgentRunController {
                 return@withLock false
             }
             activeUserQuestionAnswer = autoAnswer
+            activeUserQuestionAutoAuthorized = true
             pauseCondition.signalAll()
             true
         }
@@ -168,6 +207,8 @@ internal class AgentRunController {
                 activeUserQuestionId = null
                 activeUserQuestionAnswer = null
                 activeUserQuestionAutoAnswer = null
+                activeUserQuestionFingerprint = null
+                activeUserQuestionAutoAuthorized = false
                 pauseCondition.signalAll()
             }
         }
@@ -185,9 +226,41 @@ internal class AgentRunController {
                 return@withLock false
             }
             activeUserQuestionAnswer = answer
+            activeUserQuestionAutoAuthorized = false
             pauseCondition.signalAll()
             true
         }
+    }
+
+    fun wasLastUserQuestionAutoAuthorized(questionId: String, optionId: String): Boolean =
+        lock.withLock {
+            lastResolvedUserQuestionId == questionId &&
+                lastResolvedUserQuestionAnswer == optionId &&
+                lastResolvedUserQuestionAutoAuthorized
+        }
+
+    private fun rememberUserQuestionAnswer(
+        fingerprint: String?,
+        optionId: String,
+        autoAuthorized: Boolean,
+    ) {
+        val key = fingerprint?.takeIf(String::isNotBlank) ?: return
+        answeredUserQuestions[key] = CachedUserQuestionAnswer(optionId, autoAuthorized)
+        while (answeredUserQuestions.size > MAX_CACHED_USER_QUESTIONS) {
+            val oldest = answeredUserQuestions.entries.iterator()
+            if (!oldest.hasNext()) break
+            oldest.next()
+            oldest.remove()
+        }
+    }
+
+    private data class CachedUserQuestionAnswer(
+        val optionId: String,
+        val autoAuthorized: Boolean,
+    )
+
+    companion object {
+        private const val MAX_CACHED_USER_QUESTIONS = 64
     }
 
     val hasPendingSteering: Boolean

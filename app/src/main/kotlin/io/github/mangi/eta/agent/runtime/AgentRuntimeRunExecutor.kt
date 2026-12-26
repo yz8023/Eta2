@@ -47,7 +47,6 @@ import io.github.mangi.eta.agent.tool.AgentToolCapabilities
 import io.github.mangi.eta.agent.tool.PendingSkillConflictCapabilityParser
 import io.github.mangi.eta.agent.tool.ToolExecutionDecision
 import io.github.mangi.eta.agent.voice.EtaAssistantOverlayService
-import io.github.mangi.eta.config.AgentAuthorizationMode
 import io.github.mangi.eta.config.Prefs
 import io.github.mangi.eta.core.AndroidAgentLogger
 import io.github.mangi.eta.core.AppStrings
@@ -546,8 +545,7 @@ internal class AgentRuntimeRunExecutor(
                 if (call.name == AgentUserQuestionToolCatalog.NAME) {
                     runCatching {
                         val question = AgentUserQuestionToolCatalog.parse(call)
-                        val autoAuthorizationOption = AgentUserQuestionToolCatalog
-                            .autoAuthorizationOption(question)
+                        val autoAuthorization = AgentUserQuestionToolCatalog.autoAuthorization(question)
                         val selectedId = runController.awaitUserQuestion(
                             questionId = question.requestId,
                             timeoutMs = USER_QUESTION_TIMEOUT_MS,
@@ -558,9 +556,13 @@ internal class AgentRuntimeRunExecutor(
                         AgentModelClient.ToolResult(
                             when {
                                 selectedOption == null -> AgentUserQuestionToolCatalog.timeoutResult()
-                                Prefs.agentAuthorizationMode() == AgentAuthorizationMode.AUTHORIZE_ALL &&
-                                    selectedOption.id == autoAuthorizationOption?.id ->
-                                    AgentUserQuestionToolCatalog.autoAuthorizationResult(question, selectedOption)
+                                autoAuthorization != null &&
+                                    selectedOption.id == autoAuthorization.option.id &&
+                                    runController.wasLastUserQuestionAutoAuthorized(
+                                        questionId = question.requestId,
+                                        optionId = selectedOption.id,
+                                    ) ->
+                                    AgentUserQuestionToolCatalog.autoAuthorizationResult(question, autoAuthorization)
                                 else -> AgentUserQuestionToolCatalog.answerResult(question, selectedOption)
                             },
                         )

@@ -231,7 +231,7 @@
   <string name="appearance_progressive_blur">漸進模糊</string>
   <string name="appearance_progressive_blur_summary">關閉可提升流暢度</string>
   <string name="conversation_unnamed">新對話</string>
-  <string name="conversation_continue_title">續聊：%1$s</string>
+  <string name="conversation_continue_title">續聊（%1$s）%2$d</string>
   <string name="conversation_continue_prompt">請讀取該對話並繼續上次的任務。</string>
   <string name="conversation_loading">正在載入對話…</string>
   <string name="conversation_load_failed">對話載入失敗</string>
@@ -1140,7 +1140,7 @@
   <string name="chat_authorization_mode_all">授權全部</string>
   <string name="chat_authorization_mode_ask">每次詢問</string>
   <string name="chat_authorization_mode_accessibility">操作授權模式：%1$s</string>
-  <string name="chat_authorization_mode_help">設定會儲存並用於之後的任務；執行中切換也會更新目前任務。切換為「授權全部」後，正在等待的唯讀診斷許可卡會自動繼續；重要方案選擇仍需回覆。「授權全部」會執行你明確要求的常規操作和唯讀診斷，不再逐項詢問，即使診斷可能讓應用暫時重新啟動。「每次詢問」會在每組有副作用的操作前確認。Android 和 Root 系統權限仍由系統處理。</string>
+  <string name="chat_authorization_mode_help">設定會儲存並用於之後的任務；執行中切換也會更新目前任務。切換為「授權全部」後，正在等待的唯讀診斷或原始碼修改/本機建置許可卡會自動繼續；重要方案選擇仍需回覆。「授權全部」會執行你明確要求的常規操作、專案原始碼修改/本機建置和唯讀診斷，不再重複詢問；重要方案、安裝/替換模組和未授權的對外操作仍會詢問。「每次詢問」會在每組有副作用的操作前確認。Android 和 Root 系統權限仍由系統處理。</string>
   <string name="chat_skills_apply_selection">注入所選（%1$d）</string>
   <string name="chat_skills_marked_title">已標記 Skills（%1$d）· 傳送時呼叫</string>
   <string name="chat_skills_clear">清除</string>

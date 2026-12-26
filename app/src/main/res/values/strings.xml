@@ -215,7 +215,7 @@
   <string name="appearance_progressive_blur">Progressive blur</string>
   <string name="appearance_progressive_blur_summary">Disable for smoother performance</string>
   <string name="conversation_unnamed">New conversation</string>
-  <string name="conversation_continue_title">Continue: %1$s</string>
+  <string name="conversation_continue_title">Continue (%1$s) %2$d</string>
   <string name="conversation_continue_prompt">Please read the referenced conversation and continue the previous task.</string>
   <string name="conversation_loading">Loading conversation…</string>
   <string name="conversation_load_failed">Failed to load conversation</string>
@@ -1159,7 +1159,7 @@
   <string name="chat_authorization_mode_all">Authorize all</string>
   <string name="chat_authorization_mode_ask">Ask every time</string>
   <string name="chat_authorization_mode_accessibility">Agent authorization mode: %1$s</string>
-  <string name="chat_authorization_mode_help">This setting is saved for future tasks and updates the current task. Switching to Authorize all automatically continues a pending read-only diagnostic approval card; important plan choices still need your response. Authorize all runs clearly requested routine actions and read-only diagnostics without repeating approval prompts, even if a diagnostic may temporarily restart an app. Ask every time requests confirmation before each side-effecting action group. Android and Root permission prompts still apply.</string>
+  <string name="chat_authorization_mode_help">This setting is saved for future tasks and updates the current task. Switching to Authorize all automatically continues a pending read-only diagnostic or in-scope source-edit/build approval; important plan choices still need your response. Authorize all runs clearly requested routine actions, project source edits/local builds, and read-only diagnostics without repeat prompts. Important choices, module install/replacement, and unrequested external actions still ask. Ask every time requests confirmation before each side-effecting action group. Android and Root permission prompts still apply.</string>
   <string name="chat_skills_apply_selection">Apply selected (%1$d)</string>
   <string name="chat_skills_marked_title">Marked Skills (%1$d) · used on send</string>
   <string name="chat_skills_clear">Clear</string>

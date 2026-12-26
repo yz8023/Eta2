@@ -857,14 +857,15 @@ internal class AgentLoop(
         } else {
             null
         }
-        val autoAuthorizationOption = userQuestion?.let {
-            AgentUserQuestionToolCatalog.autoAuthorizationOption(it)
+        val autoAuthorization = userQuestion?.let {
+            AgentUserQuestionToolCatalog.autoAuthorization(it)
         }
         userQuestion?.let {
             runController.prepareUserQuestion(
                 questionId = it.requestId,
-                autoAuthorizationOptionId = autoAuthorizationOption?.id,
+                autoAuthorizationOptionId = autoAuthorization?.option?.id,
                 authorizationMode = Prefs.agentAuthorizationMode(),
+                questionFingerprint = AgentUserQuestionToolCatalog.authorizationFingerprint(it),
             )
         }
         try {
