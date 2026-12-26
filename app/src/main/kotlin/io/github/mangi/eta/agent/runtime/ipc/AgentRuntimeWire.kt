@@ -186,7 +186,6 @@ internal object AgentRuntimeWire {
     private const val KEY_CREATED_AT = "created_at"
     private const val KEY_RESULTS = "results"
     private const val KEY_STEER_TEXT = "steer_text"
-    private const val KEY_AUTHORIZATION_MODE = "authorization_mode"
     private const val KEY_USER_QUESTION_ID = "user_question_id"
     private const val KEY_SUPPLEMENT_INDEX = "supplement_index"
     private const val KEY_SUBAGENT_ID = "subagent_id"
