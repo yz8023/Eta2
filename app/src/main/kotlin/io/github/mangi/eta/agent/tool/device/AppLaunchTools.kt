@@ -6,6 +6,7 @@ import android.content.pm.ApplicationInfo
 import android.content.pm.PackageManager
 import android.net.Uri
 import android.view.Display
+import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.accessibility.AgentAccessibilityService
 import io.github.mangi.eta.agent.device.RootAccess
 import io.github.mangi.eta.agent.virtualdisplay.CanvasRoutingPolicy
@@ -84,18 +85,47 @@ internal class AppLaunchTools(
             )
         launchIntent.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
 
-        if (virtualDisplayEnabled() && requestedDisplay != CanvasRoutingPolicy.RequestedDisplay.MAIN && !rootAvailable()) {
+        val virtualEnabledForRun = virtualDisplayEnabled()
+        if (virtualEnabledForRun && requestedDisplay != CanvasRoutingPolicy.RequestedDisplay.MAIN && !rootAvailable()) {
             RootAccess.awaitOrRetryIfPreviouslyGranted(context)
         }
+        val backendAvailable = VirtualDisplayController.isBackendAvailable(rootAvailable(), lsposedAvailable())
         val mainForegroundPkg = AgentAccessibilityService.current()?.currentPackageName(Display.DEFAULT_DISPLAY)
         val launchPlan = CanvasRoutingPolicy.decideLaunchPlan(
-            virtualDisplayEnabled = virtualDisplayEnabled(),
-            backendAvailable = VirtualDisplayController.isBackendAvailable(rootAvailable(), lsposedAvailable()),
+            virtualDisplayEnabled = virtualEnabledForRun,
+            backendAvailable = backendAvailable,
             requested = requestedDisplay,
             targetPackage = app.packageName,
             foregroundPackageOnMainDisplay = mainForegroundPkg,
             ownPackage = context.packageName,
         )
+
+        // Auto routes cross-app work to the background; do not turn a backend failure into a surprise foreground launch.
+        if (
+            requestedDisplay == CanvasRoutingPolicy.RequestedDisplay.VIRTUAL &&
+            launchPlan.target != CanvasRoutingPolicy.CanvasTarget.VIRTUAL_DISPLAY
+        ) {
+            return backgroundDisplayFailure(
+                context = context,
+                tool = "launch_app",
+                target = app.packageName,
+                requestedDisplay = requestedDisplay,
+                reason = launchPlan.reason,
+            )
+        }
+        if (
+            requestedDisplay == CanvasRoutingPolicy.RequestedDisplay.AUTO &&
+            virtualEnabledForRun &&
+            launchPlan.reason == "backend_unavailable"
+        ) {
+            return backgroundDisplayFailure(
+                context = context,
+                tool = "launch_app",
+                target = app.packageName,
+                requestedDisplay = requestedDisplay,
+                reason = launchPlan.reason,
+            )
+        }
 
         val launchedVirtualId = if (launchPlan.target == CanvasRoutingPolicy.CanvasTarget.VIRTUAL_DISPLAY) {
             VirtualDisplayController.launchAppOnVirtualDisplay(
@@ -108,6 +138,18 @@ internal class AppLaunchTools(
             )
         } else {
             null
+        }
+        if (
+            launchPlan.target == CanvasRoutingPolicy.CanvasTarget.VIRTUAL_DISPLAY &&
+            launchedVirtualId == null
+        ) {
+            return backgroundDisplayFailure(
+                context = context,
+                tool = "launch_app",
+                target = app.packageName,
+                requestedDisplay = requestedDisplay,
+                reason = "virtual_create_failed",
+            )
         }
 
         val finalDisplayId = if (launchedVirtualId != null && CanvasRoutingPolicy.isVirtualDisplay(launchedVirtualId)) {
@@ -217,19 +259,31 @@ internal class AppLaunchTools(
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         val resolvedActivity = context.packageManager.resolveActivity(intent, 0)
             ?: return errorResult("NO_ACTIVITY", "没有应用可以处理该 URI")
-        if (virtualDisplayEnabled() && !rootAvailable()) {
+        val virtualEnabledForRun = virtualDisplayEnabled()
+        if (virtualEnabledForRun && !rootAvailable()) {
             RootAccess.awaitOrRetryIfPreviouslyGranted(context)
         }
+        val backendAvailable = VirtualDisplayController.isBackendAvailable(rootAvailable(), lsposedAvailable())
         val resolvedPkg = resolvedActivity.activityInfo?.packageName
         val mainForegroundPkg = AgentAccessibilityService.current()?.currentPackageName(Display.DEFAULT_DISPLAY)
         val launchPlan = CanvasRoutingPolicy.decideLaunchPlan(
-            virtualDisplayEnabled = virtualDisplayEnabled(),
-            backendAvailable = VirtualDisplayController.isBackendAvailable(rootAvailable(), lsposedAvailable()),
+            virtualDisplayEnabled = virtualEnabledForRun,
+            backendAvailable = backendAvailable,
             requested = CanvasRoutingPolicy.RequestedDisplay.AUTO,
             targetPackage = resolvedPkg,
             foregroundPackageOnMainDisplay = mainForegroundPkg,
             ownPackage = context.packageName,
         )
+        // Keep external URI handoff in the background when requested by the agent; report failure instead of stealing focus.
+        if (virtualEnabledForRun && launchPlan.reason == "backend_unavailable") {
+            return backgroundDisplayFailure(
+                context = context,
+                tool = "open_uri",
+                target = resolvedPkg ?: uri.host ?: uri.scheme.orEmpty(),
+                requestedDisplay = CanvasRoutingPolicy.RequestedDisplay.AUTO,
+                reason = launchPlan.reason,
+            )
+        }
         val virtualId = if (launchPlan.target == CanvasRoutingPolicy.CanvasTarget.VIRTUAL_DISPLAY) {
             VirtualDisplayController.openUriOnVirtualDisplay(
                 context = context,
@@ -241,6 +295,18 @@ internal class AppLaunchTools(
             )
         } else {
             null
+        }
+        if (
+            launchPlan.target == CanvasRoutingPolicy.CanvasTarget.VIRTUAL_DISPLAY &&
+            virtualId == null
+        ) {
+            return backgroundDisplayFailure(
+                context = context,
+                tool = "open_uri",
+                target = resolvedPkg ?: uri.host ?: uri.scheme.orEmpty(),
+                requestedDisplay = CanvasRoutingPolicy.RequestedDisplay.AUTO,
+                reason = "virtual_create_failed",
+            )
         }
         val finalDisplayId = if (virtualId != null && CanvasRoutingPolicy.isVirtualDisplay(virtualId)) {
             setActiveDisplayId(virtualId)
@@ -350,6 +416,36 @@ internal class AppLaunchTools(
         }
 
     private fun String.normalized(): String = trim().lowercase(Locale.ROOT)
+
+    private fun backgroundDisplayFailure(
+        context: Context,
+        tool: String,
+        target: String,
+        requestedDisplay: CanvasRoutingPolicy.RequestedDisplay,
+        reason: String,
+    ): String {
+        val code = when {
+            reason == "virtual_disabled" -> "VIRTUAL_DISPLAY_DISABLED"
+            reason == "backend_unavailable" -> "VIRTUAL_DISPLAY_BACKEND_UNAVAILABLE"
+            else -> "VIRTUAL_DISPLAY_START_FAILED"
+        }
+        val message = context.getString(
+            when {
+                reason == "virtual_disabled" -> R.string.tool_err_virtual_display_disabled
+                reason == "backend_unavailable" -> R.string.tool_err_virtual_display_backend_unavailable
+                else -> R.string.tool_err_virtual_display_start_failed
+            },
+        )
+        return JSONObject()
+            .put("ok", false)
+            .put("tool", tool)
+            .put("code", code)
+            .put("message", message)
+            .put("target", target)
+            .put("canvas_reason", reason)
+            .put("requested_display", requestedDisplay.name.lowercase(Locale.ROOT))
+            .toString()
+    }
 
     private fun errorResult(code: String, message: String): String =
         JSONObject()

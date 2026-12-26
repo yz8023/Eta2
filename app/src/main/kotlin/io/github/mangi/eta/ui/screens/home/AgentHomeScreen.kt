@@ -14,6 +14,7 @@ import io.github.mangi.eta.ui.components.chat.extractCompactionHistoryIndex
 import io.github.mangi.eta.ui.components.LocalRoleplayChat
 import io.github.mangi.eta.ui.components.LocalAgentBrowserSession
 import io.github.mangi.eta.agent.browser.BrowserSessionRegistry
+import io.github.mangi.eta.config.AgentAuthorizationMode
 import io.github.mangi.eta.ui.components.chat.chatConversationCompositionKey
 import io.github.mangi.eta.ui.model.AgentChatHomeUiState
 import io.github.mangi.eta.ui.model.ConversationHistoryLoadState
@@ -34,6 +35,7 @@ internal fun AgentHomeScreen(
     modelPickerState: AgentModelPickerUiState,
     conversationKey: String?,
     onAction: (AgentHomeAction) -> Unit,
+    authorizationMode: AgentAuthorizationMode = AgentAuthorizationMode.AUTHORIZE_ALL,
     availableSkills: List<SkillItemUi> = emptyList(),
     isLoadingConversation: Boolean = false,
     conversationLoadFailed: Boolean = false,
@@ -86,6 +88,10 @@ internal fun AgentHomeScreen(
                     onReasoningEffortChange = { onAction(AgentHomeAction.ReasoningEffortChanged(it)) },
                     availableSkills = availableSkills,
                     selectedSkillIds = state.selectedSkillIds,
+                    authorizationMode = authorizationMode,
+                    onAuthorizationModeChange = {
+                        onAction(AgentHomeAction.AuthorizationModeChanged(it))
+                    },
                     onApplySkillSelection = { onAction(AgentHomeAction.ApplySkillSelection(it)) },
                     onRemoveSelectedSkill = { onAction(AgentHomeAction.RemoveSelectedSkill(it)) },
                     onClearSelectedSkills = { onAction(AgentHomeAction.ClearSelectedSkills) },

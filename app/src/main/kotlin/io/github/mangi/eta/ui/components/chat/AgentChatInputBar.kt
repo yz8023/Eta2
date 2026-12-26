@@ -85,6 +85,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.model.AgentFileReference
+import io.github.mangi.eta.config.AgentAuthorizationMode
 import io.github.mangi.eta.data.model.ReasoningEffort
 import io.github.mangi.eta.data.repository.SpeechSettingsRepository
 import io.github.mangi.eta.ui.markdown.EditorialLineHeightStyle
@@ -149,6 +150,8 @@ internal fun AgentChatInputBar(
     isStreaming: Boolean,
     reasoningEffort: ReasoningEffort,
     availableReasoningEfforts: List<ReasoningEffort>,
+    authorizationMode: AgentAuthorizationMode,
+    onAuthorizationModeChange: (AgentAuthorizationMode) -> Unit,
     pendingImages: List<PendingImageUi>,
     pendingFileReferences: List<PendingFileReferenceUi>,
     queuedMessages: List<QueuedMessageUi> = emptyList(),
@@ -517,6 +520,15 @@ internal fun AgentChatInputBar(
                                 onAttachFolder = onAttachFolder,
                                 onAttachFilePath = onAttachFilePath,
                                 onAttachApp = onAttachApp,
+                            )
+
+                            Spacer(modifier = Modifier.width(2.dp))
+
+                            AuthorizationModeChip(
+                                mode = authorizationMode,
+                                glassBackdrop = glassBackdrop,
+                                inputContainerTopPx = inputContainerTopPx,
+                                onModeChange = onAuthorizationModeChange,
                             )
 
                             Spacer(modifier = Modifier.width(2.dp))
@@ -1000,6 +1012,139 @@ private fun SelectedSkillsStrip(
                         tint = colors.primary,
                     )
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AuthorizationModeChip(
+    mode: AgentAuthorizationMode,
+    glassBackdrop: Backdrop?,
+    inputContainerTopPx: Float,
+    onModeChange: (AgentAuthorizationMode) -> Unit,
+) {
+    var showPopup by remember { mutableStateOf(false) }
+    var chipTopPx by remember { mutableFloatStateOf(0f) }
+    var chipBottomPx by remember { mutableFloatStateOf(0f) }
+    var measuredPopupHeightPx by remember { mutableFloatStateOf(0f) }
+    val popupAnchor = rememberGlassPopupAnchor()
+    val popupLayout = rememberInputBarPopupLayout(
+        inputContainerTopPx = inputContainerTopPx,
+        anchorTopPx = chipTopPx,
+        anchorBottomPx = chipBottomPx,
+        measuredHeightPx = measuredPopupHeightPx,
+    )
+    val colors = MiuixTheme.colorScheme
+    val isDark = colors.surface.luminance() < 0.5f
+    val selected = mode == AgentAuthorizationMode.AUTHORIZE_ALL
+    val contentColor = if (selected) {
+        colors.primary
+    } else {
+        colors.onSurface.copy(alpha = if (isDark) 0.66f else 0.62f)
+    }
+    val backgroundColor = if (selected) {
+        colors.primary.copy(alpha = if (isDark) 0.18f else 0.10f)
+    } else {
+        colors.onSurface.copy(alpha = if (isDark) 0.06f else 0.038f)
+    }
+    val borderColor = if (selected) {
+        colors.primary.copy(alpha = if (isDark) 0.30f else 0.22f)
+    } else {
+        colors.onSurface.copy(alpha = if (isDark) 0.10f else 0.065f)
+    }
+    val modeLabel = stringResource(
+        if (selected) R.string.chat_authorization_mode_all else R.string.chat_authorization_mode_ask,
+    )
+    val accessibilityLabel = stringResource(
+        R.string.chat_authorization_mode_accessibility,
+        modeLabel,
+    )
+    val chipContent: @Composable () -> Unit = {
+        Text(
+            text = modeLabel,
+            style = MiuixTheme.textStyles.footnote1.copy(
+                fontSize = 12.5.sp,
+                lineHeight = 16.sp,
+                fontWeight = FontWeight.Medium,
+            ),
+            color = contentColor,
+            maxLines = 1,
+        )
+    }
+    Box {
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            modifier = Modifier
+                .glassPopupAnchor(anchor = popupAnchor, cornerRadius = 15.dp)
+                .onGloballyPositioned {
+                    val bounds = it.boundsInWindow()
+                    chipTopPx = bounds.top
+                    chipBottomPx = bounds.bottom
+                }
+                .heightIn(min = 30.dp)
+                .clip(CircleShape)
+                .background(backgroundColor, CircleShape)
+                .border(0.5.dp, borderColor, CircleShape)
+                .clickable(
+                    role = Role.Button,
+                    onClick = { showPopup = true },
+                )
+                .semantics {
+                    contentDescription = accessibilityLabel
+                }
+                .padding(horizontal = 9.dp, vertical = 5.dp),
+        ) {
+            chipContent()
+        }
+        val overlayBackdrop = currentGlassOverlayBackdrop() ?: glassBackdrop
+        TopLayer {
+            GlassTransformPopup(
+                show = showPopup,
+                onDismissRequest = { showPopup = false },
+                anchor = popupAnchor,
+                backdrop = overlayBackdrop,
+                gap = popupLayout.gap,
+                sizing = GlassPopupSizing(maxHeight = popupLayout.maxHeight),
+                onMeasured = { measuredPopupHeightPx = it.height },
+                anchorContent = {
+                    Row(
+                        verticalAlignment = Alignment.CenterVertically,
+                        modifier = Modifier
+                            .heightIn(min = 30.dp)
+                            .clip(CircleShape)
+                            .background(backgroundColor, CircleShape)
+                            .border(0.5.dp, borderColor, CircleShape)
+                            .padding(horizontal = 9.dp, vertical = 5.dp),
+                    ) {
+                        chipContent()
+                    }
+                },
+            ) {
+                Text(
+                    text = stringResource(R.string.chat_authorization_mode_help),
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = colors.onSurfaceVariantSummary,
+                    modifier = Modifier
+                        .widthIn(max = 280.dp)
+                        .padding(horizontal = 14.dp, vertical = 10.dp),
+                )
+                GlassPopupItem(
+                    text = stringResource(R.string.chat_authorization_mode_all),
+                    selected = mode == AgentAuthorizationMode.AUTHORIZE_ALL,
+                    onClick = {
+                        showPopup = false
+                        onModeChange(AgentAuthorizationMode.AUTHORIZE_ALL)
+                    },
+                )
+                GlassPopupItem(
+                    text = stringResource(R.string.chat_authorization_mode_ask),
+                    selected = mode == AgentAuthorizationMode.ASK_EVERY_TIME,
+                    onClick = {
+                        showPopup = false
+                        onModeChange(AgentAuthorizationMode.ASK_EVERY_TIME)
+                    },
+                )
             }
         }
     }

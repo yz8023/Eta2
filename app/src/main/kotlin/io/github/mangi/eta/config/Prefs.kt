@@ -44,6 +44,7 @@ internal object Prefs {
         const val AGENT_DEVICE_DIRECT_TOOLS = "agent_device_direct_tools"
         const val AGENT_DEVICE_SENSITIVE_READ_TOOLS = "agent_device_sensitive_read_tools"
         const val AGENT_DEVICE_SENSITIVE_ACTION_TOOLS = "agent_device_sensitive_action_tools"
+        const val AGENT_AUTHORIZATION_MODE = "agent_authorization_mode"
         const val AGENT_DEFAULT_REASONING_EFFORT = "agent_default_reasoning_effort"
         const val AGENT_AUTO_COMPACTION_ENABLED = "agent_auto_compaction_enabled"
         const val AGENT_AUTO_COMPACTION_ROUND_LIMIT = "agent_auto_compaction_round_limit"
@@ -104,6 +105,22 @@ internal object Prefs {
         val normalized = mode.takeIf { it in MCP_TOOL_EXPOSURE_MODES }
             ?: Keys.DEFAULT_MCP_TOOL_EXPOSURE_MODE
         localAgent?.edit()?.putString(Keys.AGENT_MCP_TOOL_EXPOSURE_MODE, normalized)?.apply()
+    }
+
+    fun agentAuthorizationMode(
+        preferences: SharedPreferences? = localAgent,
+    ): AgentAuthorizationMode = runCatching {
+        preferences?.getString(Keys.AGENT_AUTHORIZATION_MODE, null)
+    }.getOrNull()?.let(AgentAuthorizationMode::fromWireValue)
+        ?: AgentAuthorizationMode.AUTHORIZE_ALL
+
+    fun setAgentAuthorizationMode(
+        mode: AgentAuthorizationMode,
+        preferences: SharedPreferences? = localAgent,
+    ) {
+        preferences?.edit()
+            ?.putString(Keys.AGENT_AUTHORIZATION_MODE, mode.wireValue)
+            ?.apply()
     }
 
     private val MCP_TOOL_EXPOSURE_MODES = setOf("direct", "search", "auto")

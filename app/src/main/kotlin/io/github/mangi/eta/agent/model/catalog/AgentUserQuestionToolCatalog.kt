@@ -22,7 +22,7 @@ internal object AgentUserQuestionToolCatalog {
 
     fun schema(): JSONObject = AgentToolSchema.function(
         name = NAME,
-        description = "暂停当前运行并向用户显示可点选选项，等待其选择后在同一任务上下文中继续。需要用户批准有副作用的操作、在重要方案间选择或补充关键范围时使用；不要先执行待批准的操作。最多 4 个选项。",
+        description = "暂停当前运行并向用户显示可点选选项，等待其选择后在同一任务上下文中继续。仅在重要方案选择会改变结果、缺少关键范围，或当前授权模式要求确认有副作用操作时使用；用户已明确要求或已授权的常规步骤不要重复询问。最多 4 个选项。",
         parameters = JSONObject()
             .put("type", "object")
             .put(

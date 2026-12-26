@@ -721,6 +721,9 @@
     <string name="model_err_client_not_allowed">上游拒绝了当前 API 客户端或请求方式（client_not_allowed）。这是服务商访问策略；Eta2 不会自动切换身份或重试。请查看服务商支持列表，或联系服务商确认。</string>
     <string name="model_err_chat_completions_disabled">上游已关闭 Chat Completions 接口。仅在服务商文档明确支持时切换到其他协议；单改客户端身份或请求头不能开启该接口。</string>
     <string name="model_err_upstream_client_policy">服务商返回了第三方客户端/代理调用的策略提示%1$s。Eta2 不会自动重试；请查看服务商支持范围或联系服务商确认。</string>
+    <string name="tool_err_virtual_display_backend_unavailable">后台小窗不可用：Root/LSPosed 后端未启用。本次没有把目标应用切到前台。</string>
+    <string name="tool_err_virtual_display_start_failed">后台虚拟屏启动失败。为避免打断当前页面，Eta 没有回退到主屏打开应用。</string>
+    <string name="tool_err_virtual_display_disabled">后台虚拟屏已关闭。本次没有把目标应用切到前台。</string>
 
     <!-- AgentContextCompactor & AgentContextSummarizer errors -->
     <string name="compactor_err_no_complete_batch">没有可安全压缩的完整历史批次。</string>

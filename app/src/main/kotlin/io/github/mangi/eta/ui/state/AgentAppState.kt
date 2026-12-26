@@ -45,6 +45,7 @@ import io.github.mangi.eta.agent.runtime.ipc.AgentUiHandoffPayload
 import io.github.mangi.eta.agent.scheduler.ScheduledTaskRunContext
 import io.github.mangi.eta.data.model.ScheduledTaskSessionMode
 import io.github.mangi.eta.config.Prefs
+import io.github.mangi.eta.config.AgentAuthorizationMode
 import io.github.mangi.eta.core.AndroidAgentLogger
 import io.github.mangi.eta.core.safeLogType
 import io.github.mangi.eta.data.model.ModelReasoningCapabilities
@@ -196,6 +197,9 @@ internal class AgentAppState(
     var homeState by mutableStateOf(
         selectedConversationId?.let(conversationsById::get) ?: emptyChatState(defaultReasoningEffort(null))
     )
+        private set
+
+    var authorizationMode by mutableStateOf(Prefs.agentAuthorizationMode())
         private set
 
     var modelPickerState by mutableStateOf(AgentModelPickerUiState())
@@ -1107,6 +1111,12 @@ internal class AgentAppState(
             )
         )
         if (selectedConversationId != null) persistConversations()
+    }
+
+    fun updateAuthorizationMode(mode: AgentAuthorizationMode) {
+        if (mode == authorizationMode) return
+        Prefs.setAgentAuthorizationMode(mode)
+        authorizationMode = mode
     }
 
     /** 聊天内切换同时改当前会话绑定与默认模型；默认模型供新会话和系统助手入口使用。 */
@@ -3034,6 +3044,7 @@ internal class AgentAppState(
                     agentBooleanForUi(Prefs.Keys.AGENT_DEVICE_SENSITIVE_READ_TOOLS),
                 deviceSensitiveActionTools =
                     agentBooleanForUi(Prefs.Keys.AGENT_DEVICE_SENSITIVE_ACTION_TOOLS),
+                authorizationMode = authorizationMode.wireValue,
                 subagentTools = agentBooleanForUi(Prefs.Keys.AGENT_SUBAGENT_ENABLED),
                 thinkingEnabled = runReasoningEffort.enablesReasoning,
                 reasoningEffort = runReasoningEffort,

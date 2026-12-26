@@ -1220,6 +1220,8 @@ fun AgentAppRoot(
                         when (action) {
                             is AgentHomeAction.ReasoningEffortChanged ->
                                 agentState.updateReasoningEffort(action.effort)
+                            is AgentHomeAction.AuthorizationModeChanged ->
+                                agentState.updateAuthorizationMode(action.mode)
                             AgentHomeAction.CompactContext -> agentState.compactCurrentContext()
                             AgentHomeAction.LoadEarlierMessages -> agentState.loadEarlierMessages()
                             is AgentHomeAction.HistoryViewportChanged -> agentState.updateHistoryViewport(action.atLatest)
@@ -1284,6 +1286,7 @@ fun AgentAppRoot(
                                 // 平板常驻侧栏与聊天舞台并排同时可交互，不能复用窄屏模态抽屉状态抑制聊天区输入法避让。
                                 AgentHomeScreen(
                                     state = agentState.homeState,
+                                    authorizationMode = agentState.authorizationMode,
                                     modelPickerState = agentState.modelPickerState,
                                     isBranching = agentState.isBranchingCurrentConversation,
                                     conversationKey = agentState.conversationPaneState.selectedConversationId,

@@ -1137,6 +1137,10 @@
   <string name="skills_delete_all_success_summary">已刪除 %1$d 個使用者 Skills。</string>
   <string name="chat_skills_button">Skills</string>
   <string name="chat_skills_button_with_count">Skills · %1$d</string>
+  <string name="chat_authorization_mode_all">授權全部</string>
+  <string name="chat_authorization_mode_ask">每次詢問</string>
+  <string name="chat_authorization_mode_accessibility">操作授權模式：%1$s</string>
+  <string name="chat_authorization_mode_help">設定會儲存並用於之後發起的任務。「授權全部」會直接執行你明確要求的常規操作，不再逐項詢問；重要方案仍會詢問。「每次詢問」會在每組有副作用的操作前確認。Android 和 Root 系統權限仍由系統處理。</string>
   <string name="chat_skills_apply_selection">注入所選（%1$d）</string>
   <string name="chat_skills_marked_title">已標記 Skills（%1$d）· 傳送時呼叫</string>
   <string name="chat_skills_clear">清除</string>
@@ -1639,7 +1643,7 @@
   <string name="settings_mcp_servers_summary">連接外部工具與開放本機 MCP 服務</string>
   <string name="settings_subagents_summary">獨立上下文的平行委派、模型與執行上限</string>
   <string name="settings_characters_summary">相容酒館生態，支援角色卡與世界書</string>
-  <string name="settings_virtual_display_summary">在離屏虛擬顯示中執行 GUI 自動化，不打斷前景</string>
+  <string name="settings_virtual_display_summary">跨應用 GUI 任務優先在背景虛擬螢幕執行。需要 Root 或 LSPosed 後端；不可用時會回報原因，不再將目標應用切到前景。</string>
   <string name="settings_auto_default_assistant_summary">保持所選目標（Eta 或 Gemini）為預設助理，防止被重設</string>
   <string name="settings_enforce_accessibility_summary">防止系統背景回收或自動關閉無障礙服務</string>
   <string name="project_section_title">專案</string>

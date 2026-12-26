@@ -1156,6 +1156,10 @@
   <string name="skills_delete_all_success_summary">Deleted %1$d user Skills.</string>
   <string name="chat_skills_button">Skills</string>
   <string name="chat_skills_button_with_count">Skills · %1$d</string>
+  <string name="chat_authorization_mode_all">Authorize all</string>
+  <string name="chat_authorization_mode_ask">Ask every time</string>
+  <string name="chat_authorization_mode_accessibility">Agent authorization mode: %1$s</string>
+  <string name="chat_authorization_mode_help">This saved setting applies to tasks started afterward. Authorize all runs clearly requested routine actions without repeating approval prompts; important plan choices still ask. Ask every time requests confirmation before each side-effecting action group. Android and Root permission prompts still apply.</string>
   <string name="chat_skills_apply_selection">Apply selected (%1$d)</string>
   <string name="chat_skills_marked_title">Marked Skills (%1$d) · used on send</string>
   <string name="chat_skills_clear">Clear</string>
@@ -1751,7 +1755,7 @@
   <string name="settings_mcp_servers_summary">External tool servers and local MCP host</string>
   <string name="settings_subagents_summary">Isolated-context delegation, model, and limits</string>
   <string name="settings_characters_summary">Character cards and worldbooks (SillyTavern compatible)</string>
-  <string name="settings_virtual_display_summary">Run GUI automation on an off-screen virtual display</string>
+  <string name="settings_virtual_display_summary">Run cross-app GUI tasks in the background. Requires Root or an LSPosed backend; if unavailable, Eta reports the issue instead of bringing the target app to the foreground.</string>
   <string name="settings_auto_default_assistant_summary">Keep the selected target (Eta or Gemini) as default assistant</string>
   <string name="settings_enforce_accessibility_summary">Prevent the system from disabling accessibility</string>
   <string name="project_section_title">Projects</string>

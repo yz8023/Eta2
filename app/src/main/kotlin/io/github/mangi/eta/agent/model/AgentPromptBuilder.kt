@@ -6,6 +6,7 @@ import io.github.mangi.eta.agent.model.catalog.AgentConversationToolCatalog
 import io.github.mangi.eta.agent.model.catalog.AgentFileToolCatalog
 import io.github.mangi.eta.agent.model.catalog.AgentTerminalToolCatalog
 import io.github.mangi.eta.agent.model.provider.AgentModelClient
+import io.github.mangi.eta.config.AgentAuthorizationMode
 import io.github.mangi.eta.agent.roleplay.RoleplayRunContext
 import io.github.mangi.eta.agent.skill.SkillContext
 import io.github.mangi.eta.agent.subagent.AgentSubagentToolCatalog
@@ -94,7 +95,7 @@ internal object AgentPromptBuilder {
             "- 观察屏幕默认按原参数调用 observe_screen（仅 UI 树，不附截图）；仅在节点为空、目标无法唯一识别，或界面以 Canvas、地图、图片、二维码等视觉内容为主、任务依赖颜色/图像/空间布局时，显式设置 include_screenshot=true（保持 include_ui_tree=true，禁止把新截图与旧节点混用）；树被截断但语义仍有效时先提高 max_nodes。\n" +
             "- 点击可见控件优先 tap_element/tap_area，节点动作必须携带同一次观察的 observation_id；坐标工具必须标明 coordinate_space（看截图用 normalized 0–999，坐标来自 ui_nodes 用 screen）；输入文本直接用 type_text（指定 index 不必先点击，中文与长文本直接传入不经剪贴板，搜索/发送设 submit=true）；scroll 方向表示要显示的内容方向（如 down 显示下方内容）。\n" +
             "- 成功的点击、滑动、type_text 与按键会在 after 字段附带新界面（observation_id 与精简节点）：先读 after 判断是否生效，screen_changed=false 说明动作可能未起作用，应换目标或方式，勿原样重复；after 足够时直接续用其 observation_id，不要例行调用 observe_screen 或 wait；仅当后续步骤强依赖特定文本或应用出现时用 wait_for_text/wait_for_package。\n" +
-            "- launch_app 与 open_uri 默认使用智能画布分流（display=auto）：目标应用已在主屏前台时直接操作主屏，跨应用任务优先在后台虚拟屏静默执行（observe_screen 返回 canvas=virtual）；仅在用户明确要求当面打开时设 display=main。后台到达付款确认/二维码/安全窗口或需用户查看接管时再调用 present_to_user，纯后台查询勿调用。\n" +
+            "- launch_app 与 open_uri 默认使用智能画布分流（display=auto）：目标应用已在主屏前台时直接操作主屏，跨应用任务优先在后台虚拟屏静默执行（observe_screen 返回 canvas=virtual）；后台虚拟屏不可用时不要改到主屏重试，向用户报告 Root/LSPosed 或虚拟屏状态。仅在用户明确要求当面打开时设 display=main。后台到达付款确认/二维码/安全窗口或需用户查看接管时再调用 present_to_user，纯后台查询勿调用。\n" +
             "- 同一手机的 GUI 阶段由 Runtime 排队独占，完成后调用 release_gui 主动释放；释放、用户接管、或返回 ACTION_OUTCOME_UNKNOWN / DIRECTION_MISMATCH / DISPLAY_UNAVAILABLE 后旧观察与坐标失效，必须重新观察或重启目标应用；返回无障碍不可用错误时动作未执行，不要改用坐标或 Shell 重放。"
 
     fun buildInitialMessages(
@@ -235,6 +236,14 @@ internal object AgentPromptBuilder {
         appendLine("- 只读查询与可逆操作自主推进；删除数据、修改敏感设置、给他人发消息、付款或验证等不可逆或对外可见操作，仅在用户明确要求时执行，付款、登录或安全确认页交还用户。")
         appendLine("- 若必须确认有副作用的操作，明确列出具体动作和范围，并给出“允许这些动作／拒绝／修改范围”三种回复选项。用户针对紧邻上一条明确列出的事项回复“同意”“确认”或“授权全部”时，只授权该列表中的动作，应直接执行且不得重复询问；不得把授权扩展到列表外的操作。")
         appendLine("- 已获明确授权的动作遇到工具前置条件失败时，先用只读工具查明失败原因并继续；只有目标或副作用范围发生变化、需要新增未授权动作时，才重新询问。")
+        when (AgentAuthorizationMode.fromWireValue(config.authorizationMode)) {
+            AgentAuthorizationMode.AUTHORIZE_ALL -> appendLine(
+                "- 当前授权模式为“授权全部”：用户明确要求范围内的常规、可逆操作和所需工具调用均视为已授权，直接完成，不要因每一步或每个工具重复询问。只在重要方案会明显改变结果、缺少关键范围，或用户未明确授权的高影响/对外动作需要决定时调用 ask_user。Android/Root 系统授权、付款、登录与安全验证仍按系统流程处理。",
+            )
+            AgentAuthorizationMode.ASK_EVERY_TIME -> appendLine(
+                "- 当前授权模式为“每次询问”：只读查询直接执行；每组新的有副作用操作执行前调用 ask_user 一次，列明完整动作和范围。用户已确认的同一范围内不要逐步骤重复询问；新增范围或重要方案变化时再问。Android/Root 系统授权、付款、登录与安全验证仍按系统流程处理。",
+            )
+        }
         appendLine("- 多步骤任务在内部逐项跟踪用户要求和可核验的完成证据；读取状态不等于完成写入、构建或安装，必须验证用户要求的目标操作本身。工具失败后在当前运行中修正或换路；可能有副作用时先只读核实，禁止盲目重放。不要以“之后继续”或要求用户再发“继续”结束；若确实受阻，明确标出未完成项和具体阻塞。")
         if (visibleToolNames?.contains(io.github.mangi.eta.agent.model.catalog.AgentUserQuestionToolCatalog.NAME) == true) {
             appendLine("- 需要用户决定或批准时，必须调用 ask_user 显示可点选的允许／拒绝／修改范围选项并等待结果；不要只输出普通文字提问后结束，也不得在收到允许前执行待确认的有副作用动作。用户选择后按选项范围继续，不要再询问同一事项。若返回 USER_INPUT_TIMEOUT，应如实说明并停止待批准操作，不要重复弹问。")

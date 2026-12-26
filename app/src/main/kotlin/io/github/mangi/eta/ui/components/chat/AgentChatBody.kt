@@ -84,6 +84,7 @@ import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.browser.AgentBrowserSession
 import io.github.mangi.eta.agent.browser.BrowserSessionSnapshot
 import io.github.mangi.eta.agent.model.AgentFileReference
+import io.github.mangi.eta.config.AgentAuthorizationMode
 import io.github.mangi.eta.ui.components.browser.BrowserCompanionPane
 import io.github.mangi.eta.ui.components.browser.ChatBrowserDockStage
 import io.github.mangi.eta.ui.layout.DockedConversationPaneMinWidth
@@ -177,6 +178,8 @@ internal fun AgentChatBody(
     isStreaming: Boolean,
     reasoningEffort: ReasoningEffort,
     availableReasoningEfforts: List<ReasoningEffort>,
+    authorizationMode: AgentAuthorizationMode,
+    onAuthorizationModeChange: (AgentAuthorizationMode) -> Unit,
     pendingImages: List<PendingImageUi>,
     pendingFileReferences: List<PendingFileReferenceUi>,
     queuedMessages: List<QueuedMessageUi> = emptyList(),
@@ -1417,6 +1420,8 @@ internal fun AgentChatBottomBar(
                         isStreaming = isStreaming,
                         reasoningEffort = reasoningEffort,
                         availableReasoningEfforts = availableReasoningEfforts,
+                        authorizationMode = authorizationMode,
+                        onAuthorizationModeChange = onAuthorizationModeChange,
                         pendingImages = pendingImages,
                         pendingFileReferences = pendingFileReferences,
                         queuedMessages = queuedMessages,
