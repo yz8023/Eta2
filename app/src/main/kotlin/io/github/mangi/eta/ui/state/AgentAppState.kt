@@ -1117,6 +1117,30 @@ internal class AgentAppState(
         if (mode == authorizationMode) return
         Prefs.setAgentAuthorizationMode(mode)
         authorizationMode = mode
+        val conversationId = selectedConversationId ?: return
+        val runId = runStore.activeRunId(conversationId) ?: return
+        val instruction = when (mode) {
+            AgentAuthorizationMode.AUTHORIZE_ALL ->
+                "用户刚在输入栏将当前任务授权模式切换为“授权全部”。从现在起，对本任务剩余步骤按授权全部执行：用户明确要求范围内的只读、可逆操作和必要诊断直接继续；可恢复的应用重启风险只需说明，不要再次询问。重要方案选择和新增的破坏性或对外操作仍按提示询问。"
+            AgentAuthorizationMode.ASK_EVERY_TIME ->
+                "用户刚在输入栏将当前任务授权模式切换为“每次询问”。从现在起，对本任务剩余步骤在每组新的有副作用操作前询问一次；只读查询直接执行，已确认范围内不重复询问。"
+        }
+        scope.launch(Dispatchers.IO) {
+            val outcome = AgentRuntimeClient(appContext, AndroidAgentLogger)
+                .steerRun(runId, instruction, authorizationMode = mode)
+            if (outcome is AgentRuntimeClient.SteerOutcome.Accepted && outcome.supplementIndex > 0) {
+                withContext(Dispatchers.Main) {
+                    if (runStore.activeRunId(conversationId) == runId) {
+                        insertSupplementMessage(
+                            runId = runId,
+                            index = outcome.supplementIndex,
+                            text = instruction,
+                            persist = true,
+                        )
+                    }
+                }
+            }
+        }
     }
 
     /** 聊天内切换同时改当前会话绑定与默认模型；默认模型供新会话和系统助手入口使用。 */

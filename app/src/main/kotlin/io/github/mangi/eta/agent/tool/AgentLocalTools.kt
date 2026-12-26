@@ -96,6 +96,7 @@ internal class AgentLocalTools(
     private val virtualDisplayEnabled: () -> Boolean = {
         Prefs.isEnabled(Prefs.Keys.AGENT_VIRTUAL_DISPLAY_ENABLED)
     },
+    private val allowForegroundAppLaunch: Boolean = false,
     private val isToolEnabled: (String) -> Boolean = {
         Prefs.isToolEnabled(it)
     },
@@ -175,6 +176,7 @@ internal class AgentLocalTools(
         activeDisplayId = { activeDisplayId },
         setActiveDisplayId = { activeDisplayId = it },
         checkCancellation = ::checkCancellation,
+        allowForegroundLaunch = { allowForegroundAppLaunch },
     )
     private val skillTools = AgentSkillTools(
         skillIndexService = skillIndexService,

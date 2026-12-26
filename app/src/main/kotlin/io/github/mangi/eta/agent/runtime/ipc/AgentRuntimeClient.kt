@@ -11,6 +11,7 @@ import io.github.mangi.eta.R
 import io.github.mangi.eta.core.AgentLogger
 import io.github.mangi.eta.core.AppStrings
 import io.github.mangi.eta.core.safeLogType
+import io.github.mangi.eta.config.AgentAuthorizationMode
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.atomic.AtomicReference
@@ -176,13 +177,22 @@ internal class AgentRuntimeClient(
         }
     }
 
-    fun steerRun(runId: String, text: String): SteerOutcome =
-        requestSteer(runId = runId, text = text, questionId = null)
+    fun steerRun(
+        runId: String,
+        text: String,
+        authorizationMode: AgentAuthorizationMode? = null,
+    ): SteerOutcome =
+        requestSteer(runId = runId, text = text, questionId = null, authorizationMode = authorizationMode)
 
     fun answerUserQuestion(runId: String, questionId: String, optionId: String): SteerOutcome =
-        requestSteer(runId = runId, text = optionId, questionId = questionId)
+        requestSteer(runId = runId, text = optionId, questionId = questionId, authorizationMode = null)
 
-    private fun requestSteer(runId: String, text: String, questionId: String?): SteerOutcome {
+    private fun requestSteer(
+        runId: String,
+        text: String,
+        questionId: String?,
+        authorizationMode: AgentAuthorizationMode?,
+    ): SteerOutcome {
         val trimmed = text.trim()
         if (runId.isBlank() || trimmed.isBlank() || questionId?.isBlank() == true) return SteerOutcome.Rejected
         val responseLatch = CountDownLatch(1)
@@ -205,7 +215,12 @@ internal class AgentRuntimeClient(
             val msg = Message.obtain(null, AgentRuntimeWire.MSG_STEER)
             msg.replyTo = clientMessenger
             msg.data = if (questionId == null) {
-                AgentRuntimeWire.steerBundle(runId, trimmed, context.cacheDir)
+                AgentRuntimeWire.steerBundle(
+                    runId,
+                    trimmed,
+                    context.cacheDir,
+                    authorizationMode,
+                )
             } else {
                 AgentRuntimeWire.userQuestionAnswerBundle(runId, questionId, trimmed)
             }

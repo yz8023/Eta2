@@ -77,7 +77,7 @@ internal object AgentContextAppToolCatalog {
                                         .put("default", "auto")
                                         .put(
                                             "description",
-                                            "启动目标画布：auto（默认，跨应用任务优先在后台虚拟屏执行，不打断用户当前主屏）、virtual（显式在后台虚拟屏启动）、main（显式在物理主屏前台打开）。"
+                                            "启动目标画布：auto（默认，复用已在前台的目标应用；其他应用优先在后台虚拟屏启动；若后台模式不可用则返回原因，不会抢占主屏）、virtual（显式在后台虚拟屏启动）、main（仅在用户明确要求前台打开时使用）。"
                                         )
                                 )
                         )

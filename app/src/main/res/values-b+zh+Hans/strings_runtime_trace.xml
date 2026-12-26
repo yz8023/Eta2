@@ -724,6 +724,7 @@
     <string name="tool_err_virtual_display_backend_unavailable">后台小窗不可用：Root/LSPosed 后端未启用。本次没有把目标应用切到前台。</string>
     <string name="tool_err_virtual_display_start_failed">后台虚拟屏启动失败。为避免打断当前页面，Eta 没有回退到主屏打开应用。</string>
     <string name="tool_err_virtual_display_disabled">后台虚拟屏已关闭。本次没有把目标应用切到前台。</string>
+    <string name="tool_err_virtual_display_main_only">此应用只能在主屏运行，无法使用后台小窗。Eta 保持了当前页面；如需继续，请明确要求在前台打开。</string>
 
     <!-- AgentContextCompactor & AgentContextSummarizer errors -->
     <string name="compactor_err_no_complete_batch">没有可安全压缩的完整历史批次。</string>

@@ -7,6 +7,7 @@ import io.github.mangi.eta.agent.browser.BrowserSessionRegistry
 import io.github.mangi.eta.agent.device.AgentDeviceProfile
 import io.github.mangi.eta.agent.model.AgentConversationCodec
 import io.github.mangi.eta.agent.model.catalog.AgentConversationToolCatalog
+import io.github.mangi.eta.agent.model.catalog.AgentUserQuestionToolCatalog
 import io.github.mangi.eta.ui.state.ConversationIdMention
 import io.github.mangi.eta.agent.tool.chat.ConversationHistoryTool
 import io.github.mangi.eta.data.db.EtaDatabase
@@ -38,6 +39,7 @@ import io.github.mangi.eta.agent.overlay.AgentOverlayVisibilityPolicy
 import io.github.mangi.eta.agent.skill.SkillCompatibilityChecker
 import io.github.mangi.eta.agent.skill.SkillContext
 import io.github.mangi.eta.agent.skill.SkillRuntime
+import io.github.mangi.eta.agent.tool.device.ForegroundLaunchIntentPolicy
 import io.github.mangi.eta.agent.skill.PublicGitHubSkillSource
 import io.github.mangi.eta.agent.tool.AgentLocalTools
 import io.github.mangi.eta.agent.tool.AgentToolRequirements
@@ -45,6 +47,7 @@ import io.github.mangi.eta.agent.tool.AgentToolCapabilities
 import io.github.mangi.eta.agent.tool.PendingSkillConflictCapabilityParser
 import io.github.mangi.eta.agent.tool.ToolExecutionDecision
 import io.github.mangi.eta.agent.voice.EtaAssistantOverlayService
+import io.github.mangi.eta.config.AgentAuthorizationMode
 import io.github.mangi.eta.config.Prefs
 import io.github.mangi.eta.core.AndroidAgentLogger
 import io.github.mangi.eta.core.AppStrings
@@ -256,6 +259,7 @@ internal class AgentRuntimeRunExecutor(
                 browserSession = targetBrowserSession,
                 browserSessionProvider = targetBrowserSessionProvider,
                 guiControl = targetGuiControl,
+                allowForegroundAppLaunch = ForegroundLaunchIntentPolicy.explicitlyRequested(request.prompt),
                 imageBudgetProvider = {
                     io.github.mangi.eta.agent.media.ModelImageBudget.forProviderType(request.config.providerType)
                 },
@@ -539,9 +543,11 @@ internal class AgentRuntimeRunExecutor(
                 },
             )
             val runToolExecutor = AgentModelClient.ToolExecutor { call ->
-                if (call.name == io.github.mangi.eta.agent.model.catalog.AgentUserQuestionToolCatalog.NAME) {
+                if (call.name == AgentUserQuestionToolCatalog.NAME) {
                     runCatching {
-                        val question = io.github.mangi.eta.agent.model.catalog.AgentUserQuestionToolCatalog.parse(call)
+                        val question = AgentUserQuestionToolCatalog.parse(call)
+                        val autoAuthorizationOption = AgentUserQuestionToolCatalog
+                            .autoAuthorizationOption(question)
                         val selectedId = runController.awaitUserQuestion(
                             questionId = question.requestId,
                             timeoutMs = USER_QUESTION_TIMEOUT_MS,
@@ -550,10 +556,13 @@ internal class AgentRuntimeRunExecutor(
                             question.options.firstOrNull { it.id == id }
                         }
                         AgentModelClient.ToolResult(
-                            selectedOption?.let {
-                                io.github.mangi.eta.agent.model.catalog.AgentUserQuestionToolCatalog
-                                    .answerResult(question, it)
-                            } ?: io.github.mangi.eta.agent.model.catalog.AgentUserQuestionToolCatalog.timeoutResult(),
+                            when {
+                                selectedOption == null -> AgentUserQuestionToolCatalog.timeoutResult()
+                                Prefs.agentAuthorizationMode() == AgentAuthorizationMode.AUTHORIZE_ALL &&
+                                    selectedOption.id == autoAuthorizationOption?.id ->
+                                    AgentUserQuestionToolCatalog.autoAuthorizationResult(question, selectedOption)
+                                else -> AgentUserQuestionToolCatalog.answerResult(question, selectedOption)
+                            },
                         )
                     }.getOrElse { throwable ->
                         if (runController.isCancelled) throw throwable

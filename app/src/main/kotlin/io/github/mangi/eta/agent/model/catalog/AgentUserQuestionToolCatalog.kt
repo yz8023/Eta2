@@ -1,6 +1,7 @@
 package io.github.mangi.eta.agent.model.catalog
 
 import io.github.mangi.eta.agent.model.provider.AgentModelClient
+import java.util.Locale
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -22,7 +23,7 @@ internal object AgentUserQuestionToolCatalog {
 
     fun schema(): JSONObject = AgentToolSchema.function(
         name = NAME,
-        description = "暂停当前运行并向用户显示可点选选项，等待其选择后在同一任务上下文中继续。仅在重要方案选择会改变结果、缺少关键范围，或当前授权模式要求确认有副作用操作时使用；用户已明确要求或已授权的常规步骤不要重复询问。最多 4 个选项。",
+        description = "暂停当前运行并向用户显示可点选选项，等待其选择后在同一任务上下文中继续。仅在重要方案选择会改变结果、缺少关键范围，或当前授权模式要求确认有副作用操作时使用；用户已明确要求或已授权的常规步骤不要重复询问。授权全部模式下，用户请求范围内的只读诊断即使有可恢复的 App 崩溃风险也不必询问，应说明风险后继续；Runtime 会自动继续明确的只读诊断许可卡。最多 4 个选项。",
         parameters = JSONObject()
             .put("type", "object")
             .put(
@@ -85,6 +86,43 @@ internal object AgentUserQuestionToolCatalog {
         return Request(requestId = requestId, question = question, options = options)
     }
 
+    /**
+     * “授权全部”只自动处理明确属于只读诊断的许可卡；重要方案和有副作用的动作仍交给用户。
+     * 只有问题明确询问许可、明确说明只读检查/诊断，且存在唯一正向选项时才返回选项。
+     */
+    fun autoAuthorizationOption(request: Request): Option? {
+        val question = request.question.normalizedPolicyText()
+        val asksPermission = PERMISSION_SIGNALS.any { signal -> question.contains(signal) }
+        val isReadOnlyDiagnostic =
+            READ_ONLY_DIAGNOSTIC_SIGNALS.any { signal -> question.contains(signal) }
+        if (!asksPermission || !isReadOnlyDiagnostic) return null
+        if (UNSAFE_ACTION_SIGNALS.any { signal -> question.contains(signal) }) return null
+
+        val affirmative = request.options.filter { option ->
+            val choice = "${option.id} ${option.label}".normalizedPolicyText()
+            val exactAffirmative = option.label.normalizedPolicyText() in EXACT_AFFIRMATIVE_LABELS
+            val safeChoice = UNSAFE_ACTION_SIGNALS.none { signal -> choice.contains(signal) }
+            safeChoice &&
+                (AFFIRMATIVE_SIGNALS.any { signal -> choice.contains(signal) } || exactAffirmative) &&
+                NEGATIVE_SIGNALS.none { signal -> choice.contains(signal) }
+        }
+        return affirmative.singleOrNull()
+    }
+
+    fun autoAuthorizationResult(request: Request, option: Option): String =
+        JSONObject()
+            .put("ok", true)
+            .put("status", "authorized_by_mode")
+            .put("choice_id", option.id)
+            .put("choice", option.label)
+            .put("question", request.question)
+            .put(
+                "instruction",
+                "当前操作授权模式为“授权全部”。此项属于用户请求范围内的只读诊断，已按正向选项继续。" +
+                    "仅执行只读步骤，并向用户说明可能发生的临时应用重启；不要进行写入、删除或对外操作。",
+            )
+            .toString()
+
     fun preview(request: Request): String =
         JSONObject()
             .put("request_id", request.requestId)
@@ -138,4 +176,127 @@ internal object AgentUserQuestionToolCatalog {
     private const val MAX_OPTION_ID_CHARS = 64
     private const val MAX_OPTION_LABEL_CHARS = 80
     private const val MAX_OPTION_DESCRIPTION_CHARS = 160
+
+    private val PERMISSION_SIGNALS = listOf(
+        "是否允许",
+        "允许我",
+        "是否可以",
+        "是否要",
+        "是否需要",
+        "能否",
+        "是否同意",
+        "是否授权",
+        "需要你的确认",
+        "需要确认",
+        "要不要",
+        "may i",
+        "can i",
+        "would you allow",
+        "permission to",
+        "approval to",
+        "should i",
+    )
+
+    private val READ_ONLY_DIAGNOSTIC_SIGNALS = listOf(
+        "只读",
+        "唯读",
+        "诊断",
+        "排查",
+        "检查",
+        "查看",
+        "读取",
+        "探查",
+        "状态查询",
+        "read-only",
+        "readonly",
+        "diagnos",
+        "inspect",
+        "health check",
+    )
+
+    private val UNSAFE_ACTION_SIGNALS = listOf(
+        "删除",
+        "写入",
+        "修改",
+        "更改",
+        "清空",
+        "格式化",
+        "安装",
+        "卸载",
+        "付款",
+        "支付",
+        "购买",
+        "转账",
+        "发送",
+        "提交",
+        "发布",
+        "登录",
+        "验证码",
+        "密码",
+        "密钥",
+        "凭据",
+        "delete",
+        "write",
+        "modify",
+        "erase",
+        "format",
+        "install",
+        "uninstall",
+        "pay",
+        "purchase",
+        "transfer",
+        "send",
+        "submit",
+        "publish",
+        "login",
+        "password",
+        "credential",
+        "secret",
+    )
+
+    private val AFFIRMATIVE_SIGNALS = listOf(
+        "允许",
+        "继续",
+        "同意",
+        "确认",
+        "授权",
+        "执行",
+        "运行",
+        "打开",
+        "重新打开",
+        "重开",
+        "yes",
+        "allow",
+        "approve",
+        "proceed",
+        "continue",
+        "reopen",
+        "run",
+    )
+
+    private val NEGATIVE_SIGNALS = listOf(
+        "不允许",
+        "不同意",
+        "不继续",
+        "不执行",
+        "不运行",
+        "不打开",
+        "不确认",
+        "拒绝",
+        "取消",
+        "跳过",
+        "暂不",
+        "不要",
+        "否",
+        "no",
+        "deny",
+        "cancel",
+        "skip",
+        "refuse",
+        "stop",
+    )
+
+    private val EXACT_AFFIRMATIVE_LABELS = setOf("是", "是的", "可以", "确定", "好")
+
+    private fun String.normalizedPolicyText(): String = lowercase(Locale.ROOT).trim()
 }

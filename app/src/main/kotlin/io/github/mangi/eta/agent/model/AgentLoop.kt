@@ -5,10 +5,12 @@ import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.runtime.ipc.AgentEvent
 import io.github.mangi.eta.agent.runtime.AgentRunController
 import io.github.mangi.eta.agent.runtime.AgentTokenUsage
+import io.github.mangi.eta.agent.model.catalog.AgentUserQuestionToolCatalog
 import io.github.mangi.eta.agent.roleplay.RoleplayRunContext
 import io.github.mangi.eta.agent.subagent.AgentSubagentToolCatalog
 import io.github.mangi.eta.agent.subagent.SubagentActivitySnapshot
 import io.github.mangi.eta.core.AppStrings
+import io.github.mangi.eta.config.Prefs
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.async
 import kotlinx.coroutines.awaitAll
@@ -840,22 +842,31 @@ internal class AgentLoop(
             )
         }
         val roundCall = if (toolCall.round == round) toolCall else toolCall.copy(round = round)
-        val argsPreview = if (roundCall.name == io.github.mangi.eta.agent.model.catalog.AgentUserQuestionToolCatalog.NAME) {
+        val argsPreview = if (roundCall.name == AgentUserQuestionToolCatalog.NAME) {
             runCatching {
-                io.github.mangi.eta.agent.model.catalog.AgentUserQuestionToolCatalog.preview(
-                    io.github.mangi.eta.agent.model.catalog.AgentUserQuestionToolCatalog.parse(roundCall),
+                AgentUserQuestionToolCatalog.preview(
+                    AgentUserQuestionToolCatalog.parse(roundCall),
                 )
             }.getOrElse { """{"question":"用户选择请求参数无效","options":[]}""" }
         } else {
             traceFormatter.summarizeArguments(roundCall)
         }
-        val userQuestion = if (roundCall.name == io.github.mangi.eta.agent.model.catalog.AgentUserQuestionToolCatalog.NAME) {
-            runCatching { io.github.mangi.eta.agent.model.catalog.AgentUserQuestionToolCatalog.parse(roundCall) }
+        val userQuestion = if (roundCall.name == AgentUserQuestionToolCatalog.NAME) {
+            runCatching { AgentUserQuestionToolCatalog.parse(roundCall) }
                 .getOrNull()
         } else {
             null
         }
-        userQuestion?.let { runController.prepareUserQuestion(it.requestId) }
+        val autoAuthorizationOption = userQuestion?.let {
+            AgentUserQuestionToolCatalog.autoAuthorizationOption(it)
+        }
+        userQuestion?.let {
+            runController.prepareUserQuestion(
+                questionId = it.requestId,
+                autoAuthorizationOptionId = autoAuthorizationOption?.id,
+                authorizationMode = Prefs.agentAuthorizationMode(),
+            )
+        }
         try {
             onEvent(
                 AgentEvent.ToolStarted(

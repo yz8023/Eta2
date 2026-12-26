@@ -39,6 +39,7 @@ import io.github.mangi.eta.agent.overlay.applyEvent
 import io.github.mangi.eta.agent.scheduler.ScheduledTaskRunContext
 import io.github.mangi.eta.agent.scheduler.ScheduledTaskRunner
 import io.github.mangi.eta.agent.virtualdisplay.VirtualDisplayController
+import io.github.mangi.eta.config.AgentAuthorizationMode
 import io.github.mangi.eta.config.Prefs
 import io.github.mangi.eta.core.AndroidAgentLogger
 import io.github.mangi.eta.core.AppStrings
@@ -912,9 +913,11 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
         }
         var runId = ""
         var questionId = ""
+        var authorizationMode: AgentAuthorizationMode? = null
         val text = try {
             runId = AgentRuntimeWire.runIdFromBundle(data)
             questionId = AgentRuntimeWire.userQuestionIdFromBundle(data)
+            authorizationMode = AgentRuntimeWire.authorizationModeFromBundle(data)
             AgentRuntimeWire.steerTextFromBundle(data).trim()
         } catch (throwable: Throwable) {
             AndroidAgentLogger.warnThrottled("runtime_invalid_steer_request") {
@@ -930,6 +933,13 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
             if (accepted) AndroidAgentLogger.info("Agent runtime accepted a user question choice")
             sendSteerResponse(runId, replyTo, accepted)
             return
+        }
+        val changedAuthorizationMode = authorizationMode
+        if (run != null && changedAuthorizationMode != null) {
+            val autoAnswered = run.session.controller.updateAuthorizationMode(changedAuthorizationMode)
+            if (autoAnswered) {
+                AndroidAgentLogger.info("Agent runtime continued a read-only diagnostic under authorize-all mode")
+            }
         }
         val event = if (run != null && text.isNotBlank()) run.supplement(text) else null
         if (run == null || event == null) {

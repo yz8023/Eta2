@@ -1159,7 +1159,7 @@
   <string name="chat_authorization_mode_all">Authorize all</string>
   <string name="chat_authorization_mode_ask">Ask every time</string>
   <string name="chat_authorization_mode_accessibility">Agent authorization mode: %1$s</string>
-  <string name="chat_authorization_mode_help">This saved setting applies to tasks started afterward. Authorize all runs clearly requested routine actions without repeating approval prompts; important plan choices still ask. Ask every time requests confirmation before each side-effecting action group. Android and Root permission prompts still apply.</string>
+  <string name="chat_authorization_mode_help">This setting is saved for future tasks and updates the current task. Switching to Authorize all automatically continues a pending read-only diagnostic approval card; important plan choices still need your response. Authorize all runs clearly requested routine actions and read-only diagnostics without repeating approval prompts, even if a diagnostic may temporarily restart an app. Ask every time requests confirmation before each side-effecting action group. Android and Root permission prompts still apply.</string>
   <string name="chat_skills_apply_selection">Apply selected (%1$d)</string>
   <string name="chat_skills_marked_title">Marked Skills (%1$d) · used on send</string>
   <string name="chat_skills_clear">Clear</string>

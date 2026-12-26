@@ -186,6 +186,7 @@ internal object AgentRuntimeWire {
     private const val KEY_CREATED_AT = "created_at"
     private const val KEY_RESULTS = "results"
     private const val KEY_STEER_TEXT = "steer_text"
+    private const val KEY_AUTHORIZATION_MODE = "authorization_mode"
     private const val KEY_USER_QUESTION_ID = "user_question_id"
     private const val KEY_SUPPLEMENT_INDEX = "supplement_index"
     private const val KEY_SUBAGENT_ID = "subagent_id"
@@ -775,9 +776,15 @@ internal object AgentRuntimeWire {
 
     fun attachRunSucceeded(bundle: Bundle): Boolean = bundle.getBoolean(KEY_OK)
 
-    fun steerBundle(runId: String, text: String, textCacheDir: File? = null): Bundle = Bundle().apply {
+    fun steerBundle(
+        runId: String,
+        text: String,
+        textCacheDir: File? = null,
+        authorizationMode: AgentAuthorizationMode? = null,
+    ): Bundle = Bundle().apply {
         putString(KEY_RUN_ID, runId)
         AgentWireText.put(this, KEY_STEER_TEXT, text, textCacheDir)
+        authorizationMode?.let { putString(KEY_AUTHORIZATION_MODE, it.wireValue) }
     }
 
     fun userQuestionAnswerBundle(runId: String, questionId: String, optionId: String): Bundle = Bundle().apply {
@@ -788,6 +795,10 @@ internal object AgentRuntimeWire {
 
     fun steerTextFromBundle(bundle: Bundle): String =
         AgentWireText.read(bundle, KEY_STEER_TEXT).orEmpty()
+
+    fun authorizationModeFromBundle(bundle: Bundle): AgentAuthorizationMode? =
+        bundle.getString(KEY_AUTHORIZATION_MODE)
+            ?.let { wireValue -> AgentAuthorizationMode.entries.firstOrNull { it.wireValue == wireValue } }
 
     fun userQuestionIdFromBundle(bundle: Bundle): String =
         bundle.getString(KEY_USER_QUESTION_ID).orEmpty().take(128)

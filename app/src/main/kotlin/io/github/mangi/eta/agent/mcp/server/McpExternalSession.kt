@@ -46,6 +46,7 @@ internal class McpExternalSession(
         memoryWritable = false,
         guiControl = guiRun,
         rootAvailable = rootAvailable,
+        allowForegroundAppLaunch = true,
         beforeToolExecution = ::beforeToolExecution,
     )
 

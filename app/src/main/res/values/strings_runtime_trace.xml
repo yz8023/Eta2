@@ -784,6 +784,7 @@
     <string name="tool_err_virtual_display_backend_unavailable">Background small-window mode is unavailable because its Root/LSPosed backend is not active. The target app was not brought to the foreground.</string>
     <string name="tool_err_virtual_display_start_failed">Could not start the app in the background virtual display. To avoid interrupting the current screen, Eta did not open it on the main display.</string>
     <string name="tool_err_virtual_display_disabled">Background virtual display is turned off. The target app was not brought to the foreground.</string>
+    <string name="tool_err_virtual_display_main_only">This app can only run on the main display, so it cannot use the background small window. Eta left your current screen unchanged; explicitly ask to open it in the foreground if you want to continue.</string>
 
     <!-- AgentContextCompactor & AgentContextSummarizer errors -->
     <string name="compactor_err_no_complete_batch">No complete history batch is available to compact safely.</string>

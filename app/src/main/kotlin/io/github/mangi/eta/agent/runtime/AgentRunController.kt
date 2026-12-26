@@ -1,5 +1,6 @@
 package io.github.mangi.eta.agent.runtime
 
+import io.github.mangi.eta.config.AgentAuthorizationMode
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 import java.util.ArrayDeque
@@ -23,6 +24,7 @@ internal class AgentRunController {
     private var acceptingSteering = true
     private var activeUserQuestionId: String? = null
     private var activeUserQuestionAnswer: String? = null
+    private var activeUserQuestionAutoAnswer: String? = null
     @Volatile
     private var paused = false
 
@@ -36,6 +38,7 @@ internal class AgentRunController {
             steeringMessages.clear()
             activeUserQuestionId = null
             activeUserQuestionAnswer = null
+            activeUserQuestionAutoAnswer = null
             paused = false
             pauseCondition.signalAll()
         }
@@ -75,14 +78,23 @@ internal class AgentRunController {
     /**
      * Register before publishing the question card so a fast tap cannot race the waiter startup.
      */
-    fun prepareUserQuestion(questionId: String) {
+    fun prepareUserQuestion(
+        questionId: String,
+        autoAuthorizationOptionId: String? = null,
+        authorizationMode: AgentAuthorizationMode = AgentAuthorizationMode.ASK_EVERY_TIME,
+    ) {
         require(questionId.isNotBlank())
         lock.withLock {
             if (cancelled) throw AgentRunCancelledException()
             if (activeUserQuestionId == questionId) return
             check(activeUserQuestionId == null) { "Only one user question can wait in a run" }
             activeUserQuestionId = questionId
-            activeUserQuestionAnswer = null
+            val autoAnswer = autoAuthorizationOptionId
+                ?.trim()
+                ?.takeIf(String::isNotBlank)
+            activeUserQuestionAutoAnswer = autoAnswer
+            activeUserQuestionAnswer =
+                autoAnswer.takeIf { authorizationMode == AgentAuthorizationMode.AUTHORIZE_ALL }
         }
     }
 
@@ -99,6 +111,7 @@ internal class AgentRunController {
             if (activeUserQuestionId == null) {
                 activeUserQuestionId = questionId
                 activeUserQuestionAnswer = null
+                activeUserQuestionAutoAnswer = null
             } else {
                 check(activeUserQuestionId == questionId) { "A different user question is already waiting" }
             }
@@ -123,8 +136,28 @@ internal class AgentRunController {
                 if (activeUserQuestionId == questionId) {
                     activeUserQuestionId = null
                     activeUserQuestionAnswer = null
+                    activeUserQuestionAutoAnswer = null
                 }
             }
+        }
+    }
+
+    /** 切换到“授权全部”时，解除已显示且已判定为安全只读诊断的待答卡片。 */
+    fun updateAuthorizationMode(mode: AgentAuthorizationMode): Boolean {
+        if (mode != AgentAuthorizationMode.AUTHORIZE_ALL) return false
+        return lock.withLock {
+            val autoAnswer = activeUserQuestionAutoAnswer
+            if (
+                cancelled ||
+                activeUserQuestionId == null ||
+                activeUserQuestionAnswer != null ||
+                autoAnswer.isNullOrBlank()
+            ) {
+                return@withLock false
+            }
+            activeUserQuestionAnswer = autoAnswer
+            pauseCondition.signalAll()
+            true
         }
     }
 
@@ -134,6 +167,7 @@ internal class AgentRunController {
             if (activeUserQuestionId == questionId) {
                 activeUserQuestionId = null
                 activeUserQuestionAnswer = null
+                activeUserQuestionAutoAnswer = null
                 pauseCondition.signalAll()
             }
         }

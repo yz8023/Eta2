@@ -28,6 +28,7 @@ internal class AppLaunchTools(
     private val activeDisplayId: () -> Int,
     private val setActiveDisplayId: (Int) -> Unit,
     private val checkCancellation: () -> Unit,
+    private val allowForegroundLaunch: () -> Boolean = { false },
 ) {
 
     fun searchApps(args: JSONObject): String {
@@ -49,9 +50,18 @@ internal class AppLaunchTools(
     fun launchApp(args: JSONObject): String {
         val packageName = args.optString("package_name").trim().ifBlank { null }
         val appName = args.optString("app_name").trim().ifBlank { null }
-        val requestedDisplay = CanvasRoutingPolicy.RequestedDisplay.parse(
+        val modelRequestedDisplay = CanvasRoutingPolicy.RequestedDisplay.parse(
             args.optString("display", "auto"),
         ) ?: return errorResult("INVALID_ARGUMENT", "display 仅支持 auto、virtual 或 main")
+        val requestedDisplay = if (
+            modelRequestedDisplay == CanvasRoutingPolicy.RequestedDisplay.MAIN &&
+            !allowForegroundLaunch()
+        ) {
+            logger.info("Agent local tool action=launch_app foreground_override=blocked")
+            CanvasRoutingPolicy.RequestedDisplay.AUTO
+        } else {
+            modelRequestedDisplay
+        }
 
         val app = if (packageName != null) {
             findAppByPackage(packageName) ?: AppInfo(packageName = packageName, appName = appName ?: packageName)
@@ -100,7 +110,8 @@ internal class AppLaunchTools(
             ownPackage = context.packageName,
         )
 
-        // Auto routes cross-app work to the background; do not turn a backend failure into a surprise foreground launch.
+        // AUTO must not fall through to startActivity on the physical display when background routing
+        // is disabled or unavailable. A model/tool fallback here would steal the user's foreground app.
         if (
             requestedDisplay == CanvasRoutingPolicy.RequestedDisplay.VIRTUAL &&
             launchPlan.target != CanvasRoutingPolicy.CanvasTarget.VIRTUAL_DISPLAY
@@ -115,8 +126,8 @@ internal class AppLaunchTools(
         }
         if (
             requestedDisplay == CanvasRoutingPolicy.RequestedDisplay.AUTO &&
-            virtualEnabledForRun &&
-            launchPlan.reason == "backend_unavailable"
+            launchPlan.target != CanvasRoutingPolicy.CanvasTarget.VIRTUAL_DISPLAY &&
+            launchPlan.reason != "already_on_main"
         ) {
             return backgroundDisplayFailure(
                 context = context,
@@ -155,6 +166,13 @@ internal class AppLaunchTools(
         val finalDisplayId = if (launchedVirtualId != null && CanvasRoutingPolicy.isVirtualDisplay(launchedVirtualId)) {
             setActiveDisplayId(launchedVirtualId)
             launchedVirtualId
+        } else if (
+            requestedDisplay == CanvasRoutingPolicy.RequestedDisplay.AUTO &&
+            launchPlan.reason == "already_on_main"
+        ) {
+            // The requested app is already the visible task. Do not relaunch its launcher Activity.
+            setActiveDisplayId(Display.DEFAULT_DISPLAY)
+            Display.DEFAULT_DISPLAY
         } else {
             checkCancellation()
             setActiveDisplayId(Display.DEFAULT_DISPLAY)
@@ -274,8 +292,11 @@ internal class AppLaunchTools(
             foregroundPackageOnMainDisplay = mainForegroundPkg,
             ownPackage = context.packageName,
         )
-        // Keep external URI handoff in the background when requested by the agent; report failure instead of stealing focus.
-        if (virtualEnabledForRun && launchPlan.reason == "backend_unavailable") {
+        // AUTO URI launches also stay in the background; never silently switch to the physical screen.
+        if (
+            launchPlan.target != CanvasRoutingPolicy.CanvasTarget.VIRTUAL_DISPLAY &&
+            launchPlan.reason != "already_on_main"
+        ) {
             return backgroundDisplayFailure(
                 context = context,
                 tool = "open_uri",
@@ -427,12 +448,14 @@ internal class AppLaunchTools(
         val code = when {
             reason == "virtual_disabled" -> "VIRTUAL_DISPLAY_DISABLED"
             reason == "backend_unavailable" -> "VIRTUAL_DISPLAY_BACKEND_UNAVAILABLE"
+            reason == "main_only_package" -> "VIRTUAL_DISPLAY_TARGET_REQUIRES_MAIN"
             else -> "VIRTUAL_DISPLAY_START_FAILED"
         }
         val message = context.getString(
             when {
                 reason == "virtual_disabled" -> R.string.tool_err_virtual_display_disabled
                 reason == "backend_unavailable" -> R.string.tool_err_virtual_display_backend_unavailable
+                reason == "main_only_package" -> R.string.tool_err_virtual_display_main_only
                 else -> R.string.tool_err_virtual_display_start_failed
             },
         )
@@ -459,4 +482,45 @@ internal class AppLaunchTools(
         val appName: String,
         val isSystemApp: Boolean = false,
     )
+}
+
+/** 只有用户本轮明确要求前台展示时，才允许模型把自动路由提升到物理主屏。 */
+internal object ForegroundLaunchIntentPolicy {
+    private val foregroundIntentPhrases = listOf(
+        "前台打开",
+        "打开到前台",
+        "切到前台",
+        "切换到前台",
+        "前台显示",
+        "前台展示",
+        "主屏打开",
+        "在主屏显示",
+        "打开到主屏",
+        "在屏幕上打开",
+        "在屏幕上显示",
+        "显示给我",
+        "展示给我",
+        "呈现给我",
+        "让我看",
+        "给我看",
+        "打开并展示",
+        "bring to foreground",
+        "in the foreground",
+        "foreground display",
+        "on the main display",
+        "show me",
+    )
+
+    private val foregroundNegationPatterns = listOf(
+        Regex("(不要|别|请勿|避免|不必|无需|不用|不想|不希望).{0,18}(前台|主屏|抢占|切换到|顶掉)"),
+        Regex("(不要|别|请勿|不必|无需|不用|不想|不希望).{0,18}(显示给我|展示给我|让我看|给我看)"),
+        Regex("(保持|留在).{0,10}(当前应用|当前页面|当前屏幕)"),
+        Regex("(不要打断|不打断|保持现有页面)"),
+    )
+
+    fun explicitlyRequested(prompt: String): Boolean {
+        val normalized = prompt.lowercase(Locale.ROOT)
+        if (foregroundNegationPatterns.any { it.containsMatchIn(normalized) }) return false
+        return foregroundIntentPhrases.any { phrase -> normalized.contains(phrase) }
+    }
 }

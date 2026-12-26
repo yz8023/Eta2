@@ -724,6 +724,7 @@
     <string name="tool_err_virtual_display_backend_unavailable">背景小窗不可用：Root/LSPosed 後端未啟用。本次沒有將目標應用切到前景。</string>
     <string name="tool_err_virtual_display_start_failed">背景虛擬螢幕啟動失敗。為避免打斷目前畫面，Eta 沒有退回主螢幕開啟應用。</string>
     <string name="tool_err_virtual_display_disabled">背景虛擬螢幕已關閉。本次沒有將目標應用切到前景。</string>
+    <string name="tool_err_virtual_display_main_only">此應用只能在主螢幕執行，無法使用背景小窗。Eta 保持目前畫面；如需繼續，請明確要求在前景開啟。</string>
 
     <!-- AgentContextCompactor & AgentContextSummarizer errors -->
     <string name="compactor_err_no_complete_batch">沒有可安全壓縮的完整歷史批次。</string>
