@@ -29,7 +29,8 @@ class AgentPromptBuilderTest {
             ),
         ).systemContents().joinToString("\n")
 
-        assertTrue(prompt.contains("必须调用 ask_user"))
+        assertTrue(prompt.contains("仅在确实需要用户决定"))
+        assertTrue(prompt.contains("源码编辑/本地构建"))
         assertTrue(prompt.contains("不得重复询问"))
         assertTrue(prompt.contains("沿 next_message_index/next_offset"))
         assertTrue(prompt.contains("不得把授权扩展到列表外的操作"))
