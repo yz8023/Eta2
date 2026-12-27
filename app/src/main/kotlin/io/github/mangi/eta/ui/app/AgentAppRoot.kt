@@ -67,6 +67,8 @@ import io.github.mangi.eta.agent.device.BoundedRootCommandExecutor
 import io.github.mangi.eta.agent.device.DeviceLocationProvider
 import io.github.mangi.eta.agent.device.RootAccess
 import io.github.mangi.eta.agent.memory.AgentKnowledgeGraphBuilder
+import io.github.mangi.eta.agent.model.AgentFileReference
+import io.github.mangi.eta.agent.modulebuilder.XposedModuleTaskPrompt
 import io.github.mangi.eta.ui.screens.scheduled.ScheduledTaskDetailScreen
 import io.github.mangi.eta.ui.screens.scheduled.ScheduledTaskEditorScreen
 import io.github.mangi.eta.ui.screens.scheduled.ScheduledTasksScreen
@@ -139,6 +141,7 @@ import io.github.mangi.eta.ui.screens.terminal.WorkspaceScreen
 import io.github.mangi.eta.ui.screens.imagegen.ImageGenGalleryScreen
 import io.github.mangi.eta.ui.screens.imagegen.ImageGenSettingsScreen
 import io.github.mangi.eta.ui.screens.tools.AgentToolsScreen
+import io.github.mangi.eta.ui.screens.tools.XposedModuleBuilderScreen
 import io.github.mangi.eta.ui.screens.tools.WebToolsSettingsScreen
 import io.github.mangi.eta.ui.screens.voice.SpeechOssScreen
 import io.github.mangi.eta.ui.screens.voice.SpeechRecognitionScreen
@@ -765,12 +768,36 @@ fun AgentAppRoot(
                 onAction = { action ->
                     when (action) {
                         AgentToolsAction.NavigateBack -> onPop()
+                        AgentToolsAction.OpenXposedModuleBuilder -> onPush(AppRoute.XposedModuleBuilder)
                         AgentToolsAction.OpenBrowser -> openConversationBrowser()
                         AgentToolsAction.OpenWebToolsSettings -> onPush(AppRoute.WebToolsSettings)
                         AgentToolsAction.OpenImageGenSettings -> onPush(AppRoute.ImageGenSettings)
                         AgentToolsAction.OpenEnhancements -> onPush(AppRoute.SystemEnhance)
                         AgentToolsAction.OpenPermissions -> onPush(AppRoute.Permissions)
                     }
+                },
+            )
+        }
+        secondaryEntry<AppRoute.XposedModuleBuilder>(swipeDismiss, showTopBarBackButton) {
+            XposedModuleBuilderScreen(
+                onBack = onPop,
+                onGenerate = { target: AgentFileReference ->
+                    focusManager.clearFocus()
+                    agentState.createConversation()
+                    if (skills.skillsState.skills.any {
+                            it.id == XposedModuleTaskPrompt.BUILTIN_SKILL_ID &&
+                                it.installed &&
+                                it.enabled
+                        }
+                    ) {
+                        agentState.applySkillSelection(listOf(XposedModuleTaskPrompt.BUILTIN_SKILL_ID))
+                    }
+                    agentState.attachAppReference(target)
+                    navigator.popToHome()
+                    closeConversationPane(animate = false)
+                    navigationResetKey++
+                    requestExecutionNotifications()
+                    agentState.sendCurrentMessage(XposedModuleTaskPrompt.build(target))
                 },
             )
         }
@@ -2035,6 +2062,7 @@ internal fun AppRoute.isSettingsDetailRoute(): Boolean = when (this) {
     -> false
 
     AppRoute.Tools,
+    AppRoute.XposedModuleBuilder,
     AppRoute.WebToolsSettings,
     AppRoute.ImageGenSettings,
     AppRoute.ImageGenGallery,

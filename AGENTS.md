@@ -76,6 +76,12 @@ reset, clean, or overwrite work that is not part of the current task.
   `[[topic]]` references. Do not scan conversation transcripts or call a model
   to construct the graph. A chat selection is one-shot, visibly marked, absent
   from draft text, and cleared after that send.
+- **Generated app modules:** the one-click slimming workflow targets an installed
+  app through an isolated conversation and attached APK reference. Generated
+  LSPosed modules use `io.github.libxposed:api:102.0.0`; do not regress to API 82.
+  Build/static checks and live target-app behavior are separate results. Claim
+  functional success only with evidence that the target package loaded the
+  enabled module and the requested UI behavior passed.
 - **Batch conversation export:** multi-select export writes one Markdown file per
   selected local conversation into a ZIP through Android's document picker;
   duplicate selections and filenames must not overwrite one another.

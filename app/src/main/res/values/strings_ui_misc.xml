@@ -322,4 +322,11 @@
   <string name="chat_sources_sheet_title">Sources (%1$d)</string>
   <string name="chat_sources_open_desc">Open in browser</string>
   <string name="chat_sources_open_failed">Unable to open link</string>
+  <string name="xposed_module_builder_title">App lite module</string>
+  <string name="xposed_module_builder_entry_summary">Select an installed app to generate and test a libxposed API 102 module</string>
+  <string name="xposed_module_builder_select_app">Choose target app</string>
+  <string name="xposed_module_builder_select_app_summary">Select an installed app</string>
+  <string name="xposed_module_builder_default_scope">By default, keep core navigation, profile, sign-in, and orders; remove ads, recommendations, and launch promotions.</string>
+  <string name="xposed_module_builder_test_scope">Build and API 102 metadata checks run automatically. The target UI is marked passed only after the module is enabled for that app in LSPosed and exercised.</string>
+  <string name="xposed_module_builder_generate">Generate and test module</string>
 </resources>

@@ -958,7 +958,9 @@ private fun AppRoute.settingsMasterEntry(): AppRoute? = when (this) {
     is AppRoute.ScheduledTaskEditor,
     -> AppRoute.ScheduledTasks
 
-    AppRoute.Tools -> AppRoute.Tools
+    AppRoute.Tools,
+    AppRoute.XposedModuleBuilder,
+    -> AppRoute.Tools
     AppRoute.WebToolsSettings -> AppRoute.WebToolsSettings
 
     AppRoute.ImageGenSettings,

@@ -24,6 +24,7 @@ class AppRouteSerializationTest {
             AppRoute.Browser("conversation-b"),
             AppRoute.Terminal,
             AppRoute.Tools,
+            AppRoute.XposedModuleBuilder,
             AppRoute.WebToolsSettings,
             AppRoute.ImageGenSettings,
             AppRoute.ImageGenGallery,

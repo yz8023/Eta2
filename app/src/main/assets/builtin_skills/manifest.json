@@ -473,7 +473,7 @@
     {
       "id": "xposed-module-builder",
       "name": "xposed-module-builder",
-      "description": "指挥 AI 生成完整的 Xposed/LSPosed 模块工程（供安全研究/自有应用的 hook 与定制）。当用户想\"写一个模块 hook 某 App 的某方法\"\"改返回值/参数\"\"做个 LSPosed 插件\"时使用。AI 按标准结构逐个创建文件（Manifest、xposed_init、hook 源码），产出可直接导入 IDA/AIDE/Android Studio 编译打包的完整工程。",
+      "description": "为选定的已安装 Android 应用生成独立的界面精简 LSPosed 模块；使用 libxposed API 102，按 APK 证据定位 Hook，并自动构建、检查和报告测试。用户选择应用后要求精简界面时使用。",
       "assetPath": "builtin_skills/xposed-module-builder",
       "hasScripts": false,
       "hasReferences": false,

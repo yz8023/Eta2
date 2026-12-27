@@ -19,6 +19,9 @@ sealed interface AppRoute : NavKey {
     data object Tools : AppRoute
 
     @Serializable
+    data object XposedModuleBuilder : AppRoute
+
+    @Serializable
     data object WebToolsSettings : AppRoute
 
     @Serializable

@@ -72,6 +72,10 @@ exist.
 - Knowledge graph construction is local and bounded. It reads `MEMORY.md`
   headings and explicit links only; it does not scan transcripts or call a model.
   A selected graph excerpt is marked outside the draft and consumed once on send.
+- One-click app slimming uses libxposed API `102.0.0`; the builder skill must not
+  reintroduce API 82 examples. Build, static artifact checks, and target-app
+  runtime verification are reported separately; compile/install success alone
+  never marks the requested hook behavior as passed.
 - Before editing, inspect Git status. Keep user changes. Update the release
   checklist and changelog. A release is complete only after Actions and its
   published APK/ZIP assets are verified.
@@ -131,6 +135,24 @@ exist.
   release certificate (`70e649e1cc172046822e5f0317562cc058bbe78ef42a60d59e8636c8be3f5094`).
   The ZIP integrity check passed, and its embedded APK hash matches both the
   standalone APK and `SHA256SUMS.txt`.
+
+## v4.1.20 app-module builder checklist
+
+- [ ] Review the uploaded Hellobike module conversations and retain the exact
+  user requirements: preserve core navigation/profile/account/orders; trim
+  advertisement, recommendation, and launch-promotion UI.
+- [ ] Tools page offers an installed-app selector and one-click task start in a
+  new conversation, with the selected app APK attached through Eta's existing
+  file-reference path.
+- [ ] The task prompt is bounded, package-validated, requests libxposed API
+  102.0.0, and refuses to report unverified runtime behavior as a pass.
+- [ ] Built-in `xposed-module-builder` instructions use modern API 102 metadata
+  and callbacks, default to no DexKit, and require unit/build/static/runtime
+  evidence as distinct test stages.
+- [ ] Route, prompt, localization, and UI wiring regression checks pass; update
+  the changelog and preserve the attached conversation review.
+- [ ] If released, verify the GitHub Actions job, version/tag, signed APK, ZIP,
+  and published assets before handoff.
 
 ## v4.1.18 release evidence
 

@@ -235,6 +235,19 @@ fun AgentToolsScreen(
                         }
                     }
                 }
+                item(key = "xposed-module-builder") {
+                    Card(
+                        modifier = Modifier
+                            .padding(horizontal = 12.dp)
+                            .padding(top = 4.dp, bottom = 8.dp),
+                    ) {
+                        ArrowPreference(
+                            title = stringResource(R.string.xposed_module_builder_title),
+                            summary = stringResource(R.string.xposed_module_builder_entry_summary),
+                            onClick = { onAction(AgentToolsAction.OpenXposedModuleBuilder) },
+                        )
+                    }
+                }
                 pageDisplayedGroups.forEach { group ->
                     val enabledCount = group.tools.count { Prefs.isToolEnabledInSet(it.id, disabledTools) }
                     val allEnabled = enabledCount == group.tools.size

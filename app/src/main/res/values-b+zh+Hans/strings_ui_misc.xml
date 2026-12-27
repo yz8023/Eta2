@@ -311,4 +311,11 @@
   <string name="chat_sources_sheet_title">参考来源 (%1$d)</string>
   <string name="chat_sources_open_desc">在浏览器中打开</string>
   <string name="chat_sources_open_failed">无法打开该链接</string>
+  <string name="xposed_module_builder_title">应用精简模块</string>
+  <string name="xposed_module_builder_entry_summary">选择已安装应用，自动生成并测试 libxposed API 102 模块</string>
+  <string name="xposed_module_builder_select_app">选择目标应用</string>
+  <string name="xposed_module_builder_select_app_summary">从已安装应用中选择</string>
+  <string name="xposed_module_builder_default_scope">默认保留核心导航、个人信息、登录和订单；清理广告、推荐与开屏推广。</string>
+  <string name="xposed_module_builder_test_scope">自动构建并检查 API 102 元数据。只有在 LSPosed 为目标应用启用模块并实际运行后，才标记界面功能通过。</string>
+  <string name="xposed_module_builder_generate">生成并测试模块</string>
 </resources>
