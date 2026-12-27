@@ -447,7 +447,7 @@ exist.
 - [x] Update the changelog and release checklist.
 - [x] Confirm debug Kotlin compilation, signed Release APK/ZIP build, lint, and
   unit tests on GitHub Actions.
-- [ ] Verify the published version, tag, APK/ZIP assets, and checksums.
+- [x] Verify the published version, tag, APK/ZIP assets, and checksums.
 
 ### v4.1.24 preflight evidence
 
@@ -465,8 +465,7 @@ exist.
   caught a duplicate local `borderColor` declaration in the execution-chip
   styling patch. Both release and verification builds stopped at Kotlin
   compilation, and formal publication was skipped. The duplicate declaration
-  has been removed; publish only after a fresh run passes against the corrected
-  tag target.
+  was removed before the corrected tag run.
 
 The physical-device tap could not be exercised from this workspace. The
 implementation removes the conditional glass-popup route and supplies an
@@ -477,4 +476,25 @@ The local `:app:compileDebugKotlin` attempt reached the Kotlin compile task but
 continued for over eight minutes while compiler processes exhausted the
 container's available memory. It was stopped without a pass/fail result; use
 GitHub Actions' clean runner for the authoritative build and verification.
+
+### v4.1.24-eta2 release evidence
+
+- Release tag `v4.1.24-eta2` points to commit
+  `853962e1741e6f767aaeb3e8f41e02dd81d539ef`.
+- GitHub Actions run
+  [52190259636](https://github.com/yz8023/Eta2/actions/runs/52190259636):
+  lint/unit tests, signed Debug/Release APK builds, `apksigner verify`, tag/name
+  validation, ZIP packaging, and formal publication passed.
+- Published Release:
+  https://github.com/yz8023/Eta2/releases/tag/v4.1.24-eta2
+- App version `4.1.24-eta2`, version code `2026122707`.
+- Assets: `Eta2-v4.1.24-eta2.apk` (33,021,300 bytes) and
+  `Eta2-v4.1.24-eta2-release.zip` (32,358,359 bytes).
+- APK SHA-256:
+  `116325fba5a4c291beee6b97dd6b1837813025a5acea043f525c5ec93ef4752e`.
+- ZIP SHA-256:
+  `bb34cf9cb159a351c064d2747679e14a5e87b12381fca1d01801f61791038268`.
+- Downloaded assets were checked: ZIP integrity passed, and its embedded APK
+  hash matches the standalone APK and `SHA256SUMS.txt`; the Actions signature
+  verification succeeded.
 
