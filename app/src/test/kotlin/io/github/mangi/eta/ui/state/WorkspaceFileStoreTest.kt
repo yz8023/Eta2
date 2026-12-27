@@ -70,12 +70,13 @@ class WorkspaceFileStoreTest {
         val workspace = TerminalPrivateStorage.workspace(context.filesDir).apply { mkdirs() }
         val file = File(workspace, "large-preview-${System.nanoTime()}.txt")
             .apply { writeText("x".repeat(300_000)) }
-
-        val preview = WorkspaceFileStore(context).previewFile(file.name)
-
-        assertEquals(128 * 1024, preview.text?.length ?: -1)
-        assertTrue(preview.truncated)
-        file.delete()
+        try {
+            val preview = WorkspaceFileStore(context).previewFile(file.name)
+            assertEquals(128 * 1024, preview.text?.length ?: -1)
+            assertTrue(preview.truncated)
+        } finally {
+            file.delete()
+        }
     }
 
     @Test
@@ -85,12 +86,13 @@ class WorkspaceFileStoreTest {
         val file = File(workspace, "binary-${System.nanoTime()}.bin")
             .apply { writeBytes(byteArrayOf(0x00, 0x7f, 0x01)) }
         val store = WorkspaceFileStore(context)
-
-        val preview = store.previewFile(file.name)
-        val opened = store.fileForExternalOpen(file.name)
-
-        assertNull(preview.text)
-        assertEquals(file.canonicalFile, opened.canonicalFile)
-        file.delete()
+        try {
+            val preview = store.previewFile(file.name)
+            val opened = store.fileForExternalOpen(file.name)
+            assertNull(preview.text)
+            assertEquals(file.canonicalFile, opened.canonicalFile)
+        } finally {
+            file.delete()
+        }
     }
 }

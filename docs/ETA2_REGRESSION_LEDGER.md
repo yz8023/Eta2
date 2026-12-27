@@ -380,3 +380,14 @@ exist.
 - [ ] GitHub Actions lint, unit tests, signed Release build and formal publish
   pass; verify tag/version, signature, APK/ZIP assets and hashes.
 
+### v4.1.23 preflight run
+
+- The first branch preflight, Actions run
+  [52177498191](https://github.com/yz8023/Eta2/actions/runs/52177498191),
+  compiled and signed both APK variants successfully. Its test job ran 2,515
+  tests and failed during test-class initialization: two new Workspace test
+  methods returned the Boolean from `File.delete()` instead of `Unit`.
+- Both test methods now clean up with `try/finally`, so the JUnit methods return
+  `Unit`. No production code failure was reported by this run. A fresh full
+  preflight is required before publishing.
+
