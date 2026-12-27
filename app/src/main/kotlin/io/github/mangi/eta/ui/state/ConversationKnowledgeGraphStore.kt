@@ -7,6 +7,7 @@ import androidx.compose.runtime.setValue
 import io.github.mangi.eta.agent.memory.ConversationKnowledgeGraph
 import io.github.mangi.eta.agent.memory.ConversationKnowledgeGraphBuilder
 import io.github.mangi.eta.agent.memory.ConversationKnowledgeGraphCodec
+import io.github.mangi.eta.agent.memory.ConversationKnowledgeGraphSourceBatch
 import io.github.mangi.eta.core.AndroidAgentLogger
 import io.github.mangi.eta.core.safeLogType
 import io.github.mangi.eta.data.db.ConversationKnowledgeGraphEntity
@@ -30,7 +31,7 @@ internal data class ConversationKnowledgeGraphUiState(
 internal class ConversationKnowledgeGraphStore(
     context: Context,
     private val scope: CoroutineScope,
-    private val loadMessages: suspend (String) -> List<io.github.mangi.eta.agent.memory.ConversationGraphSourceMessage>,
+    private val loadMessages: suspend (String) -> ConversationKnowledgeGraphSourceBatch,
 ) {
     private val appContext = context.applicationContext
     private val requestGeneration = AtomicLong(0L)
@@ -86,8 +87,11 @@ internal class ConversationKnowledgeGraphStore(
         )
         scope.launch(Dispatchers.IO) {
             try {
-                val messages = loadMessages(id)
-                val graph = ConversationKnowledgeGraphBuilder.build(messages)
+                val source = loadMessages(id)
+                val graph = ConversationKnowledgeGraphBuilder.build(
+                    messages = source.messages,
+                    totalSourceMessageCount = source.totalMessageCount,
+                )
                 EtaDatabase.get(appContext).conversationDao().insertConversationKnowledgeGraph(
                     ConversationKnowledgeGraphEntity(
                         conversationId = id,

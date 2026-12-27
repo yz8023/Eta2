@@ -77,14 +77,24 @@ reset, clean, or overwrite work that is not part of the current task.
   to construct the graph. A chat selection is one-shot, visibly marked, absent
   from draft text, and cleared after that send.
 - **Conversation cloud graph:** keep a separate Room snapshot per conversation.
-  Read transcript content only after an explicit Sync action, extract bounded
-  local nodes without a model/API request, and expose clickable/selectable nodes
-  in the chat graph route. The route can also switch to the independent global
-  `MEMORY.md` graph.
+  Read transcript content only after an explicit Sync action, load at most the
+  newest 400 graph-source rows from SQLite, extract bounded local concept nodes
+  without a model/API request, and report the older-row count. Expose
+  clickable/selectable nodes in the chat graph route. Render evidence-backed
+  topic/reference edges
+  with EXTRACTED versus INFERRED provenance; never replace the graph with a
+  chronological chain or connect every node to one decorative center point.
+  Keep a deterministic collision-aware layout with search and category filters.
+  The route can also switch to the independent global `MEMORY.md` graph.
   The input chip opens the route even while a run is active; syncing and applying
   selections are paused with a visible reason. Selected excerpts are one-shot
   and never enter the draft. Keep its touch target large and test the onClick
   callback.
+- **Chat action rail and statistics:** keep authorization, execution mode, graph,
+  and Skills controls in a wrapping labeled rail with at least 44 dp touch
+  targets. Keep attachment, context statistics, dictation, and send in a separate
+  utility row. Statistics popovers adapt to screen width, cap their height, and
+  scroll without losing the existing exact/K/M toggle or compact-context action.
 - **Generated app modules:** the one-click slimming workflow targets an installed
   app through an isolated conversation and attached APK reference. Generated
   LSPosed modules use `io.github.libxposed:api:102.0.0` and default to a

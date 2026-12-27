@@ -260,6 +260,56 @@ exist.
   exercised under LSPosed in this workspace; its target-app runtime remains
   unverified.
 
+## v4.1.22 chat statistics, action rail, and relationship graph checklist
+
+### Findings
+
+- The stats popup had grown to a fixed 328 dp maximum width and could contain
+  context, token/cache, compaction, subagent, performance, and compaction-action
+  rows without its own scroll viewport. On short or split windows, content could
+  extend beyond what the user could see.
+- Authorization, execution mode, reasoning, graph, and Skills were all children
+  of one non-scrolling `Row` beside attachment, stats, speech, and send. The
+  layout had no way to wrap those controls, and most labeled chips were only
+  30 dp high.
+- The conversation graph builder previously linked each adjacent message in
+  time order. The screen ignored those stored edges, drew every node to a
+  decorative center point, and added star/orbit decoration; the picture did not
+  show topic relationships. The Graphify review confirms the relevant pattern:
+  named concepts, actual edges, source/inferred labels, search, and filtering.
+
+- [ ] Statistics popovers use responsive screen width, a bounded viewport and
+  internal scrolling, with all detail rows and the compact-context action
+  reachable.
+- [ ] Chat action controls wrap into a labeled mode/graph/Skills rail with
+  minimum 44 dp touch targets; attachment, stats, dictation and send remain in
+  a separate utility row.
+- [ ] The conversation graph uses local topic extraction and real topic/entity
+  relationships. Explicit references/shared identifiers are tagged EXTRACTED;
+  keyword-similarity edges are tagged INFERRED. Chronological adjacency is not
+  used as a relationship.
+- [ ] Graph layout renders stored edges, separates category communities, avoids
+  overlapping nodes deterministically, and supports topic search/category
+  filters and relation details.
+- [ ] Graph codec v2 preserves v1 nodes but hides obsolete v1 sequential edges
+  until the user explicitly syncs; no transcript read or model/API request is
+  added on graph open.
+- [ ] Regression coverage includes responsive stats sizing, graph provenance,
+  legacy codec behavior, deterministic layout, search/filter, click/select and
+  source-context behavior.
+- [ ] GitHub Actions lint, tests, signed release build and formal publish pass;
+  verify the version/tag, signature, APK/ZIP assets and hashes.
+
+### Graphify reference review
+
+- The Graphify README describes an interactive node/edge graph with clickable
+  concepts, search/filter, grouped communities, and per-edge `EXTRACTED` versus
+  `INFERRED` provenance. Eta2 adopts those presentation and traceability ideas.
+- Eta2 keeps this graph local and bounded: it reads saved chat messages only
+  after explicit Sync, derives topics and relationships deterministically, and
+  makes no model or embedding request. The graph is conversation memory, not a
+  codebase AST index.
+
 ## v4.1.18 release evidence
 
 - Release tag: `v4.1.18-eta2` at commit `3b1f970bdb5dd61751d444010e7c044408c4bdf8`.

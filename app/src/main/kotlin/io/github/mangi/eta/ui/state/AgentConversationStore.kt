@@ -511,6 +511,22 @@ internal object AgentConversationStore {
             }
         }
 
+    suspend fun loadRecentMessagesWithCount(
+        context: Context,
+        conversationId: String,
+        limit: Int,
+    ): Pair<List<AgentChatMessageUi>, Int> = withContext(Dispatchers.IO) {
+        require(limit > 0)
+        val database = EtaDatabase.get(context.applicationContext)
+        database.withTransaction {
+            val dao = database.conversationDao()
+            val totalCount = dao.graphMessageCount(conversationId)
+            val recentMessages = dao.graphMessagesRecent(conversationId, limit)
+                .mapNotNull { it.toMessageOrNull() }
+            recentMessages to totalCount
+        }
+    }
+
     suspend fun searchConversationIds(
         context: Context,
         query: String,

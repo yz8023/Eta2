@@ -169,6 +169,26 @@ internal interface ConversationDao : ChunkedTextDao {
     suspend fun messagesPage(conversationId: String, limit: Int, offset: Int): List<ConversationMessageEntity> =
         messageRowsPage(conversationId, limit, offset).map { restoreMessage(it) }
 
+    @Query(
+        "SELECT * FROM conversation_messages WHERE conversation_id = :conversationId AND (" +
+            "type IN ('user', 'assistant') OR " +
+            "(type = 'tool' AND tool_status = 'Failed' AND trim(COALESCE(result_summary, '')) != '')" +
+            ") ORDER BY sort_index DESC LIMIT :limit",
+    )
+    suspend fun graphMessageRowsRecent(conversationId: String, limit: Int): List<ConversationMessageEntity>
+
+    @Transaction
+    suspend fun graphMessagesRecent(conversationId: String, limit: Int): List<ConversationMessageEntity> =
+        graphMessageRowsRecent(conversationId, limit).asReversed().map { restoreMessage(it) }
+
+    @Query(
+        "SELECT COUNT(*) FROM conversation_messages WHERE conversation_id = :conversationId AND (" +
+            "type IN ('user', 'assistant') OR " +
+            "(type = 'tool' AND tool_status = 'Failed' AND trim(COALESCE(result_summary, '')) != '')" +
+            ")",
+    )
+    suspend fun graphMessageCount(conversationId: String): Int
+
     @Query("SELECT * FROM conversation_messages WHERE conversation_id = :conversationId AND sort_index < :before " +
         "ORDER BY sort_index DESC LIMIT :limit")
     suspend fun messageRowsBefore(conversationId: String, before: Int, limit: Int): List<ConversationMessageEntity>

@@ -9,7 +9,7 @@ import org.junit.Test
 
 class ConversationKnowledgeGraphTest {
     @Test
-    fun syncBuildsConversationNodesAndSequentialLinksLocally() {
+    fun syncBuildsTopicNodesAndEvidenceTaggedRelationshipsLocally() {
         val graph = ConversationKnowledgeGraphBuilder.build(
             listOf(
                 source("m1", ConversationGraphSourceKind.USER, "帮我保留首页和我的，删除广告。", 0),
@@ -25,8 +25,31 @@ class ConversationKnowledgeGraphTest {
         assertEquals(ConversationKnowledgeCategory.CONCLUSION, graph.nodes[1].category)
         assertEquals(ConversationKnowledgeCategory.MEMORY, graph.nodes[2].category)
         assertEquals(ConversationKnowledgeCategory.EXPERIENCE, graph.nodes[3].category)
-        assertEquals(3, graph.edges.size)
+        assertEquals(2, graph.edges.size)
+        val homeRelation = graph.edges.single { "首页" in it.evidence }
+        assertEquals(ConversationKnowledgeEdgeProvenance.INFERRED, homeRelation.provenance)
+        assertEquals("主题相近", homeRelation.relation)
+        val dexKitRelation = graph.edges.single { "DexKit" in it.evidence }
+        assertEquals(ConversationKnowledgeEdgeProvenance.EXTRACTED, dexKitRelation.provenance)
+        assertEquals("共同提及", dexKitRelation.relation)
         assertEquals(123L, graph.syncedAtMillis)
+    }
+
+    @Test
+    fun explicitWikiReferenceBuildsDirectedExtractedRelationship() {
+        val graph = ConversationKnowledgeGraphBuilder.build(
+            listOf(
+                source("source", ConversationGraphSourceKind.USER, "这个需求引用 [[会话压缩]] 的结论。", 0),
+                source("target", ConversationGraphSourceKind.ASSISTANT, "会话压缩保留当前任务。", 1),
+            ),
+        )
+
+        val edge = graph.edges.single()
+        assertEquals("conversation/source", edge.fromId)
+        assertEquals("conversation/target", edge.toId)
+        assertEquals("显式引用", edge.relation)
+        assertEquals(ConversationKnowledgeEdgeProvenance.EXTRACTED, edge.provenance)
+        assertTrue(edge.directed)
     }
 
     @Test
@@ -71,6 +94,28 @@ class ConversationKnowledgeGraphTest {
     }
 
     @Test
+    fun graphExtractionBoundsConversationInputBeforeBuildingTheGraph() {
+        val messages = (0..ConversationKnowledgeGraphBuilder.MAX_SOURCE_MESSAGES).map { index ->
+            source("bounded-$index", ConversationGraphSourceKind.USER, "事项编号 $index", index)
+        }
+
+        val graph = ConversationKnowledgeGraphBuilder.build(messages)
+
+        assertEquals(ConversationKnowledgeGraphBuilder.MAX_SOURCE_MESSAGES, graph.sourceMessageCount)
+        assertEquals(1, graph.omittedSourceMessageCount)
+        assertEquals(ConversationKnowledgeGraphBuilder.MAX_NODES, graph.nodes.size)
+        assertEquals(
+            "bounded-${ConversationKnowledgeGraphBuilder.MAX_SOURCE_MESSAGES - ConversationKnowledgeGraphBuilder.MAX_NODES + 1}",
+            graph.nodes.first().messageId,
+        )
+        assertEquals("bounded-${ConversationKnowledgeGraphBuilder.MAX_SOURCE_MESSAGES}", graph.nodes.last().messageId)
+        assertEquals(
+            ConversationKnowledgeGraphBuilder.MAX_SOURCE_MESSAGES - ConversationKnowledgeGraphBuilder.MAX_NODES,
+            graph.omittedNodeCount,
+        )
+    }
+
+    @Test
     fun graphCodecRoundTripsAndRejectsCorruptOrOversizedData() {
         val graph = ConversationKnowledgeGraphBuilder.build(
             listOf(source("m1", ConversationGraphSourceKind.USER, "保留首页和我的。", 0)),
@@ -83,6 +128,20 @@ class ConversationKnowledgeGraphTest {
         assertEquals(graph, decoded)
         assertNull(ConversationKnowledgeGraphCodec.decode("{bad json"))
         assertNull(ConversationKnowledgeGraphCodec.decode("x".repeat(1_000_001)))
+    }
+
+    @Test
+    fun legacyV1GraphLoadsWithoutInventedSequentialEdgesAndRequiresRefresh() {
+        val legacy = """{"version":1,"sourceMessageCount":2,"nodes":[
+            {"id":"conversation/a","category":"requirement","title":"A","body":"A","messageId":"a","order":0},
+            {"id":"conversation/b","category":"conclusion","title":"B","body":"B","messageId":"b","order":1}
+        ],"edges":[{"fromId":"conversation/a","toId":"conversation/b"}]}"""
+
+        val decoded = ConversationKnowledgeGraphCodec.decode(legacy)
+
+        assertNotNull(decoded)
+        assertEquals(1, decoded!!.schemaVersion)
+        assertTrue(decoded.edges.isEmpty())
     }
 
     private fun source(

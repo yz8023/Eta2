@@ -41,7 +41,12 @@ import io.github.mangi.eta.R
 import io.github.mangi.eta.data.model.AppearanceSettings
 import io.github.mangi.eta.data.model.AppearanceThemeMode
 import io.github.mangi.eta.agent.memory.AgentKnowledgeGraph
+import io.github.mangi.eta.agent.memory.ConversationKnowledgeCategory
+import io.github.mangi.eta.agent.memory.ConversationKnowledgeEdge
+import io.github.mangi.eta.agent.memory.ConversationKnowledgeEdgeProvenance
+import io.github.mangi.eta.agent.memory.ConversationKnowledgeGraph
 import io.github.mangi.eta.agent.memory.ConversationKnowledgeGraphScope
+import io.github.mangi.eta.agent.memory.ConversationKnowledgeNode
 import io.github.mangi.eta.ui.screens.settings.AppearanceSettingsScreen
 import io.github.mangi.eta.ui.app.AgentAppTheme
 import io.github.mangi.eta.ui.components.chat.ChatMessageItem
@@ -166,6 +171,113 @@ class GlassComponentsTest {
 
             assertEquals(true, syncButton.config[SemanticsActions.OnClick].action?.invoke())
             assertEquals(ConversationKnowledgeGraphScope.CONVERSATION, syncedScope)
+        } finally {
+            recomposer.cancel()
+            scope.cancel()
+            ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS)
+            controller.pause().stop().destroy()
+            ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS)
+        }
+    }
+
+    @Test
+    fun conversationGraphShowsSearchAndLetsTheUserSelectARelatedNode() {
+        val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup().visible()
+        val activity = controller.get()
+        val frameClock = BroadcastFrameClock()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate + frameClock)
+        val recomposer = Recomposer(scope.coroutineContext)
+        val request = ConversationKnowledgeNode(
+            id = "conversation/request",
+            category = ConversationKnowledgeCategory.REQUIREMENT,
+            title = "保留拼多多首页入口",
+            body = "用户要求保留拼多多首页入口。",
+            messageId = "request",
+            order = 0,
+            topics = listOf("拼多多", "首页入口"),
+        )
+        val outcome = ConversationKnowledgeNode(
+            id = "conversation/outcome",
+            category = ConversationKnowledgeCategory.CONCLUSION,
+            title = "首页入口已保留",
+            body = "已验证首页入口仍可点击。",
+            messageId = "outcome",
+            order = 1,
+            topics = listOf("首页入口", "已验证"),
+        )
+        val graph = ConversationKnowledgeGraph(
+            nodes = listOf(request, outcome),
+            edges = listOf(
+                ConversationKnowledgeEdge(
+                    fromId = request.id,
+                    toId = outcome.id,
+                    relation = "主题相近",
+                    evidence = listOf("首页入口"),
+                    provenance = ConversationKnowledgeEdgeProvenance.INFERRED,
+                ),
+            ),
+            sourceMessageCount = 2,
+        )
+        val searchLabel = activity.getString(R.string.conversation_graph_search)
+        val allFilterLabel = activity.getString(R.string.conversation_graph_filter_all)
+        val applyLabel = activity.getString(R.string.conversation_graph_use_selected, 1)
+        var appliedIds: List<String> = emptyList()
+        var appliedContext = ""
+
+        try {
+            mount(activity, scope, recomposer) {
+                AgentAppTheme(appearance = AppearanceSettings(), provideGlassHost = true) {
+                    ConversationKnowledgeGraphScreen(
+                        conversationId = "conversation-graph",
+                        state = ConversationKnowledgeGraphUiState(
+                            conversationId = "conversation-graph",
+                            graph = graph,
+                        ),
+                        longTermMemoryGraph = AgentKnowledgeGraph(),
+                        selectedNodeIds = emptyList(),
+                        syncEnabled = true,
+                        selectionEnabled = true,
+                        onBack = {},
+                        onSync = {},
+                        onUseSelection = { _, ids, _, context ->
+                            appliedIds = ids
+                            appliedContext = context
+                        },
+                    )
+                }
+            }
+            pumpFrames(activity, frameClock)
+            val semanticsNodes = collectSemanticsNodes(activity.window.decorView)
+            assertTrue(
+                semanticsNodes.any { node ->
+                    node.config.getOrNull(SemanticsProperties.ContentDescription)
+                        .orEmpty()
+                        .any { it == searchLabel }
+                },
+            )
+            val allFilter = semanticsNodes.first { node ->
+                node.config.contains(SemanticsActions.OnClick) &&
+                    node.config.getOrNull(SemanticsProperties.ContentDescription)
+                        .orEmpty()
+                        .any { it == allFilterLabel }
+            }
+            assertEquals(true, allFilter.config[SemanticsActions.OnClick].action?.invoke())
+            val requestNode = semanticsNodes.first { node ->
+                node.config.contains(SemanticsActions.OnClick) &&
+                    node.config.getOrNull(SemanticsProperties.ContentDescription)
+                        .orEmpty()
+                        .any { it.contains(request.title) }
+            }
+            assertEquals(true, requestNode.config[SemanticsActions.OnClick].action?.invoke())
+            pumpFrames(activity, frameClock)
+            val apply = collectSemanticsNodes(activity.window.decorView).first { node ->
+                node.config.getOrNull(SemanticsProperties.Text)
+                    .orEmpty()
+                    .any { it.text == applyLabel }
+            }
+            assertEquals(true, apply.config[SemanticsActions.OnClick].action?.invoke())
+            assertEquals(listOf(request.id), appliedIds)
+            assertTrue(appliedContext.contains(request.body))
         } finally {
             recomposer.cancel()
             scope.cancel()

@@ -17,6 +17,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
@@ -82,6 +84,21 @@ import io.github.mangi.eta.ui.components.currentGlassOverlayBackdrop
 import io.github.mangi.eta.ui.components.label
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+
+internal data class StatsPopoverWidthBounds(
+    val minWidthDp: Int,
+    val maxWidthDp: Int,
+)
+
+internal fun statsPopoverWidthBounds(screenWidthDp: Int): StatsPopoverWidthBounds {
+    val maxWidth = (screenWidthDp - 24).coerceAtLeast(160).coerceAtMost(304)
+    return StatsPopoverWidthBounds(
+        minWidthDp = minOf(248, maxWidth),
+        maxWidthDp = maxWidth,
+    )
+}
+
+private val MaxStatsPopoverHeight = 440.dp
 
 /**
  * 单轮回答底部的轻量性能统计胶囊：
@@ -246,6 +263,8 @@ internal fun ContextUsageStatsPopoverPopup(
     onMeasured: ((Size) -> Unit)? = null,
 ) {
     val stats = usage.sessionStats
+    val widthBounds = statsPopoverWidthBounds(LocalConfiguration.current.screenWidthDp)
+    val boundedMaxHeight = maxHeight.coerceAtMost(MaxStatsPopoverHeight)
     var compactTokenDisplay by rememberSaveable { mutableStateOf(false) }
     val locale = LocalConfiguration.current.locales[0]
     val formatTokenCount: (Long) -> String = { tokens ->
@@ -276,7 +295,12 @@ internal fun ContextUsageStatsPopoverPopup(
     // GlassTransformPopup 内部 GlassPopupColumn 仅采样前 8 个直接子节点的固有高度；
     // 整张统计卡包成单一 Column，避免末尾「压缩上下文」按钮落到第 9 个子节点而被漏算裁切。
     val body: @Composable ColumnScope.() -> Unit = {
-        Column(modifier = Modifier.fillMaxWidth()) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .heightIn(max = boundedMaxHeight)
+                .verticalScroll(rememberScrollState()),
+        ) {
             StatsSectionHeader(
                 icon = ChatActionIcons.Database,
                 title = stringResource(if (stats.hasTokenUsage) R.string.stats_token_usage else R.string.ui_contextual_usage_d12810),
@@ -483,12 +507,12 @@ internal fun ContextUsageStatsPopoverPopup(
                 backdrop = overlayBackdrop,
                 gap = gap,
                 sizing = GlassPopupSizing(
-                    minWidth = 256.dp,
-                    maxWidth = 328.dp,
-                    maxHeight = maxHeight,
+                    minWidth = widthBounds.minWidthDp.dp,
+                    maxWidth = widthBounds.maxWidthDp.dp,
+                    maxHeight = boundedMaxHeight,
                 ),
                 horizontalAlignment = Alignment.CenterHorizontally,
-                contentPadding = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
                 onMeasured = onMeasured,
                 anchorContent = anchorContent,
                 content = body,
@@ -505,6 +529,7 @@ internal fun ChatStatsPopoverPopup(
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val density = LocalDensity.current
+    val widthBounds = statsPopoverWidthBounds(LocalConfiguration.current.screenWidthDp)
     val positionProvider = remember(density) { StatsPopoverPositionProvider(density) }
 
     Popup(
@@ -513,7 +538,10 @@ internal fun ChatStatsPopoverPopup(
         properties = PopupProperties(focusable = true),
     ) {
         val cardModifier = Modifier
-            .widthIn(min = 256.dp, max = 328.dp)
+            .widthIn(
+                min = widthBounds.minWidthDp.dp,
+                max = widthBounds.maxWidthDp.dp,
+            )
             .dropShadow(
                 shape = RoundedCornerShape(18.dp),
                 shadow = Shadow(radius = 16.dp, color = Color.Black, alpha = 0.12f),
@@ -529,7 +557,10 @@ internal fun ChatStatsPopoverPopup(
             )
 
         Column(
-            modifier = cardModifier.padding(horizontal = 16.dp, vertical = 14.dp),
+            modifier = cardModifier
+                .heightIn(max = MaxStatsPopoverHeight)
+                .verticalScroll(rememberScrollState())
+                .padding(horizontal = 12.dp, vertical = 10.dp),
             content = content,
         )
     }

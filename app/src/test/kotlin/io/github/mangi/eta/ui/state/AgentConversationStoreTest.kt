@@ -370,6 +370,64 @@ class AgentConversationStoreTest {
     }
 
     @Test
+    fun recentMessageWindowLoadsOnlyTheTailAndPreservesTheTotalCount() = runBlocking {
+        val dao = EtaDatabase.get(context).conversationDao()
+        dao.insertConversations(
+            listOf(ConversationEntity("graph-window", "云图", false, createdAt = 1L, updatedAt = 2L)),
+        )
+        dao.insertMessages(
+            (0 until 10).map { index ->
+                ConversationMessageEntity(
+                    id = "graph-message-$index",
+                    conversationId = "graph-window",
+                    sortIndex = index,
+                    type = "user",
+                    content = "message-$index",
+                )
+            } + listOf(
+                ConversationMessageEntity(
+                    id = "graph-tool-success",
+                    conversationId = "graph-window",
+                    sortIndex = 10,
+                    type = "tool",
+                    content = "",
+                    toolName = "read_file",
+                    toolStatus = "Success",
+                    resultSummary = "success is not a failure memory",
+                ),
+                ConversationMessageEntity(
+                    id = "graph-tool-failed",
+                    conversationId = "graph-window",
+                    sortIndex = 11,
+                    type = "tool",
+                    content = "",
+                    toolName = "read_file",
+                    toolStatus = "Failed",
+                    resultSummary = "failure is a useful memory",
+                ),
+            ),
+        )
+
+        val (messages, totalCount) = AgentConversationStore.loadRecentMessagesWithCount(
+            context = context,
+            conversationId = "graph-window",
+            limit = 3,
+        )
+
+        assertEquals(11, totalCount)
+        assertEquals(
+            listOf("message-8", "message-9", "failure is a useful memory"),
+            messages.map {
+                when (it) {
+                    is UserMessageUi -> it.content
+                    is ToolActivityMessageUi -> it.resultSummary.orEmpty()
+                    else -> error("Unexpected graph source message: $it")
+                }
+            },
+        )
+    }
+
+    @Test
     fun unloadedCharacterKeepsItsIdentityWithoutRetainingTheCard() = runBlocking {
         val base = AgentChatHomeUiState(messages = emptyList(), input = "", isStreaming = false, thinkingEnabled = false)
         val role = base.copy(roleplay = RoleplayBinding(

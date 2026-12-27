@@ -9,6 +9,7 @@ import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.widthIn
 import androidx.compose.foundation.shape.CircleShape
@@ -40,7 +41,12 @@ import io.github.mangi.eta.config.AgentGoalStatus
 import io.github.mangi.eta.ui.components.DialogActions
 import io.github.mangi.eta.ui.components.TopLayer
 import io.github.mangi.eta.ui.components.currentGlassOverlayBackdrop
+import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.Bookmark
+import top.yukonga.miuix.kmp.icon.symbol.Notes
+import top.yukonga.miuix.kmp.icon.symbol.Play
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassPopupItem
 import top.yukonga.miuix.kmp.glass.GlassPopupSizing
@@ -48,6 +54,7 @@ import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.glass.GlassTransformPopup
 import top.yukonga.miuix.kmp.glass.glassPopupAnchor
 import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -61,6 +68,7 @@ internal fun AgentCollaborationModeChip(
     onModeChange: (AgentCollaborationMode) -> Unit,
     onEditGoal: () -> Unit,
     onCompleteGoal: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     var showPopup by remember { mutableStateOf(false) }
     var chipTopPx by remember { mutableFloatStateOf(0f) }
@@ -91,24 +99,41 @@ internal fun AgentCollaborationModeChip(
     }
     val label = stringResource(mode.labelResource())
     val accessibilityLabel = stringResource(R.string.chat_collaboration_mode_accessibility, label)
+    val modeIcon = when (mode) {
+        AgentCollaborationMode.DEFAULT -> MiuixIcons.Symbol.Play
+        AgentCollaborationMode.PLAN -> MiuixIcons.Symbol.Notes
+        AgentCollaborationMode.GOAL -> MiuixIcons.Symbol.Bookmark
+    }
     val chipContent: @Composable () -> Unit = {
-        Text(
-            text = label,
-            style = MiuixTheme.textStyles.footnote1.copy(fontSize = 12.5.sp, lineHeight = 16.sp),
-            color = contentColor,
-            maxLines = 1,
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(
+                painter = rememberSymbolPainter(modeIcon),
+                contentDescription = null,
+                modifier = Modifier.size(16.dp),
+                tint = contentColor,
+            )
+            Text(
+                text = label,
+                style = MiuixTheme.textStyles.footnote1.copy(fontSize = 12.5.sp, lineHeight = 16.sp),
+                color = contentColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
+        modifier = modifier
             .glassPopupAnchor(anchor = popupAnchor, cornerRadius = 15.dp)
             .onGloballyPositioned {
                 val bounds = it.boundsInWindow()
                 chipTopPx = bounds.top
                 chipBottomPx = bounds.bottom
             }
-            .heightIn(min = 30.dp)
+            .heightIn(min = 48.dp)
             .clip(CircleShape)
             .background(backgroundColor, CircleShape)
             .clickable(
@@ -117,7 +142,7 @@ internal fun AgentCollaborationModeChip(
                 onClick = { showPopup = true },
             )
             .semantics { contentDescription = accessibilityLabel }
-            .padding(horizontal = 9.dp, vertical = 5.dp),
+            .padding(horizontal = 12.dp, vertical = 7.dp),
     ) {
         chipContent()
     }
@@ -134,10 +159,10 @@ internal fun AgentCollaborationModeChip(
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
-                        .heightIn(min = 30.dp)
+                        .heightIn(min = 48.dp)
                         .clip(CircleShape)
                         .background(backgroundColor, CircleShape)
-                        .padding(horizontal = 9.dp, vertical = 5.dp),
+                        .padding(horizontal = 12.dp, vertical = 7.dp),
                 ) {
                     chipContent()
                 }

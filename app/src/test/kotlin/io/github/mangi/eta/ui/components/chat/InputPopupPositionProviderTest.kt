@@ -10,6 +10,13 @@ import top.yukonga.miuix.kmp.basic.PopupPositionProvider
 
 class InputPopupPositionProviderTest {
     @Test
+    fun statsPopoverWidthAdaptsToTheAvailableScreenWidth() {
+        assertEquals(StatsPopoverWidthBounds(minWidthDp = 248, maxWidthDp = 304), statsPopoverWidthBounds(360))
+        assertEquals(StatsPopoverWidthBounds(minWidthDp = 248, maxWidthDp = 256), statsPopoverWidthBounds(280))
+        assertEquals(StatsPopoverWidthBounds(minWidthDp = 196, maxWidthDp = 196), statsPopoverWidthBounds(220))
+    }
+
+    @Test
     fun calculatePosition_alignsToWindowEndAboveInputContainer() {
         val result = InputPopupPositionProvider(
             inputContainerTopPx = 1_800,

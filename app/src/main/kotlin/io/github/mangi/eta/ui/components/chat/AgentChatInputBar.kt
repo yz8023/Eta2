@@ -26,6 +26,8 @@ import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.ExperimentalLayoutApi
+import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -113,7 +115,9 @@ import top.yukonga.miuix.kmp.glass.glassPress
 import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Close1
-import top.yukonga.miuix.kmp.icon.symbol.Compress
+import top.yukonga.miuix.kmp.icon.symbol.Layers
+import top.yukonga.miuix.kmp.icon.symbol.Play
+import top.yukonga.miuix.kmp.icon.symbol.Security2
 import top.yukonga.miuix.kmp.icon.symbol.Search
 import top.yukonga.miuix.kmp.icon.symbol.Send
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
@@ -142,9 +146,9 @@ private val SendIconSize = 16.dp
 private val StopIconSize = 13.dp
 
 /**
- * Agent 输入器始终保持同一空间结构，聚焦、输入和执行过程只改变状态，不搬动操作入口。
+ * 模式/云图/技能入口独立成可换行操作栏；附件、统计、听写与发送保持紧凑工具栏。
  */
-@OptIn(ExperimentalFoundationApi::class)
+@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
 @Composable
 internal fun AgentChatInputBar(
     input: String,
@@ -540,10 +544,70 @@ internal fun AgentChatInputBar(
                     )
                 }
 
-                Row(
+                Column(
                     modifier = Modifier.fillMaxWidth(),
-                    verticalAlignment = Alignment.CenterVertically,
+                    verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
+                    if (!isEditingMessage) {
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            AuthorizationModeChip(
+                                mode = authorizationMode,
+                                glassBackdrop = glassBackdrop,
+                                inputContainerTopPx = inputContainerTopPx,
+                                onModeChange = onAuthorizationModeChange,
+                            )
+                            AgentCollaborationModeChip(
+                                mode = collaborationMode,
+                                goalObjective = goalObjective,
+                                goalStatus = goalStatus,
+                                enabled = !isStreaming,
+                                glassBackdrop = glassBackdrop,
+                                inputContainerTopPx = inputContainerTopPx,
+                                onModeChange = onCollaborationModeChange,
+                                onEditGoal = { showGoalEditor = true },
+                                onCompleteGoal = onGoalComplete,
+                            )
+                            if (availableReasoningEfforts.isNotEmpty()) {
+                                ThinkingEffortChip(
+                                    effort = reasoningEffort,
+                                    options = availableReasoningEfforts,
+                                    enabled = !isStreaming,
+                                    glassBackdrop = glassBackdrop,
+                                    inputContainerTopPx = inputContainerTopPx,
+                                    onEffortChange = onReasoningEffortChange,
+                                )
+                            }
+                        }
+                        FlowRow(
+                            modifier = Modifier.fillMaxWidth(),
+                            horizontalArrangement = Arrangement.spacedBy(6.dp),
+                            verticalArrangement = Arrangement.spacedBy(6.dp),
+                        ) {
+                            ConversationKnowledgeGraphChip(
+                                selectedNodeCount = selectedKnowledgeMemoryTitles.size,
+                                enabled = true,
+                                onClick = onOpenConversationGraph,
+                            )
+                            SkillPickerChip(
+                                skills = availableSkills,
+                                selectedSkillIds = selectedSkillIds,
+                                enabled = !isStreaming,
+                                glassBackdrop = glassBackdrop,
+                                inputContainerTopPx = inputContainerTopPx,
+                                onApply = onApplySkillSelection,
+                                onOpenSkills = onOpenSkills,
+                            )
+                        }
+                    }
+
+                    Row(
+                        modifier = Modifier.fillMaxWidth(),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
                         if (isEditingMessage) {
                             IconButton(
                                 onClick = onCancelMessageEdit,
@@ -567,62 +631,7 @@ internal fun AgentChatInputBar(
                                 onAttachFilePath = onAttachFilePath,
                                 onAttachApp = onAttachApp,
                             )
-
-                            Spacer(modifier = Modifier.width(2.dp))
-
-                            AuthorizationModeChip(
-                                mode = authorizationMode,
-                                glassBackdrop = glassBackdrop,
-                                inputContainerTopPx = inputContainerTopPx,
-                                onModeChange = onAuthorizationModeChange,
-                            )
-
-                            Spacer(modifier = Modifier.width(2.dp))
-
-                            AgentCollaborationModeChip(
-                                mode = collaborationMode,
-                                goalObjective = goalObjective,
-                                goalStatus = goalStatus,
-                                enabled = !isStreaming && !isEditingMessage,
-                                glassBackdrop = glassBackdrop,
-                                inputContainerTopPx = inputContainerTopPx,
-                                onModeChange = onCollaborationModeChange,
-                                onEditGoal = { showGoalEditor = true },
-                                onCompleteGoal = onGoalComplete,
-                            )
-
-                            Spacer(modifier = Modifier.width(2.dp))
-
-                            if (availableReasoningEfforts.isNotEmpty()) {
-                                ThinkingEffortChip(
-                                    effort = reasoningEffort,
-                                    options = availableReasoningEfforts,
-                                    enabled = !isStreaming,
-                                    glassBackdrop = glassBackdrop,
-                                    inputContainerTopPx = inputContainerTopPx,
-                                    onEffortChange = onReasoningEffortChange,
-                                )
-                            }
-
-                            Spacer(modifier = Modifier.width(2.dp))
-                            ConversationKnowledgeGraphChip(
-                                selectedNodeCount = selectedKnowledgeMemoryTitles.size,
-                                enabled = !isEditingMessage,
-                                onClick = onOpenConversationGraph,
-                            )
-
-                            Spacer(modifier = Modifier.width(2.dp))
-                            SkillPickerChip(
-                                skills = availableSkills,
-                                selectedSkillIds = selectedSkillIds,
-                                enabled = !isStreaming && !isEditingMessage,
-                                glassBackdrop = glassBackdrop,
-                                inputContainerTopPx = inputContainerTopPx,
-                                onApply = onApplySkillSelection,
-                                onOpenSkills = onOpenSkills,
-                            )
                         }
-
                         Spacer(modifier = Modifier.weight(1f))
 
                         if (showContextUsage && contextUsage.contextTokens != null) {
@@ -770,7 +779,7 @@ internal fun AgentChatInputBar(
                                 }
                             }
                         }
-                }
+                    }
             }
         }
         AgentGoalEditorDialog(
@@ -799,6 +808,7 @@ private fun SkillPickerChip(
     inputContainerTopPx: Float,
     onApply: (List<String>) -> Unit,
     onOpenSkills: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     var showPopup by remember { mutableStateOf(false) }
     var pendingSkillIds by remember(selectedSkillIds) {
@@ -841,7 +851,7 @@ private fun SkillPickerChip(
     val chipContent: @Composable () -> Unit = {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Icon(
-                painter = rememberSymbolPainter(MiuixIcons.Symbol.Compress),
+                painter = rememberSymbolPainter(MiuixIcons.Symbol.Layers),
                 contentDescription = null,
                 modifier = Modifier.size(14.dp),
                 tint = contentColor,
@@ -866,7 +876,7 @@ private fun SkillPickerChip(
         if (showPopup) pendingSkillIds = selectedSkillIds.toSet()
     }
     val selectableSkills = remember(skills) { skills.filter { it.enabled && it.installed } }
-    Box {
+    Box(modifier = modifier) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
@@ -876,12 +886,12 @@ private fun SkillPickerChip(
                     chipTopPx = bounds.top
                     chipBottomPx = bounds.bottom
                 }
-                .heightIn(min = 30.dp)
+                .heightIn(min = 48.dp)
                 .clip(CircleShape)
                 .background(bgColor, CircleShape)
                 .border(0.5.dp, borderColor, CircleShape)
                 .clickable(enabled = enabled, role = Role.Button) { showPopup = true }
-                .padding(horizontal = 10.dp, vertical = 5.dp),
+                .padding(horizontal = 12.dp, vertical = 7.dp),
         ) {
             chipContent()
         }
@@ -899,11 +909,11 @@ private fun SkillPickerChip(
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
-                            .heightIn(min = 30.dp)
+                            .heightIn(min = 48.dp)
                             .clip(CircleShape)
                             .background(bgColor, CircleShape)
                             .border(0.5.dp, borderColor, CircleShape)
-                            .padding(horizontal = 10.dp, vertical = 5.dp),
+                            .padding(horizontal = 12.dp, vertical = 7.dp),
                     ) {
                         chipContent()
                     }
@@ -1115,6 +1125,7 @@ private fun AuthorizationModeChip(
     glassBackdrop: Backdrop?,
     inputContainerTopPx: Float,
     onModeChange: (AgentAuthorizationMode) -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     var showPopup by remember { mutableStateOf(false) }
     var chipTopPx by remember { mutableFloatStateOf(0f) }
@@ -1153,18 +1164,30 @@ private fun AuthorizationModeChip(
         modeLabel,
     )
     val chipContent: @Composable () -> Unit = {
-        Text(
-            text = modeLabel,
-            style = MiuixTheme.textStyles.footnote1.copy(
-                fontSize = 12.5.sp,
-                lineHeight = 16.sp,
-                fontWeight = FontWeight.Medium,
-            ),
-            color = contentColor,
-            maxLines = 1,
-        )
+        Row(
+            verticalAlignment = Alignment.CenterVertically,
+            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        ) {
+            Icon(
+                painter = rememberSymbolPainter(MiuixIcons.Symbol.Security2),
+                contentDescription = null,
+                modifier = Modifier.size(16.dp),
+                tint = contentColor,
+            )
+            Text(
+                text = modeLabel,
+                style = MiuixTheme.textStyles.footnote1.copy(
+                    fontSize = 12.5.sp,
+                    lineHeight = 16.sp,
+                    fontWeight = FontWeight.Medium,
+                ),
+                color = contentColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
-    Box {
+    Box(modifier = modifier) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier
@@ -1174,7 +1197,7 @@ private fun AuthorizationModeChip(
                     chipTopPx = bounds.top
                     chipBottomPx = bounds.bottom
                 }
-                .heightIn(min = 30.dp)
+                .heightIn(min = 48.dp)
                 .clip(CircleShape)
                 .background(backgroundColor, CircleShape)
                 .border(0.5.dp, borderColor, CircleShape)
@@ -1185,7 +1208,7 @@ private fun AuthorizationModeChip(
                 .semantics {
                     contentDescription = accessibilityLabel
                 }
-                .padding(horizontal = 9.dp, vertical = 5.dp),
+                .padding(horizontal = 12.dp, vertical = 7.dp),
         ) {
             chipContent()
         }
@@ -1203,11 +1226,11 @@ private fun AuthorizationModeChip(
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
-                            .heightIn(min = 30.dp)
+                            .heightIn(min = 48.dp)
                             .clip(CircleShape)
                             .background(backgroundColor, CircleShape)
                             .border(0.5.dp, borderColor, CircleShape)
-                            .padding(horizontal = 9.dp, vertical = 5.dp),
+                            .padding(horizontal = 12.dp, vertical = 7.dp),
                     ) {
                         chipContent()
                     }
@@ -1361,7 +1384,7 @@ private fun ThinkingEffortChip(
                         Modifier
                     },
                 )
-                .heightIn(min = 30.dp)
+                .heightIn(min = 48.dp)
                 .clip(CircleShape)
                 .background(bgColor, CircleShape)
                 .border(0.5.dp, borderColor, CircleShape)
@@ -1383,7 +1406,7 @@ private fun ThinkingEffortChip(
                 .semantics {
                     contentDescription = accessibilityLabel
                 }
-                .padding(horizontal = 10.dp, vertical = 5.dp),
+                .padding(horizontal = 12.dp, vertical = 7.dp),
         ) {
             chipContent()
         }
@@ -1402,11 +1425,11 @@ private fun ThinkingEffortChip(
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
-                                .heightIn(min = 30.dp)
+                                .heightIn(min = 48.dp)
                                 .clip(CircleShape)
                                 .background(bgColor, CircleShape)
                                 .border(0.5.dp, borderColor, CircleShape)
-                                .padding(horizontal = 10.dp, vertical = 5.dp),
+                                .padding(horizontal = 12.dp, vertical = 7.dp),
                         ) {
                             chipContent()
                         }

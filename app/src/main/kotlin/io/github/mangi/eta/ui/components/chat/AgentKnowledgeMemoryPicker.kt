@@ -2,10 +2,12 @@ package io.github.mangi.eta.ui.components.chat
 
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
@@ -20,8 +22,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.mangi.eta.R
+import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.basic.TextButton
+import top.yukonga.miuix.kmp.icon.MiuixIcons
+import top.yukonga.miuix.kmp.icon.symbol.MoreConnections
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
@@ -29,6 +35,7 @@ internal fun ConversationKnowledgeGraphChip(
     selectedNodeCount: Int,
     enabled: Boolean,
     onClick: () -> Unit,
+    modifier: Modifier = Modifier,
 ) {
     val colors = MiuixTheme.colorScheme
     val isDark = colors.surface.luminance() < 0.5f
@@ -39,7 +46,8 @@ internal fun ConversationKnowledgeGraphChip(
     }
     Row(
         verticalAlignment = Alignment.CenterVertically,
-        modifier = Modifier
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = modifier
             .heightIn(min = 48.dp)
             .clip(CircleShape)
             .background(
@@ -54,11 +62,18 @@ internal fun ConversationKnowledgeGraphChip(
             .semantics { contentDescription = label }
             .padding(horizontal = 12.dp, vertical = 8.dp),
     ) {
+        Icon(
+            painter = rememberSymbolPainter(MiuixIcons.Symbol.MoreConnections),
+            contentDescription = null,
+            modifier = Modifier.size(16.dp),
+            tint = if (selectedNodeCount <= 0) colors.onSurface.copy(alpha = 0.72f) else colors.primary,
+        )
         Text(
             text = label,
             style = MiuixTheme.textStyles.footnote1.copy(fontSize = 12.5.sp),
             color = if (selectedNodeCount <= 0) colors.onSurface.copy(alpha = 0.68f) else colors.primary,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
         )
     }
 }
