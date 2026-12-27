@@ -230,6 +230,27 @@ class ConversationMarkdownExporterTest {
     }
 
     @Test
+    fun archiveEntryNamesAreSafeAndUniqueForRepeatedTitles() {
+        val first = ConversationMarkdownExporter.archiveEntryName(
+            title = "同名/续聊",
+            fallback = "Conversation",
+            conversationId = "conv-12345678",
+            ordinal = 1,
+        )
+        val second = ConversationMarkdownExporter.archiveEntryName(
+            title = "同名/续聊",
+            fallback = "Conversation",
+            conversationId = "conv-87654321",
+            ordinal = 2,
+        )
+
+        assertFalse(first.contains('/'))
+        assertTrue(first.endsWith("12345678.md"))
+        assertTrue(second.endsWith("87654321.md"))
+        assertFalse(first == second)
+    }
+
+    @Test
     fun exportFormatsFileActivityPayloadAsReadableDiffInsteadOfRawJson() {
         val payload = FileActivityPayload(
             tool = "edit_file",

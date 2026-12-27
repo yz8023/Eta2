@@ -6,6 +6,8 @@ import android.util.JsonToken
 import androidx.room.withTransaction
 import io.github.mangi.eta.agent.model.AgentConversationCodec
 import io.github.mangi.eta.agent.model.provider.AgentModelClient
+import io.github.mangi.eta.config.AgentCollaborationMode
+import io.github.mangi.eta.config.AgentGoalStatus
 import io.github.mangi.eta.agent.roleplay.RoleplayBinding
 import io.github.mangi.eta.agent.roleplay.RoleplayMessageState
 import io.github.mangi.eta.agent.runtime.AgentTokenUsage
@@ -151,6 +153,10 @@ internal object AgentConversationStore {
                                     modelId = state.modelId,
                                     isPinned = state.isPinned,
                                     projectId = state.projectId,
+                                    collaborationMode = state.collaborationMode.wireValue,
+                                    goalObjective = state.goalObjective,
+                                    goalCheckpoint = state.goalCheckpoint,
+                                    goalStatus = state.goalStatus.wireValue,
                                 )
                                 phase = "write_metadata"
                                 dao.insertConversations(listOf(row))
@@ -256,6 +262,10 @@ internal object AgentConversationStore {
                 }),
                 input = "", isStreaming = false, thinkingEnabled = effort.enablesReasoning,
                 reasoningEffort = effort, modelId = conversation.modelId, isConversationLoaded = false,
+                collaborationMode = AgentCollaborationMode.fromWireValue(conversation.collaborationMode),
+                goalObjective = conversation.goalObjective,
+                goalCheckpoint = conversation.goalCheckpoint,
+                goalStatus = AgentGoalStatus.fromWireValue(conversation.goalStatus),
                 conversationCharacterId = character?.id,
                 conversationCharacterName = character?.name, conversationCharacterAvatarPath = character?.avatarPath,
             )
@@ -322,6 +332,10 @@ internal object AgentConversationStore {
                 thinkingEnabled = conversation.reasoningEffortValue.enablesReasoning,
                 reasoningEffort = conversation.reasoningEffortValue,
                 modelId = conversation.modelId,
+                collaborationMode = AgentCollaborationMode.fromWireValue(conversation.collaborationMode),
+                goalObjective = conversation.goalObjective,
+                goalCheckpoint = conversation.goalCheckpoint,
+                goalStatus = AgentGoalStatus.fromWireValue(conversation.goalStatus),
                 messageStartIndex = page.startIndex,
                 hasEarlierMessages = page.hasEarlierMessages,
                 earlierStatsPrefix = page.earlierStatsPrefix,

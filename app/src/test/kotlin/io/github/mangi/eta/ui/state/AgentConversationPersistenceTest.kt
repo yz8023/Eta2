@@ -7,6 +7,8 @@ import io.github.mangi.eta.agent.roleplay.RoleplayBinding
 import io.github.mangi.eta.agent.roleplay.RoleplayMessageLink
 import io.github.mangi.eta.agent.roleplay.RoleplayMessageState
 import io.github.mangi.eta.agent.roleplay.RoleplayReplyRevision
+import io.github.mangi.eta.config.AgentCollaborationMode
+import io.github.mangi.eta.config.AgentGoalStatus
 import io.github.mangi.eta.data.db.EtaDatabase
 import io.github.mangi.eta.ui.model.AgentChatHomeUiState
 import io.github.mangi.eta.ui.model.AgentMessageUi
@@ -48,6 +50,24 @@ class AgentConversationPersistenceTest {
         assertEquals(sources, restored.sources)
         val unloaded = AgentConversationStore.unloadConversation(conversation)
         assertTrue((unloaded.messages.single() as AgentMessageUi).sources.isEmpty())
+    }
+
+    @Test
+    fun collaborationModeAndGoalCheckpointPersistAcrossConversationReload() = runBlocking {
+        val original = state("goal").copy(
+            collaborationMode = AgentCollaborationMode.GOAL,
+            goalObjective = "修复新建续聊并发布可安装版本",
+            goalCheckpoint = "续聊已在原生会话中创建",
+            goalStatus = AgentGoalStatus.ACTIVE,
+        )
+        AgentConversationPersistence().save(context, snapshot(mapOf("goal" to original)))
+
+        val restored = requireNotNull(AgentConversationStore.loadConversation(context, "goal"))
+
+        assertEquals(AgentCollaborationMode.GOAL, restored.collaborationMode)
+        assertEquals("修复新建续聊并发布可安装版本", restored.goalObjective)
+        assertEquals("续聊已在原生会话中创建", restored.goalCheckpoint)
+        assertEquals(AgentGoalStatus.ACTIVE, restored.goalStatus)
     }
 
     @Test

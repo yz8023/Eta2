@@ -9,6 +9,8 @@ import io.github.mangi.eta.agent.skill.SkillContext
 import io.github.mangi.eta.agent.skill.SkillIndexEntry
 import io.github.mangi.eta.agent.terminal.TerminalEnvironment
 import io.github.mangi.eta.agent.terminal.TerminalExecutionContext
+import io.github.mangi.eta.config.AgentCollaborationMode
+import io.github.mangi.eta.config.AgentGoalStatus
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertThrows
@@ -21,6 +23,45 @@ class AgentPromptBuilderTest {
         assertTrue(AgentPromptBuilder.GUI_OPERATION_GUIDE.contains("创建独立任务"))
         assertTrue(AgentPromptBuilder.GUI_OPERATION_GUIDE.contains("不能复用或抽走主屏任务"))
         assertFalse(AgentPromptBuilder.GUI_OPERATION_GUIDE.contains("复用现有窗口"))
+    }
+
+    @Test
+    fun planModeExplainsItsReadOnlyScopeAndDecisionCompleteOutput() {
+        val prompt = AgentPromptBuilder.buildSystemMessages(
+            config = modelConfig("", terminalTools = true, browserTools = true)
+                .copy(collaborationMode = AgentCollaborationMode.PLAN.wireValue),
+            skillContext = SkillContext.EMPTY,
+            memoryContext = AgentMemoryContext.DISABLED,
+            rootAvailable = true,
+            visibleToolNames = setOf("read_file", "web_search"),
+        ).systemContents().joinToString("\n")
+
+        assertTrue(prompt.contains("只读计划回合"))
+        assertTrue(prompt.contains("Runtime 已在工具目录层禁用写入"))
+        assertTrue(prompt.contains("验证标准"))
+        assertTrue(prompt.contains("不要把计划说成已执行"))
+    }
+
+    @Test
+    fun goalModeCarriesThePersistentUserGoalAsQuotedTaskData() {
+        val objective = "修复会话续聊，并保留原要求"
+        val prompt = AgentPromptBuilder.buildSystemMessages(
+            config = modelConfig("", terminalTools = true, browserTools = false)
+                .copy(
+                    collaborationMode = AgentCollaborationMode.GOAL.wireValue,
+                    goalObjective = objective,
+                    goalCheckpoint = "已定位标题生成入口",
+                    goalStatus = AgentGoalStatus.ACTIVE.wireValue,
+                ),
+            skillContext = SkillContext.EMPTY,
+            memoryContext = AgentMemoryContext.DISABLED,
+            rootAvailable = true,
+        ).systemContents().joinToString("\n")
+
+        assertTrue(prompt.contains("持续目标回合"))
+        assertTrue(prompt.contains("\"$objective\""))
+        assertTrue(prompt.contains("\"已定位标题生成入口\""))
+        assertTrue(prompt.contains("全部验收条件均有证据"))
     }
 
     @Test

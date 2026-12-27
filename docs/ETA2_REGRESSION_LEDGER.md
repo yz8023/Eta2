@@ -64,6 +64,14 @@ exist.
   collapsible and derive from titles/project/source metadata, not full transcripts.
 - Linux environment imports display estimated size, preserve the current Eta
   rootfs, and switch/restore through same-filesystem directory moves.
+- Plan mode is read-only at both request construction and runtime tool execution.
+  Goal mode is per-conversation and persists through database migration/reload;
+  neither mode changes operation authorization.
+- Batch export keeps each selected conversation separate in a ZIP. The save
+  location is user-selected through SAF, and repeated IDs/names do not overwrite.
+- Knowledge graph construction is local and bounded. It reads `MEMORY.md`
+  headings and explicit links only; it does not scan transcripts or call a model.
+  A selected graph excerpt is marked outside the draft and consumed once on send.
 - Before editing, inspect Git status. Keep user changes. Update the release
   checklist and changelog. A release is complete only after Actions and its
   published APK/ZIP assets are verified.
@@ -86,6 +94,25 @@ exist.
   Eta2 mode boundaries.
 - [x] GitHub Actions verification/build/release succeeds; verify published tag,
   signed APK, release ZIP, and checksums before handoff.
+
+## v4.1.19 collaboration, graph memory, and batch export checklist
+
+- [ ] Plan mode is available in chat and uses an allowlist enforced before
+  provider requests and again at runtime tool execution.
+- [ ] Goal mode stores objective, checkpoint, and status per conversation;
+  migration, reload, and continuation are covered.
+- [ ] Multi-select export creates a SAF-selected ZIP with one safe, unique
+  Markdown entry for each selected local conversation.
+- [ ] Knowledge graph view and chat selector use local MEMORY.md headings and
+  explicit `[[Topic]]` links with source-line provenance.
+- [ ] Selected graph memory stays out of the draft and persistent transcript,
+  is passed only to the next send, then clears; normal memory settings remain
+  independent.
+- [ ] New behavior tests and relevant existing regression tests pass.
+- [ ] Reference review records adopted engineering practices and the actual
+  feature boundaries found in the cited projects.
+- [ ] GitHub Actions lint, unit tests, signed release APK/ZIP build and publish
+  succeed; verify the release tag, version, signature, assets, and ZIP checksum.
 
 ## v4.1.18 release evidence
 

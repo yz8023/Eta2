@@ -191,6 +191,7 @@ internal fun ConversationPanePanel(
     onConversationExport: (ConversationSummaryUi) -> Unit,
     onConversationDelete: (ConversationSummaryUi) -> Unit,
     onConversationsDelete: (List<ConversationSummaryUi>, () -> Unit) -> Unit = { _, _ -> },
+    onConversationsExport: (List<ConversationSummaryUi>, () -> Unit) -> Unit = { _, _ -> },
     onCreateProject: () -> Unit = {},
     onProjectNewConversation: (String) -> Unit = {},
     onProjectEdit: (String) -> Unit = {},
@@ -369,6 +370,14 @@ internal fun ConversationPanePanel(
         val targets = state.conversations.filter { it.id in selectedIds }
         if (targets.isNotEmpty()) {
             onConversationsDelete(targets, exitSelectionMode)
+        }
+    }
+    val selectedLocalConversations = remember(state.conversations, selectedIds) {
+        state.conversations.filter { it.id in selectedIds }
+    }
+    val requestBatchExport: () -> Unit = {
+        if (selectedLocalConversations.isNotEmpty()) {
+            onConversationsExport(selectedLocalConversations, exitSelectionMode)
         }
     }
     val selectionBackState = rememberNavigationEventState(NavigationEventInfo.None)
@@ -874,6 +883,8 @@ internal fun ConversationPanePanel(
                         keepBothBarsMounted = isSelectionTransitionActive,
                         selectionProgress = selectionProgressProvider,
                         selectedCount = selectedIds.size,
+                        exportEnabled = selectedLocalConversations.isNotEmpty(),
+                        onBatchExport = requestBatchExport,
                         onBatchMove = requestBatchMove,
                         onBatchDelete = requestBatchDelete,
                     )

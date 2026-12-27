@@ -66,6 +66,7 @@ import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.device.BoundedRootCommandExecutor
 import io.github.mangi.eta.agent.device.DeviceLocationProvider
 import io.github.mangi.eta.agent.device.RootAccess
+import io.github.mangi.eta.agent.memory.AgentKnowledgeGraphBuilder
 import io.github.mangi.eta.ui.screens.scheduled.ScheduledTaskDetailScreen
 import io.github.mangi.eta.ui.screens.scheduled.ScheduledTaskEditorScreen
 import io.github.mangi.eta.ui.screens.scheduled.ScheduledTasksScreen
@@ -291,6 +292,9 @@ fun AgentAppRoot(
     val skills = appViewModel.skills
     val stats = appViewModel.stats
     val memory = appViewModel.memory
+    val memoryGraph = remember(memory.memoryState.savedContent) {
+        AgentKnowledgeGraphBuilder.build(memory.memoryState.savedContent)
+    }
     val permissionHealth = appViewModel.permissionHealth
     val configuration = LocalConfiguration.current
     val toolsState = remember(configuration) { buildToolsState(context) }
@@ -346,6 +350,7 @@ fun AgentAppRoot(
     var conversationRenameTarget by remember { mutableStateOf<ConversationSummaryUi?>(null) }
     var conversationDeleteTarget by remember { mutableStateOf<ConversationSummaryUi?>(null) }
     var conversationBatchDeleteTarget by remember { mutableStateOf<BatchConversationDeleteRequest?>(null) }
+    var conversationBatchExportTarget by remember { mutableStateOf<BatchConversationExportRequest?>(null) }
     var conversationExportTarget by remember { mutableStateOf<ConversationSummaryUi?>(null) }
     var projectEditorRequest by remember { mutableStateOf<ProjectEditorRequest?>(null) }
     var moveToProjectRequest by remember { mutableStateOf<MoveToProjectRequest?>(null) }
@@ -354,6 +359,8 @@ fun AgentAppRoot(
         agentState.refreshExternalHistorySources()
         // 对话输入栏的 Skills 胶囊依赖已加载的技能列表；启动时预加载，避免首次进入对话时看不到入口。
         skills.refreshSkills()
+        // 云图只索引本地 MEMORY.md 标题，不读取会话正文，也不会请求模型。
+        memory.refreshMemory()
     }
     LaunchedEffect(conversationPaneController.isOpen) {
         if (conversationPaneController.isOpen) agentState.refreshExternalHistorySources()
@@ -378,6 +385,42 @@ fun AgentAppRoot(
                 Toast.makeText(
                     context,
                     resources.getString(R.string.conversation_exported),
+                    Toast.LENGTH_SHORT,
+                ).show()
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Throwable) {
+                Toast.makeText(
+                    context,
+                    resources.getString(R.string.conversation_export_failed),
+                    Toast.LENGTH_LONG,
+                ).show()
+            }
+        }
+    }
+    val conversationBatchExportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/zip"),
+    ) { uri ->
+        val target = conversationBatchExportTarget
+        conversationBatchExportTarget = null
+        if (uri == null || target == null) return@rememberLauncherForActivityResult
+        uiScope.launch {
+            try {
+                val output = withContext(Dispatchers.IO) { context.contentResolver.openOutputStream(uri) }
+                    ?: error(resources.getString(R.string.conversation_export_failed))
+                val exportedCount = try {
+                    agentState.exportConversationsArchive(target.ids, output)
+                } finally {
+                    try {
+                        output.close()
+                    } catch (_: java.io.IOException) {
+                        // Archive writing already closes the stream; this also covers persistence failures.
+                    }
+                }
+                target.onExported()
+                Toast.makeText(
+                    context,
+                    resources.getString(R.string.conversation_exported_count, exportedCount),
                     Toast.LENGTH_SHORT,
                 ).show()
             } catch (cancelled: CancellationException) {
@@ -579,6 +622,17 @@ fun AgentAppRoot(
                     conversationBatchDeleteTarget = BatchConversationDeleteRequest(
                         conversations = conversations,
                         onConfirmed = onConfirmed,
+                    )
+                }
+            },
+            onConversationsExport = { conversations, onExported ->
+                val ids = conversations.map { it.id }.distinct()
+                if (ids.isNotEmpty()) {
+                    conversationBatchExportTarget = BatchConversationExportRequest(ids, onExported)
+                    conversationBatchExportLauncher.launch(
+                        ConversationMarkdownExporter.archiveFileName(
+                            fallback = resources.getString(R.string.conversation_export_archive_default_name),
+                        ),
                     )
                 }
             },
@@ -1225,6 +1279,14 @@ fun AgentAppRoot(
                                 agentState.updateReasoningEffort(action.effort)
                             is AgentHomeAction.AuthorizationModeChanged ->
                                 agentState.updateAuthorizationMode(action.mode)
+                            is AgentHomeAction.CollaborationModeChanged ->
+                                agentState.updateCollaborationMode(action.mode)
+                            is AgentHomeAction.GoalEdited ->
+                                agentState.updateGoalDetails(action.objective, action.checkpoint)
+                            AgentHomeAction.GoalCompleted -> agentState.completeGoal()
+                            is AgentHomeAction.KnowledgeMemorySelectionChanged ->
+                                agentState.selectKnowledgeGraphMemory(action.nodeIds, action.titles, action.context)
+                            AgentHomeAction.OpenMemory -> pushRoute(AppRoute.Memory)
                             AgentHomeAction.CompactContext -> agentState.compactCurrentContext()
                             AgentHomeAction.LoadEarlierMessages -> agentState.loadEarlierMessages()
                             is AgentHomeAction.HistoryViewportChanged -> agentState.updateHistoryViewport(action.atLatest)
@@ -1297,6 +1359,7 @@ fun AgentAppRoot(
                                     onAction = handleChatAction,
                                     availableSkills = skills.skillsState.skills
                                         .filter { it.installed && it.enabled },
+                                    memoryGraph = memoryGraph,
                                     isLoadingConversation = agentState.isLoadingConversation,
                                     conversationLoadFailed = agentState.conversationLoadFailed,
                                     historyLoadState = agentState.historyLoadState,
@@ -1903,6 +1966,11 @@ private fun Context.findActivity(): Activity? {
 private data class BatchConversationDeleteRequest(
     val conversations: List<ConversationSummaryUi>,
     val onConfirmed: () -> Unit,
+)
+
+private data class BatchConversationExportRequest(
+    val ids: List<String>,
+    val onExported: () -> Unit,
 )
 
 private data class ProjectEditorRequest(

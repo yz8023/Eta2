@@ -30,6 +30,14 @@ internal data class ConversationEntity(
     @ColumnInfo(name = "is_pinned", defaultValue = "0") val isPinned: Boolean = false,
     /** 所属项目 ID；null 表示独立历史对话。 */
     @ColumnInfo(name = "project_id") val projectId: String? = null,
+    @ColumnInfo(name = "collaboration_mode", defaultValue = "'default'")
+    val collaborationMode: String = "default",
+    @ColumnInfo(name = "goal_objective", defaultValue = "''")
+    val goalObjective: String = "",
+    @ColumnInfo(name = "goal_checkpoint", defaultValue = "''")
+    val goalCheckpoint: String = "",
+    @ColumnInfo(name = "goal_status", defaultValue = "'inactive'")
+    val goalStatus: String = "inactive",
 )
 
 internal data class ConversationMetadata(
@@ -45,6 +53,10 @@ internal data class ConversationMetadata(
     @ColumnInfo(name = "model_id") val modelId: String? = null,
     @ColumnInfo(name = "is_pinned") val isPinned: Boolean = false,
     @ColumnInfo(name = "project_id") val projectId: String? = null,
+    @ColumnInfo(name = "collaboration_mode") val collaborationMode: String = "default",
+    @ColumnInfo(name = "goal_objective") val goalObjective: String = "",
+    @ColumnInfo(name = "goal_checkpoint") val goalCheckpoint: String = "",
+    @ColumnInfo(name = "goal_status") val goalStatus: String = "inactive",
 )
 
 /** 会话侧栏只读取定长预览，不读取上下文、角色卡与修订正文。 */
@@ -62,6 +74,10 @@ internal data class ConversationIndexRow(
     @ColumnInfo(name = "has_roleplay") val hasRoleplay: Boolean,
     @ColumnInfo(name = "is_pinned") val isPinned: Boolean = false,
     @ColumnInfo(name = "project_id") val projectId: String? = null,
+    @ColumnInfo(name = "collaboration_mode") val collaborationMode: String = "default",
+    @ColumnInfo(name = "goal_objective") val goalObjective: String = "",
+    @ColumnInfo(name = "goal_checkpoint") val goalCheckpoint: String = "",
+    @ColumnInfo(name = "goal_status") val goalStatus: String = "inactive",
 )
 
 internal data class ConversationIdentity(

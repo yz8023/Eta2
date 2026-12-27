@@ -10,6 +10,8 @@ import io.github.mangi.eta.data.db.EtaDatabase
 import io.github.mangi.eta.data.repository.ConversationBranchRepository
 import io.github.mangi.eta.ui.model.AgentChatHomeUiState
 import io.github.mangi.eta.ui.model.AgentChatMessageUi
+import io.github.mangi.eta.config.AgentCollaborationMode
+import io.github.mangi.eta.config.AgentGoalStatus
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
 
@@ -109,6 +111,10 @@ internal class AgentConversationPersistence(initial: AgentConversationStore.Snap
         val journal: List<AgentModelClient.ConversationMessage>,
         val isConversationLoaded: Boolean,
         val messageStartIndex: Int,
+        val collaborationMode: AgentCollaborationMode,
+        val goalObjective: String,
+        val goalCheckpoint: String,
+        val goalStatus: AgentGoalStatus,
     ) {
         constructor(
             state: AgentChatHomeUiState,
@@ -120,7 +126,8 @@ internal class AgentConversationPersistence(initial: AgentConversationStore.Snap
             title, updatedAt, isPinned, projectId, state.reasoningEffort, state.appliedRuntimeRunIds,
             state.roleplay, if (state.roleplay == null) RoleplayMessageState() else state.roleplayMessages,
             state.modelId, state.messages, state.history, state.journal.ifEmpty { state.history },
-            state.isConversationLoaded, state.messageStartIndex,
+            state.isConversationLoaded, state.messageStartIndex, state.collaborationMode,
+            state.goalObjective, state.goalCheckpoint, state.goalStatus,
         )
 
         fun sameMetadata(other: Content): Boolean =
@@ -128,6 +135,8 @@ internal class AgentConversationPersistence(initial: AgentConversationStore.Snap
                 projectId == other.projectId &&
                 reasoningEffort == other.reasoningEffort &&
                 appliedRuntimeRunIds == other.appliedRuntimeRunIds && roleplay == other.roleplay &&
-                roleplayMessages == other.roleplayMessages && modelId == other.modelId
+                roleplayMessages == other.roleplayMessages && modelId == other.modelId &&
+                collaborationMode == other.collaborationMode && goalObjective == other.goalObjective &&
+                goalCheckpoint == other.goalCheckpoint && goalStatus == other.goalStatus
     }
 }

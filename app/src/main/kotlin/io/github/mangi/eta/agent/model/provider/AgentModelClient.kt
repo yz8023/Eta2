@@ -9,6 +9,8 @@ import io.github.mangi.eta.agent.skill.SkillContext
 import io.github.mangi.eta.agent.roleplay.RoleplayRunContext
 import io.github.mangi.eta.config.Prefs
 import io.github.mangi.eta.config.AgentAuthorizationMode
+import io.github.mangi.eta.config.AgentCollaborationMode
+import io.github.mangi.eta.config.AgentGoalStatus
 import io.github.mangi.eta.core.AppStrings
 import io.github.mangi.eta.agent.tool.AgentToolCapabilities
 import io.github.mangi.eta.agent.tool.AgentToolRequirements
@@ -31,6 +33,7 @@ import io.github.mangi.eta.agent.terminal.TerminalExecutionContext
 import org.json.JSONArray
 import org.json.JSONObject
 import io.github.mangi.eta.agent.model.AgentContextSnapshot
+import io.github.mangi.eta.agent.model.AgentCollaborationToolPolicy
 import io.github.mangi.eta.agent.model.AgentConversationCodec
 import io.github.mangi.eta.agent.model.AgentLoop
 import io.github.mangi.eta.agent.model.AgentMessage
@@ -162,10 +165,16 @@ internal object AgentModelClient {
                 tools.put(additionalTools.opt(index))
             }
             val filtered = toolFilter?.invoke(tools) ?: tools
-            return AgentToolDefinition.fromJsonArray(filtered)
+            return AgentCollaborationToolPolicy.project(
+                mode = config.collaborationMode,
+                tools = AgentToolDefinition.fromJsonArray(filtered),
+            )
         }
         val tools = toolsFor(initialCapabilities)
         val initialVisibleToolNames = if (rewriteReply) emptySet() else tools.mapTo(mutableSetOf()) { it.name }
+        val goalObjectivePresentInConversation = config.goalObjective.isNotBlank() &&
+            (prompt.contains(config.goalObjective) ||
+                history.any { item -> item.role == "user" && item.content.contains(config.goalObjective) })
         val initialSystemMessages = AgentPromptBuilder.buildSystemMessages(
             config = config,
             skillContext = skillContext,
@@ -176,6 +185,7 @@ internal object AgentModelClient {
             extraSystemContext = extraSystemContext,
             deviceProfile = deviceProfile,
             visibleToolNames = initialVisibleToolNames,
+            goalObjectivePresentInConversation = goalObjectivePresentInConversation,
         )
         val messages = buildList {
             addAll(initialSystemMessages)
@@ -232,6 +242,7 @@ internal object AgentModelClient {
                     extraSystemContext,
                     deviceProfile = deviceProfile,
                     visibleToolNames = visibleNames,
+                    goalObjectivePresentInConversation = goalObjectivePresentInConversation,
                 )
                 for (index in systemMessages.indices) {
                     if (index < systemCount) messages[index] = systemMessages[index]
@@ -402,6 +413,10 @@ internal object AgentModelClient {
         val deviceSensitiveReadTools: Boolean = false,
         val deviceSensitiveActionTools: Boolean = false,
         val authorizationMode: String = AgentAuthorizationMode.AUTHORIZE_ALL.wireValue,
+        val collaborationMode: String = AgentCollaborationMode.DEFAULT.wireValue,
+        val goalObjective: String = "",
+        val goalCheckpoint: String = "",
+        val goalStatus: String = AgentGoalStatus.INACTIVE.wireValue,
         val thinkingEnabled: Boolean = false,
         val reasoningEffort: ReasoningEffort? = null,
         val reasoningCapabilities: ModelReasoningCapabilities? = null,

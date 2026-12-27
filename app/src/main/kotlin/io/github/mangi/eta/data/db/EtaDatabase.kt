@@ -31,7 +31,7 @@ import androidx.room.migration.Migration
         SubagentSessionEntity::class,
         UsageRecordEntity::class,
     ],
-    version = 38,
+    version = 39,
     exportSchema = false,
 )
 internal abstract class EtaDatabase : RoomDatabase() {
@@ -106,6 +106,7 @@ internal abstract class EtaDatabase : RoomDatabase() {
             MIGRATION_35_36,
             MIGRATION_36_37,
             MIGRATION_37_38,
+            MIGRATION_38_39,
         ) }
 
         /** 打开独立命名的数据库副本，用于读取原版 Eta 数据等场景。 */
@@ -340,6 +341,23 @@ internal abstract class EtaDatabase : RoomDatabase() {
         internal val MIGRATION_37_38 = Migration(37, 38) { database ->
             createUsageRecordTable(database)
             addMaxOutputTokensOverride(database)
+        }
+
+        internal val MIGRATION_38_39 = Migration(38, 39) { database ->
+            if (!hasColumn(database, "conversations", "collaboration_mode")) {
+                database.execSQL(
+                    "ALTER TABLE conversations ADD COLUMN collaboration_mode TEXT NOT NULL DEFAULT 'default'",
+                )
+            }
+            if (!hasColumn(database, "conversations", "goal_objective")) {
+                database.execSQL("ALTER TABLE conversations ADD COLUMN goal_objective TEXT NOT NULL DEFAULT ''")
+            }
+            if (!hasColumn(database, "conversations", "goal_checkpoint")) {
+                database.execSQL("ALTER TABLE conversations ADD COLUMN goal_checkpoint TEXT NOT NULL DEFAULT ''")
+            }
+            if (!hasColumn(database, "conversations", "goal_status")) {
+                database.execSQL("ALTER TABLE conversations ADD COLUMN goal_status TEXT NOT NULL DEFAULT 'inactive'")
+            }
         }
 
         private fun createUsageRecordTable(database: androidx.sqlite.db.SupportSQLiteDatabase) {

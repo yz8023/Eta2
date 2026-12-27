@@ -549,6 +549,7 @@ class ConversationPanePanelTest {
         )
         val paneController = ConversationPaneState(initialOpen = true)
         var deletedIds: List<String> = emptyList()
+        var exportedIds: List<String> = emptyList()
 
         try {
             mountWithDeterministicRecomposer(activity, recomposeScope, recomposer) {
@@ -570,6 +571,10 @@ class ConversationPanePanelTest {
                                 conversations = paneState.conversations.filterNot { it.id in deletedIds },
                             )
                             onConfirmed()
+                        },
+                        onConversationsExport = { targets, onExported ->
+                            exportedIds = targets.map { it.id }
+                            onExported()
                         },
                         onOpenSettings = {},
                         onOpenModelProviders = {},
@@ -602,7 +607,19 @@ class ConversationPanePanelTest {
             assertEquals("Row 1 Y must stay invariant entering selection", beforeFirstY, rowTopY("第一条对话"), 0.01f)
             assertEquals("Row 2 Y must stay invariant entering selection", beforeSecondY, rowTopY("第二条对话"), 0.01f)
 
+            clickByLabel(activity, "第一条对话")
+            val exportLabel = activity.getString(R.string.conversation_export_batch_action)
+            assertTrue("Expected batch export action in selection mode", collectAllTexts(activity).any { it == exportLabel })
+            clickByLabel(activity, exportLabel)
+            repeat(6) { pumpFrames(activity, frameClock) }
+            assertEquals(listOf("conv-1"), exportedIds)
+            assertFalse("Successful batch export should exit selection mode", collectAllTexts(activity).any { it == selectAllLabel })
+
             // 取消退出多选：每一帧及最终静止态纵向坐标均不跳动
+            clickByLabel(activity, activity.getString(R.string.action_more))
+            repeat(6) { pumpFrames(activity, frameClock) }
+            clickByLabel(activity, activity.getString(R.string.action_multi_select))
+            repeat(8) { pumpFrames(activity, frameClock) }
             clickByLabel(activity, activity.getString(R.string.action_cancel))
             repeat(12) {
                 pumpFrames(activity, frameClock)

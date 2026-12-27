@@ -23,6 +23,7 @@ import io.github.mangi.eta.agent.model.provider.openai.ResponsesRequestBuilder
 import io.github.mangi.eta.agent.runtime.AgentRunController
 import io.github.mangi.eta.agent.runtime.ipc.AgentEvent
 import io.github.mangi.eta.agent.tool.AgentToolCapabilities
+import io.github.mangi.eta.config.AgentCollaborationMode
 import io.github.mangi.eta.data.model.OpenAiEndpointMode
 import io.github.mangi.eta.data.model.ProviderTypes
 import java.util.concurrent.atomic.AtomicInteger
@@ -36,6 +37,53 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AgentModelClientLoopTest {
+    @Test
+    fun planModeFiltersMutatingAndUnknownToolsBeforeTheProviderRequest() {
+        var visibleToolNames = emptySet<String>()
+        val provider = object : AgentProviderClient {
+            override val id: String = "plan-mode-test"
+            override val capabilities: ProviderCapabilities = ProviderCapabilities(
+                endpoint = EndpointKind.CHAT_COMPLETIONS,
+                toolResultImages = false,
+            )
+
+            override fun complete(
+                request: ProviderRequest,
+                runController: AgentRunController,
+                onEvent: (ProviderEvent) -> Unit,
+            ): ProviderResponse {
+                visibleToolNames = request.tools.mapTo(linkedSetOf()) { it.name }
+                return ProviderResponse(assistant(content = "只读计划", finishReason = "stop"))
+            }
+        }
+        val additionalTools = JSONArray()
+            .put(AgentToolSchema.function("write_file", "写文件", JSONObject().put("type", "object")))
+            .put(AgentToolSchema.function("custom_remote_write", "远程写操作", JSONObject().put("type", "object")))
+
+        val response = AgentModelClient.complete(
+            config = modelConfig().copy(
+                collaborationMode = AgentCollaborationMode.PLAN.wireValue,
+                terminalTools = true,
+                browserTools = true,
+                deviceDirectTools = true,
+                deviceSensitiveReadTools = true,
+                deviceSensitiveActionTools = true,
+            ),
+            prompt = "先只读分析，再给计划",
+            provider = provider,
+            toolExecutor = AgentModelClient.ToolExecutor { AgentModelClient.ToolResult("{}") },
+            additionalTools = additionalTools,
+            capabilitiesProvider = { AgentToolCapabilities(rootAvailable = true) },
+        )
+
+        assertEquals("只读计划", response.content)
+        assertTrue(visibleToolNames.isNotEmpty())
+        assertTrue(visibleToolNames.all { it in AgentCollaborationToolPolicy.planReadOnlyToolNames() })
+        assertFalse("write_file" in visibleToolNames)
+        assertFalse("browser_use" in visibleToolNames)
+        assertFalse("custom_remote_write" in visibleToolNames)
+    }
+
     @Test
     fun resultPreferenceIsCollectedBeforeSiblingToolsAndSiblingActionsMustBeReissued() {
         val controller = AgentRunController()

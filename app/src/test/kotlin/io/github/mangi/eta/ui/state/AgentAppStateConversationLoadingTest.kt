@@ -20,7 +20,10 @@ import io.github.mangi.eta.ui.model.ToolActivityStatusUi
 import io.github.mangi.eta.ui.model.UserMessageUi
 import io.github.mangi.eta.ui.model.AgentMessageUi
 import io.github.mangi.eta.ui.model.latestContextUsage
+import java.io.ByteArrayInputStream
+import java.io.ByteArrayOutputStream
 import java.util.concurrent.TimeUnit
+import java.util.zip.ZipInputStream
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -143,6 +146,31 @@ class AgentAppStateConversationLoadingTest {
         assertTrue(requireNotNull(markdown).contains("second-message-0-end"))
         assertTrue(markdown.contains("second-message-149-end"))
         assertFalse(state.isLoadingConversation)
+    }
+
+    @Test
+    fun batchExportWritesOneMarkdownFilePerDistinctConversation() {
+        seed("first" to conversation("first"), "second" to conversation("second"))
+        val state = AgentAppState(context, scope)
+        val output = ByteArrayOutputStream()
+
+        val exportedCount = runBlocking {
+            state.exportConversationsArchive(listOf("first", "second", "first"), output)
+        }
+
+        val entries = ZipInputStream(ByteArrayInputStream(output.toByteArray())).use { archive ->
+            buildMap<String, String> {
+                while (true) {
+                    val entry = archive.nextEntry ?: break
+                    put(entry.name, archive.readBytes().toString(Charsets.UTF_8))
+                    archive.closeEntry()
+                }
+            }
+        }
+        assertEquals(2, exportedCount)
+        assertEquals(2, entries.size)
+        assertTrue(entries.values.any { it.contains("first-message-0-end") })
+        assertTrue(entries.values.any { it.contains("second-message-0-end") })
     }
 
     @Test

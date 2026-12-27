@@ -30,6 +30,8 @@ import io.github.mangi.eta.agent.runtime.AgentRuntimeSession
 import io.github.mangi.eta.agent.runtime.AgentTokenUsage
 import io.github.mangi.eta.agent.runtime.archive.recoveryProjection
 import io.github.mangi.eta.agent.runtime.archive.replayProjection
+import io.github.mangi.eta.config.AgentCollaborationMode
+import io.github.mangi.eta.config.AgentGoalStatus
 
 @RunWith(RobolectricTestRunner::class)
 @Config(sdk = [34, 36])
@@ -552,6 +554,10 @@ class AgentRuntimeWireTest {
         assertEquals(true, config.deviceDirectTools)
         assertEquals(false, config.deviceSensitiveReadTools)
         assertEquals(false, config.deviceSensitiveActionTools)
+        assertEquals(AgentCollaborationMode.DEFAULT.wireValue, config.collaborationMode)
+        assertEquals("", config.goalObjective)
+        assertEquals("", config.goalCheckpoint)
+        assertEquals(AgentGoalStatus.INACTIVE.wireValue, config.goalStatus)
     }
 
     @Test
@@ -588,6 +594,10 @@ class AgentRuntimeWireTest {
                 deviceDirectTools = true,
                 deviceSensitiveReadTools = true,
                 deviceSensitiveActionTools = true,
+                collaborationMode = AgentCollaborationMode.GOAL.wireValue,
+                goalObjective = "完成续聊与检查点修复",
+                goalCheckpoint = "已修复新建续聊的任务触发",
+                goalStatus = AgentGoalStatus.ACTIVE.wireValue,
                 thinkingEnabled = true,
                 reasoningEffort = ReasoningEffort.HIGH,
                 reasoningCapabilities = ModelReasoningCapabilities(
@@ -631,6 +641,10 @@ class AgentRuntimeWireTest {
         assertEquals(request, roundTripped)
         assertEquals(262_144, roundTripped.config.contextWindow)
         assertEquals(ReasoningEffort.HIGH, roundTripped.config.reasoningEffort)
+        assertEquals(AgentCollaborationMode.GOAL.wireValue, roundTripped.config.collaborationMode)
+        assertEquals("完成续聊与检查点修复", roundTripped.config.goalObjective)
+        assertEquals("已修复新建续聊的任务触发", roundTripped.config.goalCheckpoint)
+        assertEquals(AgentGoalStatus.ACTIVE.wireValue, roundTripped.config.goalStatus)
     }
 
     @Test

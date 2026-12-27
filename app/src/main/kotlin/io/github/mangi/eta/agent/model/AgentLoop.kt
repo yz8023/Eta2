@@ -167,13 +167,17 @@ internal class AgentLoop(
             if (purpose.allowsTools && forcedWrapUpReason == null) appendPendingSteeringMessage()
 
             // 带签名的工具链沿用发出调用时的请求前缀，工具链完成后再刷新目录。
-            val roundTools = if (SignedToolContext.hasPendingResponse(messages)) {
+            val declaredRoundTools = if (SignedToolContext.hasPendingResponse(messages)) {
                 precedingTools ?: tools
             } else if (purpose.allowsTools) {
                 toolsForRound?.invoke() ?: tools
             } else {
                 emptyList()
             }
+            val roundTools = AgentCollaborationToolPolicy.project(
+                mode = config.collaborationMode,
+                tools = declaredRoundTools,
+            )
             precedingTools = roundTools
             availableToolNames = roundTools.mapTo(mutableSetOf()) { it.name }
             publishTranscript()

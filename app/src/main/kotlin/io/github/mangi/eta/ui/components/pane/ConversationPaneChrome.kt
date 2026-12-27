@@ -82,6 +82,7 @@ import top.yukonga.miuix.kmp.glass.glassPress
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Close1
 import top.yukonga.miuix.kmp.icon.symbol.Delete
+import top.yukonga.miuix.kmp.icon.symbol.Download
 import top.yukonga.miuix.kmp.icon.symbol.MoveFile
 import top.yukonga.miuix.kmp.icon.symbol.NewMessage
 import top.yukonga.miuix.kmp.icon.symbol.Search
@@ -422,6 +423,8 @@ internal fun ConversationPaneBottomDock(
     keepBothBarsMounted: Boolean = selectionMode,
     selectionProgress: () -> Float = { if (selectionMode) 1f else 0f },
     selectedCount: Int = 0,
+    exportEnabled: Boolean = true,
+    onBatchExport: () -> Unit = {},
     onBatchMove: () -> Unit = {},
     onBatchDelete: () -> Unit = {},
 ) {
@@ -655,10 +658,12 @@ internal fun ConversationPaneBottomDock(
                     ) {
                         PaneSelectionBottomBar(
                             selectedCount = selectedCount,
+                            exportEnabled = exportEnabled,
                             backdrop = activeBackdrop,
                             pillShape = pillShape,
                             fallbackBg = fallbackBg,
                             isDark = isDark,
+                            onBatchExport = { if (selectionMode && exportEnabled) onBatchExport() },
                             onBatchMove = { if (selectionMode) onBatchMove() },
                             onBatchDelete = { if (selectionMode) onBatchDelete() },
                         )
@@ -672,17 +677,23 @@ internal fun ConversationPaneBottomDock(
 @Composable
 private fun PaneSelectionBottomBar(
     selectedCount: Int,
+    exportEnabled: Boolean,
     backdrop: Backdrop?,
     pillShape: GlassShape,
     fallbackBg: Color,
     isDark: Boolean,
+    onBatchExport: () -> Unit,
     onBatchMove: () -> Unit,
     onBatchDelete: () -> Unit,
 ) {
     val colors = MiuixTheme.colorScheme
     val enabled = selectedCount > 0
+    val canExport = enabled && exportEnabled
+    val exportInteraction = remember { MutableInteractionSource() }
     val moveInteraction = remember { MutableInteractionSource() }
     val deleteInteraction = remember { MutableInteractionSource() }
+    val exportLabel = stringResource(R.string.conversation_export_batch_action)
+    val exportContentColor = if (canExport) colors.primary else colors.disabledOnSurface
     val moveContentColor = if (enabled) colors.onSurface else colors.disabledOnSurface
     val deleteContentColor = if (enabled) colors.error else colors.disabledOnSurface
     val deleteOverlay = if (enabled) {
@@ -709,6 +720,51 @@ private fun PaneSelectionBottomBar(
         horizontalArrangement = Arrangement.spacedBy(10.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
+        Row(
+            modifier = Modifier
+                .width(50.dp)
+                .height(ConversationPanelMetrics.BottomDockHeight)
+                .glassPress(exportInteraction, enabled = canExport)
+                .glassPanel(
+                    backdrop = backdrop,
+                    shape = pillShape,
+                    style = GlassDefaults.style(isDark),
+                    material = GlassTopAppBarDefaults.buttonMaterial(),
+                    stroke = GlassTopAppBarDefaults.buttonStroke(),
+                    shadow = GlassShadows.Regular,
+                    shading = false,
+                    fallback = Modifier
+                        .clip(CircleShape)
+                        .background(fallbackBg),
+                )
+                .clip(CircleShape)
+                .clickable(
+                    interactionSource = exportInteraction,
+                    indication = null,
+                    enabled = canExport,
+                    role = Role.Button,
+                    onClick = onBatchExport,
+                ),
+            horizontalArrangement = Arrangement.Center,
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Icon(
+                painter = rememberSymbolPainter(MiuixIcons.Symbol.Download),
+                contentDescription = null,
+                modifier = Modifier.size(14.dp),
+                tint = exportContentColor,
+            )
+            Spacer(Modifier.width(2.dp))
+            Text(
+                text = exportLabel,
+                style = MiuixTheme.textStyles.footnote2.copy(fontSize = 11.sp),
+                fontWeight = FontWeight.SemiBold,
+                color = exportContentColor,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+
         Row(
             modifier = Modifier
                 .weight(1f)

@@ -2,6 +2,7 @@ package io.github.mangi.eta.ui.model
 
 import io.github.mangi.eta.agent.model.AgentFileReference
 import io.github.mangi.eta.config.AgentAuthorizationMode
+import io.github.mangi.eta.config.AgentCollaborationMode
 import io.github.mangi.eta.data.model.ReasoningEffort
 
 sealed interface AgentHomeAction {
@@ -11,6 +12,15 @@ sealed interface AgentHomeAction {
     data object CompactContext : AgentHomeAction
     data class ReasoningEffortChanged(val effort: ReasoningEffort) : AgentHomeAction
     data class AuthorizationModeChanged(val mode: AgentAuthorizationMode) : AgentHomeAction
+    data class CollaborationModeChanged(val mode: AgentCollaborationMode) : AgentHomeAction
+    data class GoalEdited(val objective: String, val checkpoint: String) : AgentHomeAction
+    data object GoalCompleted : AgentHomeAction
+    data class KnowledgeMemorySelectionChanged(
+        val nodeIds: List<String>,
+        val titles: List<String>,
+        val context: String,
+    ) : AgentHomeAction
+    data object OpenMemory : AgentHomeAction
     data class ModelSelected(val modelId: String) : AgentHomeAction
     data class SubmitMessage(val text: String) : AgentHomeAction
     data class ApplySkillSelection(val skillIds: List<String>) : AgentHomeAction

@@ -77,7 +77,7 @@ import top.yukonga.miuix.kmp.preference.SwitchPreference
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
-private enum class MemoryViewMode { Preview, Edit }
+private enum class MemoryViewMode { Preview, Edit, Graph }
 
 @OptIn(ExperimentalLayoutApi::class)
 @Composable
@@ -284,6 +284,10 @@ private fun MemoryDocumentCard(
                             enabled = !state.isSaving,
                             onValueChange = onDraftChange,
                         )
+                        MemoryViewMode.Graph -> AgentMemoryGraphView(
+                            content = state.draft,
+                            modifier = Modifier.fillMaxSize(),
+                        )
                     }
                 }
             }
@@ -373,7 +377,10 @@ private fun MemoryModeSwitch(
     val colors = MiuixTheme.colorScheme
     val previewLabel = stringResource(R.string.memory_mode_preview)
     val editLabel = stringResource(R.string.memory_mode_edit)
-    val tabs = remember(previewLabel, editLabel) { listOf(previewLabel, editLabel) }
+    val graphLabel = stringResource(R.string.memory_graph_tab)
+    val tabs = remember(previewLabel, editLabel, graphLabel) {
+        listOf(previewLabel, editLabel, graphLabel)
+    }
     GlassSegmentedTabRow(
         tabs = tabs,
         selectedIndex = mode.ordinal,
@@ -383,7 +390,7 @@ private fun MemoryModeSwitch(
             }
         },
         backdrop = backdrop,
-        modifier = Modifier.width(156.dp),
+        modifier = Modifier.width(184.dp),
         surfaceAlpha = 0f,
         shadow = null,
         height = 34.dp,

@@ -78,15 +78,32 @@ internal object ConversationMarkdownExporter {
         fallback: String,
         nowMillis: Long = System.currentTimeMillis(),
     ): String {
-        val sanitized = title
-            .replace(WHITESPACE_RUNS, " ")
-            .replace(FILENAME_UNSAFE_CHARS, "")
-            .trim()
-            .take(MAX_FILENAME_TITLE_CHARS)
-            .trim()
-            .ifBlank { fallback }
+        val sanitized = sanitizedTitle(title, fallback)
         val timestamp = SimpleDateFormat(FILENAME_TIMESTAMP_PATTERN, Locale.US).format(Date(nowMillis))
         return "Eta-$sanitized-$timestamp.md"
+    }
+
+    fun archiveEntryName(
+        title: String,
+        fallback: String,
+        conversationId: String,
+        ordinal: Int,
+    ): String {
+        val sanitized = sanitizedTitle(title, fallback)
+        val idSuffix = conversationId
+            .filter(Char::isLetterOrDigit)
+            .takeLast(8)
+            .ifBlank { ordinal.toString().padStart(2, '0') }
+        return "Eta-$sanitized-$idSuffix.md"
+    }
+
+    fun archiveFileName(
+        fallback: String,
+        nowMillis: Long = System.currentTimeMillis(),
+    ): String {
+        val sanitized = sanitizedTitle("", fallback)
+        val timestamp = SimpleDateFormat(FILENAME_TIMESTAMP_PATTERN, Locale.US).format(Date(nowMillis))
+        return "Eta-$sanitized-$timestamp.zip"
     }
 
     private fun AgentChatMessageUi.toMarkdownBlock(labels: Labels): String? = when (this) {
@@ -142,6 +159,15 @@ internal object ConversationMarkdownExporter {
             .joinToString(separator = "\n") { line -> if (line.isEmpty()) ">" else "> $line" }
 
     private fun String.format(vararg args: Any): String = String.format(Locale.ROOT, this, *args)
+
+    private fun sanitizedTitle(title: String, fallback: String): String =
+        title
+            .replace(WHITESPACE_RUNS, " ")
+            .replace(FILENAME_UNSAFE_CHARS, "")
+            .trim()
+            .take(MAX_FILENAME_TITLE_CHARS)
+            .trim()
+            .ifBlank { fallback }
 
     private val FILENAME_UNSAFE_CHARS = Regex("[\\\\/:*?\"<>|\\p{C}]")
     private val WHITESPACE_RUNS = Regex("\\s+")

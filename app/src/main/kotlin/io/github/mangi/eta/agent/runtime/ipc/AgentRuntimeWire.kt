@@ -17,6 +17,8 @@ import io.github.mangi.eta.agent.subagent.AgentSubagentToolCatalog
 import io.github.mangi.eta.agent.subagent.SubagentActivitySnapshot
 import io.github.mangi.eta.config.Prefs
 import io.github.mangi.eta.config.AgentAuthorizationMode
+import io.github.mangi.eta.config.AgentCollaborationMode
+import io.github.mangi.eta.config.AgentGoalStatus
 import io.github.mangi.eta.data.model.CustomBody
 import io.github.mangi.eta.data.model.CustomHeader
 import io.github.mangi.eta.data.model.ModelReasoningCapabilities
@@ -149,6 +151,10 @@ internal object AgentRuntimeWire {
     private const val KEY_DEVICE_SENSITIVE_READ_TOOLS = "device_sensitive_read_tools"
     private const val KEY_DEVICE_SENSITIVE_ACTION_TOOLS = "device_sensitive_action_tools"
     private const val KEY_AUTHORIZATION_MODE = "authorization_mode"
+    private const val KEY_COLLABORATION_MODE = "collaboration_mode"
+    private const val KEY_GOAL_OBJECTIVE = "goal_objective"
+    private const val KEY_GOAL_CHECKPOINT = "goal_checkpoint"
+    private const val KEY_GOAL_STATUS = "goal_status"
     private const val KEY_SUBAGENT_TOOLS = "subagent_tools"
     private const val KEY_THINKING_ENABLED = "thinking_enabled"
     private const val KEY_REASONING_EFFORT = "reasoning_effort"
@@ -387,6 +393,10 @@ internal object AgentRuntimeWire {
         putBoolean(KEY_DEVICE_SENSITIVE_READ_TOOLS, request.config.deviceSensitiveReadTools)
         putBoolean(KEY_DEVICE_SENSITIVE_ACTION_TOOLS, request.config.deviceSensitiveActionTools)
         putString(KEY_AUTHORIZATION_MODE, request.config.authorizationMode)
+        putString(KEY_COLLABORATION_MODE, request.config.collaborationMode)
+        AgentWireText.put(this, KEY_GOAL_OBJECTIVE, request.config.goalObjective, payloadDirectory)
+        AgentWireText.put(this, KEY_GOAL_CHECKPOINT, request.config.goalCheckpoint, payloadDirectory)
+        putString(KEY_GOAL_STATUS, request.config.goalStatus)
         putBoolean(KEY_SUBAGENT_TOOLS, request.config.subagentTools)
         putBoolean(KEY_THINKING_ENABLED, request.config.effectiveReasoningEffort.enablesReasoning)
         putString(KEY_REASONING_EFFORT, request.config.effectiveReasoningEffort.wireValue)
@@ -606,6 +616,14 @@ internal object AgentRuntimeWire {
                 authorizationMode = AgentAuthorizationMode.fromWireValue(
                     bundle.getString(KEY_AUTHORIZATION_MODE),
                 ).wireValue,
+                collaborationMode = AgentCollaborationMode.fromWireValue(
+                    bundle.getString(KEY_COLLABORATION_MODE),
+                ).wireValue,
+                goalObjective = if (readText) AgentWireText.read(bundle, KEY_GOAL_OBJECTIVE).orEmpty()
+                    else bundle.getString(KEY_GOAL_OBJECTIVE).orEmpty(),
+                goalCheckpoint = if (readText) AgentWireText.read(bundle, KEY_GOAL_CHECKPOINT).orEmpty()
+                    else bundle.getString(KEY_GOAL_CHECKPOINT).orEmpty(),
+                goalStatus = AgentGoalStatus.fromWireValue(bundle.getString(KEY_GOAL_STATUS)).wireValue,
                 subagentTools = bundle.getBoolean(
                     KEY_SUBAGENT_TOOLS,
                     Prefs.Keys.BOOLEAN_DEFAULTS.getValue(Prefs.Keys.AGENT_SUBAGENT_ENABLED),

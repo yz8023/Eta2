@@ -72,6 +72,7 @@ class EtaDatabaseMigrationTest {
                 EtaDatabase.MIGRATION_35_36,
                 EtaDatabase.MIGRATION_36_37,
                 EtaDatabase.MIGRATION_37_38,
+                EtaDatabase.MIGRATION_38_39,
             )
             .build()
         try {
@@ -86,6 +87,15 @@ class EtaDatabaseMigrationTest {
             val conversations = runBlocking(Dispatchers.IO) {
                 database.conversationDao().conversations()
             }
+            val migratedCollaborationDefaults = database.openHelper.readableDatabase
+                .query(
+                    "SELECT collaboration_mode, goal_objective, goal_checkpoint, goal_status " +
+                        "FROM conversations WHERE id = 'conv-1'",
+                )
+                .use { cursor ->
+                    check(cursor.moveToFirst())
+                    listOf(cursor.getString(0), cursor.getString(1), cursor.getString(2), cursor.getString(3))
+                }
             val retainedCheckpoint = runBlocking(Dispatchers.IO) {
                 database.conversationDao().contextCheckpoint("conv-1")
             }
@@ -120,6 +130,7 @@ class EtaDatabaseMigrationTest {
                 setOf("conv-1", "conv-enabled", "conv-custom-empty", "conv-oversized"),
                 conversations.mapTo(mutableSetOf()) { it.id },
             )
+            assertEquals(listOf("default", "", "", "inactive"), migratedCollaborationDefaults)
             assertEquals(
                 "[{\"role\":\"user\",\"content\":\"保留上下文\"}]",
                 retainedCheckpoint?.historyJson,

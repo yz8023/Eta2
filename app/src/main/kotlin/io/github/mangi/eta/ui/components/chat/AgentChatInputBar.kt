@@ -57,6 +57,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -85,10 +86,14 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.mangi.eta.R
+import io.github.mangi.eta.agent.memory.AgentKnowledgeGraph
 import io.github.mangi.eta.agent.model.AgentFileReference
 import io.github.mangi.eta.config.AgentAuthorizationMode
+import io.github.mangi.eta.config.AgentCollaborationMode
+import io.github.mangi.eta.config.AgentGoalStatus
 import io.github.mangi.eta.data.model.ReasoningEffort
 import io.github.mangi.eta.data.repository.SpeechSettingsRepository
+import io.github.mangi.eta.ui.components.DialogActions
 import io.github.mangi.eta.ui.markdown.EditorialLineHeightStyle
 import io.github.mangi.eta.ui.model.AgentContextUsageUi
 import io.github.mangi.eta.ui.model.PendingFileReferenceUi
@@ -101,8 +106,10 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.Backdrop
+import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassPopupItem
 import top.yukonga.miuix.kmp.glass.GlassPopupSizing
+import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.glass.GlassTransformPopup
 import top.yukonga.miuix.kmp.glass.glassPanel
 import top.yukonga.miuix.kmp.glass.glassPopupAnchor
@@ -153,6 +160,18 @@ internal fun AgentChatInputBar(
     availableReasoningEfforts: List<ReasoningEffort>,
     authorizationMode: AgentAuthorizationMode,
     onAuthorizationModeChange: (AgentAuthorizationMode) -> Unit,
+    collaborationMode: AgentCollaborationMode,
+    goalObjective: String,
+    goalCheckpoint: String,
+    goalStatus: AgentGoalStatus,
+    onCollaborationModeChange: (AgentCollaborationMode) -> Unit,
+    onGoalEdit: (String, String) -> Unit,
+    onGoalComplete: () -> Unit,
+    memoryGraph: AgentKnowledgeGraph,
+    selectedKnowledgeMemoryNodeIds: List<String>,
+    selectedKnowledgeMemoryTitles: List<String>,
+    onApplyKnowledgeMemorySelection: (List<String>) -> Unit,
+    onOpenMemory: () -> Unit,
     pendingImages: List<PendingImageUi>,
     pendingFileReferences: List<PendingFileReferenceUi>,
     queuedMessages: List<QueuedMessageUi> = emptyList(),
@@ -224,6 +243,7 @@ internal fun AgentChatInputBar(
     )
     val dictationState by dictation.state.collectAsStateWithLifecycle()
     var holdCancelling by remember { mutableStateOf(false) }
+    var showGoalEditor by rememberSaveable { mutableStateOf(false) }
     val isHoldingSpeech =
         dictationState.active && dictationState.holdToTalk &&
             dictationState.phase != io.github.mangi.eta.agent.voice.ui.EtaSpeechPhase.RECOGNIZING
@@ -275,6 +295,35 @@ internal fun AgentChatInputBar(
                 onRecall = { id -> onRecallQueuedMessage(id, textFieldState.text.toString()) },
                 onRemove = onRemoveQueuedMessage,
                 modifier = Modifier.padding(bottom = 8.dp),
+            )
+        }
+        if (goalObjective.isNotBlank() && goalStatus != AgentGoalStatus.COMPLETED) {
+            CollaborationGoalBanner(
+                mode = collaborationMode,
+                status = goalStatus,
+                objective = goalObjective,
+                checkpoint = goalCheckpoint,
+                enabled = !isStreaming && !isEditingMessage,
+                onEdit = { showGoalEditor = true },
+                onComplete = onGoalComplete,
+                modifier = Modifier.padding(bottom = 8.dp),
+            )
+        } else if (collaborationMode == AgentCollaborationMode.GOAL) {
+            Text(
+                text = stringResource(R.string.chat_goal_first_message_hint),
+                style = MiuixTheme.textStyles.footnote1,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                modifier = Modifier.padding(start = 12.dp, end = 12.dp, bottom = 8.dp),
+            )
+        }
+        AnimatedVisibility(
+            visible = selectedKnowledgeMemoryTitles.isNotEmpty(),
+            enter = fadeIn(tween(160)) + expandVertically(),
+            exit = fadeOut(tween(120)) + shrinkVertically(),
+        ) {
+            AgentKnowledgeMemorySelectionStrip(
+                titles = selectedKnowledgeMemoryTitles,
+                onClear = { onApplyKnowledgeMemorySelection(emptyList()) },
             )
         }
         AnimatedVisibility(
@@ -535,6 +584,20 @@ internal fun AgentChatInputBar(
 
                             Spacer(modifier = Modifier.width(2.dp))
 
+                            AgentCollaborationModeChip(
+                                mode = collaborationMode,
+                                goalObjective = goalObjective,
+                                goalStatus = goalStatus,
+                                enabled = !isStreaming && !isEditingMessage,
+                                glassBackdrop = glassBackdrop,
+                                inputContainerTopPx = inputContainerTopPx,
+                                onModeChange = onCollaborationModeChange,
+                                onEditGoal = { showGoalEditor = true },
+                                onCompleteGoal = onGoalComplete,
+                            )
+
+                            Spacer(modifier = Modifier.width(2.dp))
+
                             if (availableReasoningEfforts.isNotEmpty()) {
                                 ThinkingEffortChip(
                                     effort = reasoningEffort,
@@ -545,6 +608,15 @@ internal fun AgentChatInputBar(
                                     onEffortChange = onReasoningEffortChange,
                                 )
                             }
+
+                            Spacer(modifier = Modifier.width(2.dp))
+                            AgentKnowledgeMemoryChip(
+                                graph = memoryGraph,
+                                selectedNodeIds = selectedKnowledgeMemoryNodeIds,
+                                enabled = !isStreaming && !isEditingMessage,
+                                onApply = onApplyKnowledgeMemorySelection,
+                                onOpenMemory = onOpenMemory,
+                            )
 
                             Spacer(modifier = Modifier.width(2.dp))
                             SkillPickerChip(
@@ -708,6 +780,16 @@ internal fun AgentChatInputBar(
                 }
             }
         }
+        AgentGoalEditorDialog(
+            show = showGoalEditor,
+            objective = goalObjective,
+            checkpoint = goalCheckpoint,
+            onDismiss = { showGoalEditor = false },
+            onSave = { objective, checkpoint ->
+                showGoalEditor = false
+                onGoalEdit(objective, checkpoint)
+            },
+        )
     }
 
 }

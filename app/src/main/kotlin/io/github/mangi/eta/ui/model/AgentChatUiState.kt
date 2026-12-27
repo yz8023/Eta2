@@ -5,6 +5,8 @@ import io.github.mangi.eta.agent.model.AgentFileReference
 import io.github.mangi.eta.agent.model.provider.AgentModelClient
 import io.github.mangi.eta.agent.roleplay.RoleplayBinding
 import io.github.mangi.eta.agent.roleplay.RoleplayMessageState
+import io.github.mangi.eta.config.AgentCollaborationMode
+import io.github.mangi.eta.config.AgentGoalStatus
 import io.github.mangi.eta.data.model.ReasoningEffort
 import io.github.mangi.eta.ui.components.RoleplayChatUi
 
@@ -47,6 +49,17 @@ internal data class AgentChatUiState(
     val conversationCharacterAvatarPath: String? = null,
     /** 对话中途标记的 Skills；发送时作为系统指令注入，不写入输入框文本。 */
     val selectedSkillIds: List<String> = emptyList(),
+    /** 持久化在当前会话上的协作模式，和“授权全部/每次询问”分离。 */
+    val collaborationMode: AgentCollaborationMode = AgentCollaborationMode.DEFAULT,
+    /** 目标模式的会话级目标；原始首轮消息仍保存在普通会话历史中。 */
+    val goalObjective: String = "",
+    /** 用户或 Agent 提供的短检查点，用于压缩后续续接上下文。 */
+    val goalCheckpoint: String = "",
+    val goalStatus: AgentGoalStatus = AgentGoalStatus.INACTIVE,
+    /** 用户选择的一次性云图引用；发送后清除，不写入草稿或会话历史。 */
+    val selectedKnowledgeMemoryNodeIds: List<String> = emptyList(),
+    val selectedKnowledgeMemoryTitles: List<String> = emptyList(),
+    val selectedKnowledgeMemoryContext: String = "",
 ) {
     val canCompactContext: Boolean get() = !isStreaming && messageEdit == null && history.any {
         !it.contextSummary && (it.role == "assistant" || it.role == "tool")

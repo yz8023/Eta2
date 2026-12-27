@@ -46,6 +46,9 @@ import io.github.mangi.eta.agent.scheduler.ScheduledTaskRunContext
 import io.github.mangi.eta.data.model.ScheduledTaskSessionMode
 import io.github.mangi.eta.config.Prefs
 import io.github.mangi.eta.config.AgentAuthorizationMode
+import io.github.mangi.eta.config.AgentCollaborationMode
+import io.github.mangi.eta.config.AgentCollaborationModeTransition
+import io.github.mangi.eta.config.AgentGoalStatus
 import io.github.mangi.eta.core.AndroidAgentLogger
 import io.github.mangi.eta.core.safeLogType
 import io.github.mangi.eta.data.model.ModelReasoningCapabilities
@@ -85,6 +88,8 @@ import java.io.InputStream
 import java.io.OutputStream
 import java.security.MessageDigest
 import java.util.UUID
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
@@ -1140,6 +1145,60 @@ internal class AgentAppState(
         }
     }
 
+    fun updateCollaborationMode(mode: AgentCollaborationMode) {
+        val current = homeState
+        if (!current.isConversationLoaded || current.isStreaming || current.isCompacting || current.messageEdit != null) return
+        if (current.collaborationMode == mode) return
+        val goalStatus = AgentCollaborationModeTransition.goalStatus(
+            currentMode = current.collaborationMode,
+            nextMode = mode,
+            currentStatus = current.goalStatus,
+            hasObjective = current.goalObjective.isNotBlank(),
+        )
+        updateCurrentConversation(
+            current.copy(collaborationMode = mode, goalStatus = goalStatus),
+            updateTimestamp = false,
+        )
+        if (selectedConversationId != null) persistConversations()
+    }
+
+    fun updateGoalDetails(objective: String, checkpoint: String) {
+        val current = homeState
+        if (!current.isConversationLoaded || current.isStreaming || current.isCompacting || current.messageEdit != null) return
+        val normalizedObjective = objective.trim()
+        val normalizedCheckpoint = checkpoint.trim()
+        val status = if (normalizedObjective.isBlank()) AgentGoalStatus.INACTIVE else AgentGoalStatus.ACTIVE
+        val mode = when {
+            normalizedObjective.isBlank() -> current.collaborationMode
+            current.collaborationMode == AgentCollaborationMode.PLAN -> AgentCollaborationMode.PLAN
+            else -> AgentCollaborationMode.GOAL
+        }
+        updateCurrentConversation(
+            current.copy(
+                collaborationMode = mode,
+                goalObjective = normalizedObjective,
+                goalCheckpoint = normalizedCheckpoint,
+                goalStatus = status,
+            ),
+            updateTimestamp = false,
+        )
+        if (selectedConversationId != null) persistConversations()
+    }
+
+    fun completeGoal() {
+        val current = homeState
+        if (!current.isConversationLoaded || current.isStreaming || current.isCompacting) return
+        if (current.goalObjective.isBlank()) return
+        updateCurrentConversation(
+            current.copy(
+                collaborationMode = AgentCollaborationMode.DEFAULT,
+                goalStatus = AgentGoalStatus.COMPLETED,
+            ),
+            updateTimestamp = false,
+        )
+        if (selectedConversationId != null) persistConversations()
+    }
+
     /** 聊天内切换同时改当前会话绑定与默认模型；默认模型供新会话和系统助手入口使用。 */
     fun selectModel(modelId: String) {
         if (
@@ -1903,6 +1962,7 @@ internal class AgentAppState(
         )
         val projectId = conversationProjectIds[conversationId]
             ?.takeIf { id -> projects.any { it.id == id } }
+        val sourceState = conversationsById[conversationId]
         val newId = newConversationId()
         val now = System.currentTimeMillis()
         val title = appContext.getString(
@@ -1930,6 +1990,10 @@ internal class AgentAppState(
             input = prompt,
             inputSyncVersion = previousSyncVersion + 1,
             focusInputOnSync = true,
+            collaborationMode = sourceState?.collaborationMode ?: AgentCollaborationMode.DEFAULT,
+            goalObjective = sourceState?.goalObjective.orEmpty(),
+            goalCheckpoint = sourceState?.goalCheckpoint.orEmpty(),
+            goalStatus = sourceState?.goalStatus ?: AgentGoalStatus.INACTIVE,
         )
         conversationsById = conversationsById + (newId to state)
         homeState = state
@@ -2284,31 +2348,71 @@ internal class AgentAppState(
         if (!persistConversations().await()) error(appContext.getString(R.string.conversation_persistence_failed))
         val title = conversationTitles[conversationId]?.takeIf { it.isNotBlank() }
             ?: appContext.getString(R.string.conversation_unnamed)
+        val labels = conversationExportLabels()
         return withContext(Dispatchers.IO) { ConversationMarkdownExporter.export(
             title = title,
             messages = AgentConversationStore.loadAllMessages(appContext, conversationId),
-            labels = ConversationMarkdownExporter.Labels(
-                user = appContext.getString(R.string.conversation_export_user),
-                assistant = appContext.getString(R.string.conversation_export_assistant),
-                thinking = appContext.getString(R.string.conversation_export_thinking),
-                toolLineFormat = appContext.getString(R.string.conversation_export_tool_line),
-                toolsLineFormat = appContext.getString(R.string.conversation_export_tools_line),
-                argumentsFormat = appContext.getString(R.string.conversation_export_tool_arguments),
-                resultFormat = appContext.getString(R.string.conversation_export_tool_result),
-                imagesFormat = appContext.getString(R.string.conversation_export_images),
-                toolStatusRunning = appContext.getString(R.string.tool_status_running),
-                toolStatusSuccess = appContext.getString(R.string.tool_status_success),
-                toolStatusFailed = appContext.getString(R.string.tool_status_failed),
-                toolStatusUnknown = appContext.getString(R.string.tool_status_unknown),
-                noticeStopped = noticeText(SystemNoticeCode.Stopped),
-                noticeEmptyResult = noticeText(SystemNoticeCode.EmptyResult),
-                noticeModelRetry = noticeText(SystemNoticeCode.ModelRetry),
-                noticeContextCompaction = noticeText(SystemNoticeCode.ContextCompaction),
-                noticeRuntimeFailed = noticeText(SystemNoticeCode.RuntimeFailed),
-                noticeInterrupted = noticeText(SystemNoticeCode.Interrupted),
-            ),
+            labels = labels,
         ) }
     }
+
+    suspend fun exportConversationsArchive(
+        conversationIds: List<String>,
+        output: OutputStream,
+    ): Int {
+        if (!persistConversations().await()) error(appContext.getString(R.string.conversation_persistence_failed))
+        val targets = conversationIds.distinct().mapNotNull { id ->
+            if (id !in conversationsById) return@mapNotNull null
+            id to (conversationTitles[id]?.takeIf(String::isNotBlank)
+                ?: appContext.getString(R.string.conversation_unnamed))
+        }
+        require(targets.isNotEmpty()) { appContext.getString(R.string.conversation_export_failed) }
+        val labels = conversationExportLabels()
+
+        return withContext(Dispatchers.IO) {
+            ZipOutputStream(output.buffered()).use { archive ->
+                archive.setLevel(6)
+                targets.forEachIndexed { index, (id, title) ->
+                    val markdown = ConversationMarkdownExporter.export(
+                        title = title,
+                        messages = AgentConversationStore.loadAllMessages(appContext, id),
+                        labels = labels,
+                    )
+                    val entryName = ConversationMarkdownExporter.archiveEntryName(
+                        title = title,
+                        fallback = appContext.getString(R.string.conversation_export_default_name),
+                        conversationId = id,
+                        ordinal = index + 1,
+                    )
+                    archive.putNextEntry(ZipEntry(entryName))
+                    archive.write(markdown.toByteArray(Charsets.UTF_8))
+                    archive.closeEntry()
+                }
+                targets.size
+            }
+        }
+    }
+
+    private fun conversationExportLabels() = ConversationMarkdownExporter.Labels(
+        user = appContext.getString(R.string.conversation_export_user),
+        assistant = appContext.getString(R.string.conversation_export_assistant),
+        thinking = appContext.getString(R.string.conversation_export_thinking),
+        toolLineFormat = appContext.getString(R.string.conversation_export_tool_line),
+        toolsLineFormat = appContext.getString(R.string.conversation_export_tools_line),
+        argumentsFormat = appContext.getString(R.string.conversation_export_tool_arguments),
+        resultFormat = appContext.getString(R.string.conversation_export_tool_result),
+        imagesFormat = appContext.getString(R.string.conversation_export_images),
+        toolStatusRunning = appContext.getString(R.string.tool_status_running),
+        toolStatusSuccess = appContext.getString(R.string.tool_status_success),
+        toolStatusFailed = appContext.getString(R.string.tool_status_failed),
+        toolStatusUnknown = appContext.getString(R.string.tool_status_unknown),
+        noticeStopped = noticeText(SystemNoticeCode.Stopped),
+        noticeEmptyResult = noticeText(SystemNoticeCode.EmptyResult),
+        noticeModelRetry = noticeText(SystemNoticeCode.ModelRetry),
+        noticeContextCompaction = noticeText(SystemNoticeCode.ContextCompaction),
+        noticeRuntimeFailed = noticeText(SystemNoticeCode.RuntimeFailed),
+        noticeInterrupted = noticeText(SystemNoticeCode.Interrupted),
+    )
 
     private fun noticeText(code: SystemNoticeCode): String = appContext.getString(
         when (code) {
@@ -2351,6 +2455,28 @@ internal class AgentAppState(
         if (!homeState.isConversationLoaded) return
         updateCurrentConversation(
             homeState.copy(selectedSkillIds = emptyList()),
+            updateTimestamp = false,
+        )
+    }
+
+    fun selectKnowledgeGraphMemory(
+        nodeIds: List<String>,
+        titles: List<String>,
+        context: String,
+    ) {
+        val current = homeState
+        if (!current.isConversationLoaded || current.isStreaming || current.isCompacting || current.messageEdit != null) return
+        val ids = nodeIds.filter(String::isNotBlank).distinct().take(80)
+        updateCurrentConversation(
+            current.copy(
+                selectedKnowledgeMemoryNodeIds = ids,
+                selectedKnowledgeMemoryTitles = if (ids.isEmpty()) {
+                    emptyList()
+                } else {
+                    titles.filter(String::isNotBlank).distinct().take(ids.size)
+                },
+                selectedKnowledgeMemoryContext = if (ids.isEmpty()) "" else context.take(8_000),
+            ),
             updateTimestamp = false,
         )
     }
@@ -2711,6 +2837,18 @@ internal class AgentAppState(
             text = runtimePrompt,
             images = pendingImages.toHistoryImages(),
         ).copy(messageId = userMessage.id)
+        val stateForRun = when {
+            editBoundary != null || state.collaborationMode != AgentCollaborationMode.GOAL -> state
+            state.goalObjective.isNotBlank() && state.goalStatus == AgentGoalStatus.PAUSED ->
+                state.copy(goalStatus = AgentGoalStatus.ACTIVE)
+            state.goalObjective.isNotBlank() && state.goalStatus == AgentGoalStatus.ACTIVE -> state
+            else -> state.copy(
+                goalObjective = prompt
+                    .ifBlank { appContext.getString(R.string.chat_goal_attachment_default) },
+                goalCheckpoint = "",
+                goalStatus = AgentGoalStatus.ACTIVE,
+            )
+        }
 
         val currentTitle = conversationTitles[conversationId]
         val roleplay = state.roleplay
@@ -2764,13 +2902,13 @@ internal class AgentAppState(
             userHistoryMessage = userHistoryMessage,
             messages = messages,
             state = if (preserveCurrentDraft) {
-                state.copy(
+                stateForRun.copy(
                     history = history,
                     journal = editBoundary?.journalPrefix ?: state.journal,
                     messageEdit = null,
                 )
             } else {
-                state.copy(
+                stateForRun.copy(
                     history = history,
                     journal = editBoundary?.journalPrefix ?: state.journal,
                     input = "",
@@ -2996,6 +3134,23 @@ internal class AgentAppState(
         rewriteTargetMessageId: String? = null,
     ) {
         if (conversationId in pendingConversationDeletes || !runStore.register(runId, conversationId)) return
+        val applySelectedKnowledge = operation == AgentRuntimeWire.OP_CHAT &&
+            rewriteTargetMessageId == null &&
+            state.selectedKnowledgeMemoryNodeIds.isNotEmpty()
+        val selectedKnowledgeContext = if (applySelectedKnowledge) {
+            state.selectedKnowledgeMemoryContext
+        } else {
+            ""
+        }
+        val persistedState = if (applySelectedKnowledge) {
+            state.copy(
+                selectedKnowledgeMemoryNodeIds = emptyList(),
+                selectedKnowledgeMemoryTitles = emptyList(),
+                selectedKnowledgeMemoryContext = "",
+            )
+        } else {
+            state
+        }
         // 发送即绑定：会话记住本轮实际使用的模型，回落到默认模型时也随之更新。
         val runModelId = state.effectiveModelId
         val runReasoningEffort = providers.enabledModel(runModelId)?.let { (provider, model) ->
@@ -3004,7 +3159,7 @@ internal class AgentAppState(
 
         updateConversation(
             conversationId,
-            state.copy(
+            persistedState.copy(
                 modelId = runModelId,
                 isStreaming = true,
                 history = if (operation == AgentRuntimeWire.OP_REWRITE_REPLY) state.history else history + listOfNotNull(userHistoryMessage),
@@ -3068,12 +3223,16 @@ internal class AgentAppState(
             } else {
                 null
             }
+            val runDirectives = listOfNotNull(
+                skillDirective?.takeIf(String::isNotBlank),
+                selectedKnowledgeContext.takeIf(String::isNotBlank),
+            )
             val config = RuntimeConfigRepository.runtimeConfigFor(runModelId)?.let { baseConfig ->
-                if (skillDirective.isNullOrBlank()) {
+                if (runDirectives.isEmpty()) {
                     baseConfig
                 } else {
                     baseConfig.copy(
-                        systemPrompt = (baseConfig.systemPrompt + "\n\n" + skillDirective).trim(),
+                        systemPrompt = (baseConfig.systemPrompt + "\n\n" + runDirectives.joinToString("\n\n")).trim(),
                     )
                 }
             }?.copy(
@@ -3085,6 +3244,10 @@ internal class AgentAppState(
                 deviceSensitiveActionTools =
                     agentBooleanForUi(Prefs.Keys.AGENT_DEVICE_SENSITIVE_ACTION_TOOLS),
                 authorizationMode = authorizationMode.wireValue,
+                collaborationMode = state.collaborationMode.wireValue,
+                goalObjective = state.goalObjective,
+                goalCheckpoint = state.goalCheckpoint,
+                goalStatus = state.goalStatus.wireValue,
                 subagentTools = agentBooleanForUi(Prefs.Keys.AGENT_SUBAGENT_ENABLED),
                 thinkingEnabled = runReasoningEffort.enablesReasoning,
                 reasoningEffort = runReasoningEffort,
@@ -3732,6 +3895,13 @@ internal class AgentAppState(
             pendingImages = draft.pendingImages,
             pendingFileReferences = draft.pendingFileReferences,
             modelId = draft.modelId,
+            collaborationMode = draft.collaborationMode,
+            goalObjective = draft.goalObjective,
+            goalCheckpoint = draft.goalCheckpoint,
+            goalStatus = draft.goalStatus,
+            selectedKnowledgeMemoryNodeIds = draft.selectedKnowledgeMemoryNodeIds,
+            selectedKnowledgeMemoryTitles = draft.selectedKnowledgeMemoryTitles,
+            selectedKnowledgeMemoryContext = draft.selectedKnowledgeMemoryContext,
         )
         conversationPaneState = conversationPaneState.copy(selectedConversationId = null)
     }
