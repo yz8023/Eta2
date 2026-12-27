@@ -138,21 +138,44 @@ exist.
 
 ## v4.1.20 app-module builder checklist
 
-- [ ] Review the uploaded Hellobike module conversations and retain the exact
+- [x] Review the uploaded Hellobike module conversations and retain the exact
   user requirements: preserve core navigation/profile/account/orders; trim
   advertisement, recommendation, and launch-promotion UI.
-- [ ] Tools page offers an installed-app selector and one-click task start in a
+- [x] Tools page offers an installed-app selector and one-click task start in a
   new conversation, with the selected app APK attached through Eta's existing
   file-reference path.
-- [ ] The task prompt is bounded, package-validated, requests libxposed API
+- [x] The task prompt is bounded, package-validated, requests libxposed API
   102.0.0, and refuses to report unverified runtime behavior as a pass.
-- [ ] Built-in `xposed-module-builder` instructions use modern API 102 metadata
+- [x] Built-in `xposed-module-builder` instructions use modern API 102 metadata
   and callbacks, default to no DexKit, and require unit/build/static/runtime
   evidence as distinct test stages.
-- [ ] Route, prompt, localization, and UI wiring regression checks pass; update
+- [x] Route, prompt, localization, and UI wiring regression checks pass; update
   the changelog and preserve the attached conversation review.
-- [ ] If released, verify the GitHub Actions job, version/tag, signed APK, ZIP,
+- [x] Verify the GitHub Actions job, version/tag, signed APK, ZIP,
   and published assets before handoff.
+
+## v4.1.20-eta2 release evidence
+
+- Release tag `v4.1.20-eta2` points to commit
+  `46dcf8597418f54201008b999b2bf3d40771af0e`.
+- GitHub Actions run: [52137840150](https://github.com/yz8023/Eta2/actions/runs/52137840150);
+  lint and full unit tests passed, Debug/Release APK builds passed, and release
+  publication completed.
+- Published Release: https://github.com/yz8023/Eta2/releases/tag/v4.1.20-eta2
+- Assets: `Eta2-v4.1.20-eta2.apk` (32,972,560 bytes) and
+  `Eta2-v4.1.20-eta2-release.zip` (32,313,633 bytes).
+- APK SHA-256:
+  `794a00ccd664e2597686f3eb644a7e03734b7a4bb551127c1fbcbae4edae8b47`.
+- ZIP SHA-256:
+  `28b4fb67ecabbfa83fa03825c9e2efb6d26bd03698a8faabd2760a05a3a60925`.
+- `apksigner verify` passed; the certificate SHA-256 matches the previous Eta2
+  release certificate (`70e649e1cc172046822e5f0317562cc058bbe78ef42a60d59e8636c8be3f5094`).
+  The ZIP integrity check passed, and its embedded APK hash matches the
+  standalone APK and `SHA256SUMS.txt`. The manifest reports version code
+  `2026122703` and version name `4.1.20-eta2`.
+- This release tests the one-click workflow, prompt contract, and Eta2 build.
+  Actual target-app Hook behavior is intentionally only marked verified when
+  the selected package's LSPosed scope is active and the UI is exercised.
 
 ## v4.1.18 release evidence
 
