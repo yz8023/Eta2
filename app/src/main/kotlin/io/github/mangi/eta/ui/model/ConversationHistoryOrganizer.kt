@@ -35,7 +35,6 @@ internal object ConversationHistoryOrganizer {
         """^\s*(?:续聊|续接|continue)\s*[:：]\s*""",
         RegexOption.IGNORE_CASE,
     )
-    private val trailingSequence = Regex("""\s*[（(]?(?:第)?\d+(?:[/／]\d+)?[）)]?\s*$""")
     private val importedSourceTitle = Regex(
         """^\s*(?:导入|imported)\s*·\s*([^·]+?)\s*·""",
         RegexOption.IGNORE_CASE,
@@ -105,20 +104,15 @@ internal object ConversationHistoryOrganizer {
 
     private fun continuationRoot(rawTitle: String): String {
         var title = rawTitle.trim()
-        var containsWrappedContinuationTitle = false
         repeat(6) {
             val wrapped = continuationWrapped.matchEntire(title)
             if (wrapped != null) {
-                containsWrappedContinuationTitle = true
                 title = wrapped.groupValues[1].trim()
                 return@repeat
             }
             val stripped = continuationPrefix.replaceFirst(title, "").trim()
             if (stripped == title) return@repeat
             title = stripped
-        }
-        if (!containsWrappedContinuationTitle) {
-            title = trailingSequence.replace(title, "").trim()
         }
         return title.trim('：', ':', '-', '—', '·', ' ')
     }

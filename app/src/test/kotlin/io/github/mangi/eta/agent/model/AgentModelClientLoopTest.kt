@@ -37,7 +37,7 @@ import org.junit.Test
 
 class AgentModelClientLoopTest {
     @Test
-    fun userChoiceIsCollectedBeforeSiblingToolsAndSiblingActionsMustBeReissued() {
+    fun resultPreferenceIsCollectedBeforeSiblingToolsAndSiblingActionsMustBeReissued() {
         val controller = AgentRunController()
         val events = mutableListOf<AgentEvent>()
         val executed = mutableListOf<String>()
@@ -70,7 +70,7 @@ class AgentModelClientLoopTest {
                             toolCall(
                                 "ask-1",
                                 AgentUserQuestionToolCatalog.NAME,
-                                """{"question":"是否写入数据？","options":[{"id":"allow","label":"允许"},{"id":"deny","label":"拒绝"}]}""",
+                                """{"question":"摘要应使用哪种格式？","options":[{"id":"table","label":"表格"},{"id":"text","label":"文本"}]}""",
                             ),
                         ),
                     )
@@ -79,7 +79,7 @@ class AgentModelClientLoopTest {
                     val toolResults = request.messages.filterIsInstance<AgentMessage.ToolResult>()
                     assertEquals(2, toolResults.size)
                     assertTrue(request.messages.toString().contains("USER_DECISION_REQUIRES_REEVALUATION"))
-                    assertTrue(request.messages.toString().contains(""""choice_id":"deny""""))
+                    assertTrue(request.messages.toString().contains(""""choice_id":"text""""))
                     assistant(content = "已按拒绝处理，没有写入数据。", finishReason = "stop")
                 },
             ),
@@ -111,7 +111,7 @@ class AgentModelClientLoopTest {
                     event.name == AgentUserQuestionToolCatalog.NAME
                 ) {
                     // Simulate a user tapping as soon as the card appears.
-                    assertTrue(controller.answerUserQuestion(event.toolCallId, "deny"))
+                    assertTrue(controller.answerUserQuestion(event.toolCallId, "text"))
                 }
             },
         )

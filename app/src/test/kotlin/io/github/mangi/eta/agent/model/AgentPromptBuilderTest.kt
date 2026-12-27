@@ -180,7 +180,7 @@ class AgentPromptBuilderTest {
         assertTrue(core.contains("直接调用工具获取实际结果"))
         assertTrue(core.contains("不要先输出计划或过程播报"))
         assertTrue(core.contains("同一轮并行调用"))
-        assertTrue(core.contains("仅在用户明确要求时执行"))
+        assertTrue(core.contains("按当前授权模式执行用户明确任务所需的操作"))
         assertTrue(core.contains("不要把 ok=true 当作目标已达成"))
         assertTrue(core.contains("表示用户已开启对应能力"))
         assertTrue(core.contains("模糊指代"))
