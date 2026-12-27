@@ -49,9 +49,9 @@ import io.github.mangi.eta.agent.memory.ConversationKnowledgeCategory
 import io.github.mangi.eta.agent.memory.ConversationKnowledgeEdge
 import io.github.mangi.eta.agent.memory.ConversationKnowledgeGraphScope
 import io.github.mangi.eta.agent.memory.ConversationKnowledgeGraph
+import io.github.mangi.eta.agent.memory.ConversationKnowledgeGraphBuilder
 import io.github.mangi.eta.agent.memory.AgentKnowledgeGraph
 import io.github.mangi.eta.agent.memory.AgentKnowledgeGraphBuilder
-import io.github.mangi.eta.agent.memory.ConversationKnowledgeNode
 import io.github.mangi.eta.agent.memory.ConversationKnowledgeNode
 import io.github.mangi.eta.ui.components.PageScaffold
 import io.github.mangi.eta.ui.layout.horizontalCutoutPadding
@@ -480,8 +480,7 @@ private fun GraphScopePill(
         onClick = onClick,
         minHeight = 36.dp,
         insideMargin = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
-    ) {
-    }
+    )
 }
 
 @Composable
