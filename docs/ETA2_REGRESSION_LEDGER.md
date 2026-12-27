@@ -309,6 +309,11 @@ exist.
   after explicit Sync, derives topics and relationships deterministically, and
   makes no model or embedding request. The graph is conversation memory, not a
   codebase AST index.
+- The first v4.1.22 Actions run failed compilation after the input controls were
+  split into a wrapping rail: one parent container was left unclosed, making
+  later composables local declarations. The graph screen also missed two
+  imports, and the sealed-message mapping needed an `else` case. These compile
+  errors are corrected before the replacement run.
 
 ## v4.1.18 release evidence
 

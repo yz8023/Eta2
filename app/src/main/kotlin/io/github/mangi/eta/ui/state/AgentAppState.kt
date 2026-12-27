@@ -2395,6 +2395,7 @@ internal class AgentAppState(
                 } else {
                     null
                 }
+                else -> null
             }
         }
         return ConversationKnowledgeGraphSourceBatch(
