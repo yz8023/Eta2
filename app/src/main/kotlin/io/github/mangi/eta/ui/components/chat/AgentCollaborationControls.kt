@@ -98,11 +98,6 @@ internal fun AgentCollaborationModeChip(
     } else {
         colors.onSurface.copy(alpha = if (isDark) 0.10f else 0.065f)
     }
-    val borderColor = if (selected) {
-        colors.primary.copy(alpha = if (isDark) 0.30f else 0.22f)
-    } else {
-        colors.onSurface.copy(alpha = if (isDark) 0.10f else 0.065f)
-    }
     val label = stringResource(mode.labelResource())
     val accessibilityLabel = stringResource(R.string.chat_collaboration_mode_accessibility, label)
     val modeIcon = when (mode) {

@@ -460,6 +460,13 @@ exist.
 - The chat chip outline was then made consistent across execution, authorization,
   reasoning, graph, and Skills controls; the formal tag run will build and verify
   this final source revision.
+- The first formal tag run,
+  [52189876664](https://github.com/yz8023/Eta2/actions/runs/52189876664),
+  caught a duplicate local `borderColor` declaration in the execution-chip
+  styling patch. Both release and verification builds stopped at Kotlin
+  compilation, and formal publication was skipped. The duplicate declaration
+  has been removed; publish only after a fresh run passes against the corrected
+  tag target.
 
 The physical-device tap could not be exercised from this workspace. The
 implementation removes the conditional glass-popup route and supplies an
