@@ -445,8 +445,21 @@ exist.
 - [x] Preserve exact/K/M switching, context compaction, and all existing token,
   cache, session, and performance details.
 - [x] Update the changelog and release checklist.
-- [ ] Confirm debug Kotlin compilation and GitHub Actions signed Release build.
+- [x] Confirm debug Kotlin compilation, signed Release APK/ZIP build, lint, and
+  unit tests on GitHub Actions.
 - [ ] Verify the published version, tag, APK/ZIP assets, and checksums.
+
+### v4.1.24 preflight evidence
+
+- GitHub Actions run
+  [52188008704](https://github.com/yz8023/Eta2/actions/runs/52188008704):
+  the signed Debug/Release builds, APK verification, and ZIP packaging passed.
+  Its first lint/test attempt was blocked by Maven Central HTTP 429 while
+  downloading `org.robolectric:nativeruntime-dist-compat:1.0.20`; rerunning only
+  the failed job passed lint and the full unit-test task.
+- The chat chip outline was then made consistent across execution, authorization,
+  reasoning, graph, and Skills controls; the formal tag run will build and verify
+  this final source revision.
 
 The physical-device tap could not be exercised from this workspace. The
 implementation removes the conditional glass-popup route and supplies an

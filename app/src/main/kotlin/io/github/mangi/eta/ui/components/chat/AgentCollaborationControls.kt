@@ -1,6 +1,7 @@
 package io.github.mangi.eta.ui.components.chat
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -97,6 +98,11 @@ internal fun AgentCollaborationModeChip(
     } else {
         colors.onSurface.copy(alpha = if (isDark) 0.10f else 0.065f)
     }
+    val borderColor = if (selected) {
+        colors.primary.copy(alpha = if (isDark) 0.30f else 0.22f)
+    } else {
+        colors.onSurface.copy(alpha = if (isDark) 0.10f else 0.065f)
+    }
     val label = stringResource(mode.labelResource())
     val accessibilityLabel = stringResource(R.string.chat_collaboration_mode_accessibility, label)
     val modeIcon = when (mode) {
@@ -136,6 +142,7 @@ internal fun AgentCollaborationModeChip(
             .heightIn(min = 44.dp)
             .clip(CircleShape)
             .background(backgroundColor, CircleShape)
+            .border(0.5.dp, borderColor, CircleShape)
             .clickable(
                 enabled = enabled,
                 role = Role.Button,
@@ -162,6 +169,7 @@ internal fun AgentCollaborationModeChip(
                         .heightIn(min = 44.dp)
                         .clip(CircleShape)
                         .background(backgroundColor, CircleShape)
+                        .border(0.5.dp, borderColor, CircleShape)
                         .padding(horizontal = 10.dp, vertical = 5.dp),
                 ) {
                     chipContent()
