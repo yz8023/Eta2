@@ -384,7 +384,7 @@ internal class AgentStructuredDeviceTools(
                 .put("tool", tool)
         }
         val packageName = displayIntent.`package`
-            ?: displayIntent.resolveActivity(packageManager)?.activityInfo?.packageName.orEmpty()
+            ?: packageManager.resolveActivity(displayIntent, 0)?.activityInfo?.packageName.orEmpty()
         val displayId = VirtualDisplayController.startIntentOnVirtualDisplay(
             context = context,
             intent = displayIntent,

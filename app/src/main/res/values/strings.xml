@@ -1762,7 +1762,7 @@
   <string name="settings_mcp_servers_summary">External tool servers and local MCP host</string>
   <string name="settings_subagents_summary">Isolated-context delegation, model, and limits</string>
   <string name="settings_characters_summary">Character cards and worldbooks (SillyTavern compatible)</string>
-  <string name="settings_virtual_display_summary">Run cross-app GUI tasks on the background virtual display. Overlay permission only draws Eta's floating controls; it does not isolate another app window. Background execution requires a working Root or LSPosed backend. If unavailable, Eta reports the issue instead of bringing the target app to the foreground.</string>
+  <string name="settings_virtual_display_summary">Run cross-app GUI tasks on the background virtual display. Overlay permission only draws Eta\'s floating controls; it does not isolate another app window. Background execution requires a working Root or LSPosed backend. If unavailable, Eta reports the issue instead of bringing the target app to the foreground.</string>
   <string name="settings_auto_default_assistant_summary">Keep the selected target (Eta or Gemini) as default assistant</string>
   <string name="settings_enforce_accessibility_summary">Prevent the system from disabling accessibility</string>
   <string name="project_section_title">Projects</string>
