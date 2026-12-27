@@ -21,19 +21,11 @@ internal object AgentUserQuestionToolCatalog {
         val options: List<Option>,
     )
 
-    enum class AutoAuthorizationKind {
-        READ_ONLY_DIAGNOSTIC,
-        REQUESTED_CODE_CHANGE,
-    }
-
-    data class AutoAuthorization(
-        val option: Option,
-        val kind: AutoAuthorizationKind,
-    )
+    data class AutoAuthorization(val option: Option)
 
     fun schema(): JSONObject = AgentToolSchema.function(
         name = NAME,
-        description = "暂停当前运行并向用户显示可点选选项，等待其选择后在同一任务上下文中继续。仅在重要方案选择会改变结果、缺少关键范围，或当前授权模式要求确认未授权操作时使用；用户已明确要求或已授权的同一范围不要重复询问。授权全部模式下，明确范围内的只读诊断、源码修改和本地构建许可会由 Runtime 自动继续；安装、替换、发布、付款和对外操作仍需明确选择。最多 4 个选项。",
+        description = "暂停当前运行并向用户显示可点选选项，等待其选择后在同一任务上下文中继续。仅在确实缺少会影响结果的必要信息、重要结果选择无法从任务目标判断，或授权全部模式下涉及系统底层文件修改/设备级关机重启或格机时使用。授权全部模式下，任务明确范围内的常规操作（包括读取、修改、删除普通文件、构建、安装/卸载/替换应用或模块、调试和普通设备操作）无需逐项询问；由 Agent 自行选择稳妥的技术路径。Android/Root 系统授权和付款、登录、安全验证仍交由系统或服务流程处理。最多 4 个选项。",
         parameters = JSONObject()
             .put("type", "object")
             .put(
@@ -96,50 +88,58 @@ internal object AgentUserQuestionToolCatalog {
         return Request(requestId = requestId, question = question, options = options)
     }
 
-    /**
-     * “授权全部”可自动处理用户请求范围内的只读诊断，以及明确的源码修改/本地构建许可。
-     * 安装、替换、删除、发布、付款、登录等动作仍要求显式选择。
-     */
+    /** “授权全部”自动同意范围内的常规操作；系统风险与平台安全流程继续要求确认。 */
     fun autoAuthorization(request: Request): AutoAuthorization? {
         val question = request.question.normalizedPolicyText()
         val asksPermission = PERMISSION_SIGNALS.any { signal -> question.contains(signal) }
         if (!asksPermission) return null
-
-        val kind = when {
-            READ_ONLY_DIAGNOSTIC_SIGNALS.any { signal -> question.contains(signal) } -> {
-                if (READ_ONLY_BLOCKED_ACTION_SIGNALS.any { signal -> question.contains(signal) }) return null
-                AutoAuthorizationKind.READ_ONLY_DIAGNOSTIC
-            }
-            CODE_WORK_CONTEXT_SIGNALS.any { signal -> question.contains(signal) } &&
-                CODE_WORK_ACTION_SIGNALS.any { signal -> question.contains(signal) } -> {
-                if (CODE_WORK_BLOCKED_ACTION_SIGNALS.any { signal -> question.contains(signal) }) return null
-                AutoAuthorizationKind.REQUESTED_CODE_CHANGE
-            }
-            else -> return null
-        }
+        if (question.requiresHumanConfirmation()) return null
 
         val affirmative = request.options.filter { option ->
             val choice = "${option.id} ${option.label}".normalizedPolicyText()
-            val choiceScope = if (kind == AutoAuthorizationKind.REQUESTED_CODE_CHANGE) {
-                "$choice ${option.description.normalizedPolicyText()}"
-            } else {
-                choice
-            }
+            val choiceScope = "$question $choice ${option.description.normalizedPolicyText()}"
             val exactAffirmative = option.label.normalizedPolicyText() in EXACT_AFFIRMATIVE_LABELS
-            val blockedSignals = when (kind) {
-                AutoAuthorizationKind.READ_ONLY_DIAGNOSTIC -> READ_ONLY_BLOCKED_ACTION_SIGNALS
-                AutoAuthorizationKind.REQUESTED_CODE_CHANGE -> CODE_WORK_BLOCKED_ACTION_SIGNALS
-            }
-            val safeChoice = blockedSignals.none { signal -> choiceScope.contains(signal) }
-            safeChoice &&
+            !choiceScope.requiresHumanConfirmation() &&
                 (AFFIRMATIVE_SIGNALS.any { signal -> choice.contains(signal) } || exactAffirmative) &&
                 NEGATIVE_SIGNALS.none { signal -> choice.contains(signal) }
         }
         val option = affirmative.singleOrNull() ?: return null
-        return AutoAuthorization(option = option, kind = kind)
+        return AutoAuthorization(option = option)
     }
 
     fun autoAuthorizationOption(request: Request): Option? = autoAuthorization(request)?.option
+
+    /**
+     * In authorize-all mode, turn routine technical-path questions back into an instruction for
+     * the Agent to choose and execute. Real user preferences and protected actions still pause.
+     */
+    fun shouldAgentChooseTechnicalRoute(request: Request): Boolean {
+        val scope = buildString {
+            append(request.question)
+            request.options.forEach { option ->
+                append(' ')
+                append(option.label)
+                append(' ')
+                append(option.description)
+            }
+        }.normalizedPolicyText()
+        return !scope.requiresHumanConfirmation() &&
+            TECHNICAL_ROUTE_SIGNALS.any { signal -> scope.contains(signal) }
+    }
+
+    fun technicalRouteDecisionResult(request: Request): String =
+        JSONObject()
+            .put("ok", true)
+            .put("status", "agent_must_choose_technical_route")
+            .put("question", request.question)
+            .put(
+                "instruction",
+                "当前为“授权全部”模式，这属于普通技术路径选择，不要等待用户或再次调用 ask_user。" +
+                    "依据用户目标、已读取的项目状态和可访问资源，选择最稳妥且可验证的一条路径并直接执行。" +
+                    "若用户已指定并授权原项目目录且该目录可访问，就直接使用；不要为了方便复制项目或降级成只读。" +
+                    "如果所有可用路径都缺少必要资源，先核实具体缺项，再简洁报告这个真实阻塞。",
+            )
+            .toString()
 
     fun authorizationFingerprint(request: Request): String {
         val canonicalQuestion = request.question.normalizedPolicyText().replace(WHITESPACE, " ")
@@ -156,14 +156,10 @@ internal object AgentUserQuestionToolCatalog {
     }
 
     fun autoAuthorizationResult(request: Request, authorization: AutoAuthorization): String {
-        val instruction = when (authorization.kind) {
-            AutoAuthorizationKind.READ_ONLY_DIAGNOSTIC ->
-                "当前操作授权模式为“授权全部”。此项属于用户请求范围内的只读诊断，已按正向选项继续。" +
-                    "仅执行只读步骤，并向用户说明可能发生的临时应用重启；不要进行写入、删除或对外操作。"
-            AutoAuthorizationKind.REQUESTED_CODE_CHANGE ->
-                "当前操作授权模式为“授权全部”。此项属于任务范围内的源码修改/本地构建许可，已自动继续。" +
-                    "仅修改问题涉及的源文件并执行本地构建和验证；不要安装、替换模块或发布，也不要扩展到其他文件或目录，除非用户明确要求。"
-        }
+        val instruction =
+            "当前操作授权模式为“授权全部”。此项属于用户任务范围内的常规操作，已按唯一明确的正向选项自动继续。" +
+                "只执行当前任务所需的操作，不要扩展到无关数据或未要求的对外动作。若后续实际步骤需要修改系统底层文件、" +
+                "操作整台设备关机/重启，或执行格机、格式化、清除设备数据、恢复出厂设置，先暂停并向用户确认。"
         return JSONObject()
             .put("ok", true)
             .put("status", "authorized_by_mode")
@@ -229,159 +225,255 @@ internal object AgentUserQuestionToolCatalog {
     private const val MAX_OPTION_DESCRIPTION_CHARS = 160
 
     private val PERMISSION_SIGNALS = listOf(
+        "是否",
         "是否允许",
         "允许我",
+        "请允许",
         "是否可以",
         "是否要",
+        "是否需要我",
         "是否需要",
         "能否",
         "是否同意",
         "是否授权",
+        "可以吗",
+        "好吗",
+        "请确认",
         "需要你的确认",
         "需要确认",
+        "需要你的许可",
         "要不要",
+        "需要我",
+        "要我继续",
+        "继续检查",
+        "继续吗",
         "may i",
         "can i",
         "would you allow",
+        "would you like me to",
+        "do you want me to",
+        "do you want me",
         "permission to",
+        "do i have permission",
         "approval to",
+        "need your approval",
         "should i",
+        "shall i",
     )
 
-    private val READ_ONLY_DIAGNOSTIC_SIGNALS = listOf(
-        "只读",
-        "唯读",
-        "诊断",
-        "排查",
-        "检查",
-        "查看",
-        "读取",
-        "探查",
-        "状态查询",
-        "read-only",
-        "readonly",
-        "diagnos",
-        "inspect",
-        "health check",
+    private val TECHNICAL_ROUTE_SIGNALS = listOf(
+        "原目录",
+        "复制到当前工作区",
+        "复制项目",
+        "项目目录",
+        "项目路径",
+        "源码目录",
+        "代码目录",
+        "工作目录",
+        "工作区",
+        "工作树",
+        "新建分支",
+        "切换分支",
+        "只读诊断",
+        "技术路线",
+        "技术路径",
+        "实现路径",
+        "实现方式",
+        "排查方式",
+        "修复方案",
+        "技术方案",
+        "选择一种方式",
+        "选择哪种方式",
+        "使用哪种方法",
+        "which path",
+        "which directory",
+        "working directory",
+        "project directory",
+        "project path",
+        "source directory",
+        "source path",
+        "workspace",
+        "worktree",
+        "git branch",
+        "copy the project",
+        "read-only diagnosis",
+        "technical route",
+        "technical path",
+        "implementation approach",
+        "implementation method",
+        "debugging approach",
+        "which approach",
     )
 
-    private val READ_ONLY_BLOCKED_ACTION_SIGNALS = listOf(
-        "删除",
+    private val DEVICE_POWER_OR_RESET_SIGNALS = listOf(
+        "关机",
+        "关闭手机",
+        "关闭设备",
+        "重启手机",
+        "重启设备",
+        "重启安卓设备",
+        "设备重启",
+        "手机重启",
+        "开机手机",
+        "开机设备",
+        "启动手机",
+        "启动设备",
+        "恢复出厂",
+        "格机",
+        "清除设备数据",
+        "清除所有设备数据",
+        "格式化数据分区",
+        "清空数据分区",
+        "power off phone",
+        "power off device",
+        "shut down phone",
+        "shutdown phone",
+        "shutdown device",
+        "reboot phone",
+        "reboot device",
+        "restart phone",
+        "restart device",
+        "power on phone",
+        "power on device",
+        "turn off phone",
+        "turn off device",
+        "turn on phone",
+        "turn on device",
+        "power cycle device",
+        "factory reset",
+        "wipe data",
+        "wipe device",
+        "format userdata",
+        "format /data",
+        "format data",
+    )
+
+    private val LOW_LEVEL_SYSTEM_TARGET_SIGNALS = listOf(
+        "系统底层文件",
+        "底层系统文件",
+        "系统文件",
+        "系统分区",
+        "引导分区",
+        "启动分区",
+        "恢复分区",
+        "固件分区",
+        "内核文件",
+        "内核分区",
+        "boot partition",
+        "system partition",
+        "vendor partition",
+        "product partition",
+        "recovery partition",
+        "firmware partition",
+        "system file",
+        "vendor file",
+        "bootloader",
+        "boot image",
+        "recovery image",
+        "kernel",
+        "firmware",
+    )
+
+    private val LOW_LEVEL_SYSTEM_MUTATION_SIGNALS = listOf(
         "写入",
+        "改写",
         "修改",
         "更改",
-        "清空",
-        "格式化",
-        "安装",
-        "卸载",
-        "付款",
-        "支付",
-        "购买",
-        "转账",
-        "发送",
-        "提交",
-        "发布",
-        "登录",
-        "验证码",
-        "密码",
-        "密钥",
-        "凭据",
-        "delete",
-        "write",
-        "modify",
-        "erase",
-        "format",
-        "install",
-        "uninstall",
-        "pay",
-        "purchase",
-        "transfer",
-        "send",
-        "submit",
-        "publish",
-        "login",
-        "password",
-        "credential",
-        "secret",
-    )
-
-    private val CODE_WORK_CONTEXT_SIGNALS = listOf(
-        "模块源码",
-        "源代码",
-        "源码",
-        "源文件",
-        "source code",
-        "source file",
-        "code file",
-        "codebase",
-        ".java",
-        ".kt",
-        ".py",
-    )
-
-    private val CODE_WORK_ACTION_SIGNALS = listOf(
-        "修改",
-        "编辑",
-        "修复",
-        "构建",
-        "重新构建",
-        "重建",
-        "编译",
-        "测试",
-        "fix",
-        "edit",
-        "modify",
-        "build",
-        "rebuild",
-        "compile",
-        "test",
-    )
-
-    private val CODE_WORK_BLOCKED_ACTION_SIGNALS = listOf(
+        "覆盖",
         "删除",
-        "清空",
+        "替换",
+        "刷写",
+        "刷机",
         "格式化",
-        "安装",
-        "卸载",
-        "替换模块",
-        "manifest",
-        "权限",
-        "permission",
-        "permissions",
-        "系统设置",
-        "system setting",
+        "改权限",
+        "修改权限",
+        "设置权限",
+        "更新系统",
+        "更新固件",
+        "写分区",
+        "挂载读写",
+        "write",
+        "overwrite",
+        "modify",
+        "replace",
+        "delete",
+        "erase",
+        "flash",
+        "format",
+        "chmod",
+        "chown",
+        "patch",
+        "update",
+        "install",
+    )
+
+    private val LOW_LEVEL_SYSTEM_PATH = Regex(
+        """(^|[^a-z0-9])/(system|system_ext|vendor|product|odm|boot|vendor_boot|recovery|firmware|dev/block|dev/mapper|proc/sys|sys)(/|\b)""",
+    )
+
+    private val FINANCIAL_ACTION_SIGNALS = listOf(
         "付款",
         "支付",
         "购买",
         "转账",
-        "发送",
-        "提交",
-        "发布",
-        "部署",
-        "上传",
+        "payment",
+        "purchase",
+        "transfer money",
+        "financial transaction",
+        "checkout",
+    )
+
+    private val FINANCIAL_ACTION_PATTERN = Regex("""\b(pay|paying|buy)\b""")
+
+    private val ACCOUNT_SECURITY_SIGNALS = listOf(
         "登录",
         "验证码",
         "密码",
         "密钥",
         "凭据",
-        "delete",
-        "erase",
-        "format",
-        "install",
-        "uninstall",
-        "replace module",
-        "pay",
-        "purchase",
-        "transfer",
-        "send",
-        "submit",
-        "publish",
-        "deploy",
-        "upload",
-        "login",
-        "password",
+        "api key",
+        "access token",
+        "refresh token",
+        "private key",
+        "client secret",
         "credential",
         "secret",
+        "二次验证",
+        "安全验证",
+        "login",
+        "password",
+        "verification code",
+        "security verification",
+        "two-factor",
+        "2fa",
+        "otp",
+    )
+
+    private val PLATFORM_PERMISSION_SIGNALS = listOf(
+        "android permission",
+        "system permission",
+        "runtime permission",
+        "permission prompt",
+        "accessibility permission",
+        "grant permission",
+        "enable accessibility",
+        "root permission",
+        "su permission",
+        "grant root",
+        "系统授权弹窗",
+        "系统权限",
+        "应用权限",
+        "无障碍权限",
+        "无障碍服务",
+        "授予权限",
+        "启用无障碍",
+        "悬浮窗权限",
+        "通知访问权限",
+        "运行时权限",
+        "文件访问权限",
+        "root授权",
+        "root 权限",
+        "权限弹窗",
     )
 
     private val AFFIRMATIVE_SIGNALS = listOf(
@@ -429,6 +521,18 @@ internal object AgentUserQuestionToolCatalog {
     private val EXACT_AFFIRMATIVE_LABELS = setOf("是", "是的", "可以", "确定", "好")
 
     private val WHITESPACE = Regex("\\s+")
+
+    private fun String.requiresHumanConfirmation(): Boolean {
+        if (DEVICE_POWER_OR_RESET_SIGNALS.any { contains(it) }) return true
+        if (FINANCIAL_ACTION_SIGNALS.any { contains(it) }) return true
+        if (FINANCIAL_ACTION_PATTERN.containsMatchIn(this)) return true
+        if (ACCOUNT_SECURITY_SIGNALS.any { contains(it) }) return true
+        if (PLATFORM_PERMISSION_SIGNALS.any { contains(it) }) return true
+        val mutatesSystem = LOW_LEVEL_SYSTEM_MUTATION_SIGNALS.any { contains(it) }
+        if (!mutatesSystem) return false
+        return LOW_LEVEL_SYSTEM_TARGET_SIGNALS.any { contains(it) } ||
+            LOW_LEVEL_SYSTEM_PATH.containsMatchIn(this)
+    }
 
     private fun String.normalizedPolicyText(): String = lowercase(Locale.ROOT).trim()
 }

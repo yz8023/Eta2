@@ -70,7 +70,6 @@ import io.github.mangi.eta.ui.model.ConversationPaneUiState
 import io.github.mangi.eta.ui.model.ConversationHistoryLoadState
 import io.github.mangi.eta.ui.model.ConversationSummaryUi
 import io.github.mangi.eta.ui.model.ExternalConversationMessageUi
-import io.github.mangi.eta.ui.model.ExternalConversationViewerState
 import io.github.mangi.eta.ui.model.ExternalHistorySourceUi
 import io.github.mangi.eta.ui.model.MessageEditUiState
 import io.github.mangi.eta.ui.model.PendingFileReferenceUi
@@ -214,8 +213,6 @@ internal class AgentAppState(
     var externalConversations by mutableStateOf<List<ConversationSummaryUi>>(emptyList())
         private set
     var externalHistoryLoading by mutableStateOf(false)
-        private set
-    var externalConversationViewer by mutableStateOf<ExternalConversationViewerState?>(null)
         private set
 
     var conversationPaneState by mutableStateOf(
@@ -1121,7 +1118,7 @@ internal class AgentAppState(
         val runId = runStore.activeRunId(conversationId) ?: return
         val instruction = when (mode) {
             AgentAuthorizationMode.AUTHORIZE_ALL ->
-                "用户刚在输入栏将当前任务授权模式切换为“授权全部”。从现在起，对本任务剩余步骤按授权全部执行：用户明确要求范围内的只读、可逆操作和必要诊断直接继续；可恢复的应用重启风险只需说明，不要再次询问。重要方案选择和新增的破坏性或对外操作仍按提示询问。"
+                "用户刚在输入栏将当前任务授权模式切换为“授权全部”。本任务范围内的普通读取、写入、修改、删除、源码编辑、本地构建、应用/模块安装、卸载或替换、调试和常规设备操作均直接继续；自行选择最优技术路径，不再询问目录选项、是否继续诊断或普通执行许可。只有系统底层文件/分区/引导/固件修改，以及整台设备关机、开机、重启、格机、格式化、清除设备数据或恢复出厂设置需要暂停确认。不要扩张到任务无关数据或未要求的对外动作。Android/Root 系统自身弹窗与付款、登录、安全验证仍按其系统流程处理。"
             AgentAuthorizationMode.ASK_EVERY_TIME ->
                 "用户刚在输入栏将当前任务授权模式切换为“每次询问”。从现在起，对本任务剩余步骤在每组新的有副作用操作前询问一次；只读查询直接执行，已确认范围内不重复询问。"
         }
@@ -1209,6 +1206,11 @@ internal class AgentAppState(
         ) {
             return
         }
+        externalConversationOpenVersion++
+        externalHistorySelectionVersion++
+        selectedExternalHistorySource = null
+        externalConversations = emptyList()
+        externalHistoryLoading = false
         draftProjectId = null
         val selectionVersion = ++conversationSelectionVersion
         cancelHistoryPageLoad()
@@ -1318,6 +1320,7 @@ internal class AgentAppState(
         forceRefresh: Boolean = false,
     ) {
         val selectionVersion = ++externalHistorySelectionVersion
+        externalConversationOpenVersion++
         selectedExternalHistorySource = source
         if (source == null) {
             externalConversations = emptyList()
@@ -1365,65 +1368,24 @@ internal class AgentAppState(
         }
     }
 
-    fun openExternalConversation(source: ExternalHistorySourceUi, conversationId: String) {
-        val openVersion = ++externalConversationOpenVersion
-        val title = externalConversations.firstOrNull { it.id == conversationId }?.title.orEmpty()
-        externalConversationViewer = ExternalConversationViewerState(
-            source = source,
-            conversationId = conversationId,
-            title = title,
-        )
-        scope.launch(Dispatchers.IO) {
-            try {
-                val rows = ExternalConversationRepository.messages(
-                    appContext,
-                    source.toRepositorySource(),
-                    conversationId,
-                )
-                val messages = rows.map { row ->
-                    ExternalConversationMessageUi(
-                        id = row.id,
-                        role = row.role,
-                        content = row.content,
-                        toolName = row.toolName,
-                    )
-                }
-                withContext(Dispatchers.Main.immediate) {
-                    val current = externalConversationViewer ?: return@withContext
-                    if (externalConversationOpenVersion == openVersion &&
-                        current.source.id == source.id &&
-                        current.conversationId == conversationId
-                    ) {
-                        externalConversationViewer = current.copy(loading = false, messages = messages)
-                    }
-                }
-            } catch (cancelled: CancellationException) {
-                throw cancelled
-            } catch (failure: Exception) {
-                AndroidAgentLogger.warn("External history conversation open failed: ${failure.javaClass.simpleName}")
-                withContext(Dispatchers.Main.immediate) {
-                    val current = externalConversationViewer ?: return@withContext
-                    if (externalConversationOpenVersion == openVersion &&
-                        current.source.id == source.id &&
-                        current.conversationId == conversationId
-                    ) {
-                        externalConversationViewer = current.copy(loading = false, messages = emptyList())
-                    }
-                }
-            }
-        }
-    }
+    /**
+     * 点击外部历史记录后，按 Eta 原生会话格式导入并打开；列表扫描仍只读取索引元数据。
+     * 正文只在用户点击具体记录时读取。已导入记录直接复用，不再重复复制。
+     */
+    fun openExternalConversation(
+        source: ExternalHistorySourceUi,
+        conversationId: String,
+        projectId: String? = conversationPaneState.activeProjectId,
+        onImported: (String) -> Unit = {},
+    ) = importExternalConversation(source, conversationId, projectId, onImported)
 
-    /** 用户主动选择续聊或加入项目后才导入正文；旧工具结果保留为文本，绝不重放原应用的调用。 */
     fun importExternalConversation(
         source: ExternalHistorySourceUi,
         conversationId: String,
         projectId: String? = null,
+        onImported: (String) -> Unit = {},
     ) {
-        val viewer = externalConversationViewer ?: return
-        if (viewer.source.id != source.id || viewer.conversationId != conversationId || viewer.messages.isEmpty()) return
         if (projectId != null && projects.none { it.id == projectId }) return
-
         val importPrefs = appContext.getSharedPreferences("external_history_imports", Context.MODE_PRIVATE)
         val importKey = externalHistoryImportKey(source.id, conversationId)
         val existingId = importPrefs.getString(importKey, null)
@@ -1432,17 +1394,66 @@ internal class AgentAppState(
             selectedExternalHistorySource = null
             externalConversations = emptyList()
             externalHistoryLoading = false
-            closeExternalConversationViewer()
             selectConversation(existingId)
+            onImported(existingId)
             return
         }
-        createImportedExternalConversation(
-            source = source,
-            externalConversationId = conversationId,
-            sourceTitle = viewer.title,
-            sourceMessages = viewer.messages,
-            projectId = projectId,
-        )
+        val openVersion = ++externalConversationOpenVersion
+        val title = externalConversations.firstOrNull { it.id == conversationId }?.title.orEmpty()
+        externalHistoryLoading = true
+        scope.launch(Dispatchers.IO) {
+            try {
+                val messages = ExternalConversationRepository.messages(
+                    appContext,
+                    source.toRepositorySource(),
+                    conversationId,
+                ).map { row ->
+                    ExternalConversationMessageUi(
+                        id = row.id,
+                        role = row.role,
+                        content = row.content,
+                        toolName = row.toolName,
+                    )
+                }
+                withContext(Dispatchers.Main.immediate) {
+                    if (externalConversationOpenVersion != openVersion) return@withContext
+                    externalHistoryLoading = false
+                    if (messages.isEmpty()) {
+                        Toast.makeText(
+                            appContext,
+                            appContext.getString(R.string.external_history_import_empty),
+                            Toast.LENGTH_SHORT,
+                        ).show()
+                        return@withContext
+                    }
+                    createImportedExternalConversation(
+                        source = source,
+                        externalConversationId = conversationId,
+                        sourceTitle = title,
+                        sourceMessages = messages,
+                        projectId = projectId,
+                        onImported = onImported,
+                    )
+                }
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (failure: Exception) {
+                AndroidAgentLogger.warn("External history open/import failed: ${failure.javaClass.simpleName}")
+                withContext(Dispatchers.Main.immediate) {
+                    if (externalConversationOpenVersion == openVersion) {
+                        externalHistoryLoading = false
+                        Toast.makeText(
+                            appContext,
+                            appContext.getString(
+                                R.string.external_history_import_failed,
+                                failure.message ?: failure.javaClass.simpleName,
+                            ),
+                            Toast.LENGTH_LONG,
+                        ).show()
+                    }
+                }
+            }
+        }
     }
 
     private fun createImportedExternalConversation(
@@ -1451,6 +1462,7 @@ internal class AgentAppState(
         sourceTitle: String,
         sourceMessages: List<ExternalConversationMessageUi>,
         projectId: String?,
+        onImported: (String) -> Unit,
     ) {
         if (sourceMessages.isEmpty()) return
         if (projectId != null && projects.none { it.id == projectId }) return
@@ -1567,19 +1579,14 @@ internal class AgentAppState(
             .edit()
             .putString(externalHistoryImportKey(source.id, externalConversationId), newId)
             .apply()
-        closeExternalConversationViewer()
         refreshConversationSummaries()
         persistConversations()
+        onImported(newId)
         Toast.makeText(
             appContext,
             appContext.getString(R.string.external_history_imported_toast),
             Toast.LENGTH_SHORT,
         ).show()
-    }
-
-    fun closeExternalConversationViewer() {
-        externalConversationOpenVersion++
-        externalConversationViewer = null
     }
 
     private fun ExternalHistorySourceUi.toRepositorySource() = ExternalHistorySource(

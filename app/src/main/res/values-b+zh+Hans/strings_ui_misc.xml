@@ -176,6 +176,7 @@
 
   <!-- Chat stats popover -->
   <string name="stats_session_title">会话统计</string>
+  <string name="stats_token_tap_to_toggle">点击数字切换精确值 / K、M 简写</string>
   <plurals name="stats_turns_count">
     <item quantity="other">%d 轮</item>
   </plurals>

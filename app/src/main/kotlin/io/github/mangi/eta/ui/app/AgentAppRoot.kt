@@ -57,7 +57,6 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastRoundToInt
 import androidx.compose.ui.window.Dialog
-import androidx.compose.ui.window.DialogProperties
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -67,7 +66,6 @@ import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.device.BoundedRootCommandExecutor
 import io.github.mangi.eta.agent.device.DeviceLocationProvider
 import io.github.mangi.eta.agent.device.RootAccess
-import io.github.mangi.eta.ui.screens.history.ExternalConversationViewerScreen
 import io.github.mangi.eta.ui.screens.scheduled.ScheduledTaskDetailScreen
 import io.github.mangi.eta.ui.screens.scheduled.ScheduledTaskEditorScreen
 import io.github.mangi.eta.ui.screens.scheduled.ScheduledTasksScreen
@@ -672,8 +670,13 @@ fun AgentAppRoot(
                 agentState.refreshExternalHistorySources(forceRefresh = true)
             },
             onOpenExternalConversation = { source, conversationId ->
-                closeConversationPane(animate = true)
-                agentState.openExternalConversation(source, conversationId)
+                focusManager.clearFocus()
+                agentState.openExternalConversation(
+                    source = source,
+                    conversationId = conversationId,
+                    projectId = agentState.conversationPaneState.activeProjectId,
+                    onImported = { closeConversationPane(animate = true) },
+                )
             },
         ) { padding ->
             Box(
@@ -1836,61 +1839,6 @@ fun AgentAppRoot(
         },
     )
 
-    agentState.externalConversationViewer?.let { viewer ->
-        Dialog(
-            onDismissRequest = agentState::closeExternalConversationViewer,
-            properties = DialogProperties(
-                usePlatformDefaultWidth = false,
-                decorFitsSystemWindows = false,
-            ),
-        ) {
-            Box(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .background(MiuixTheme.colorScheme.surface),
-            ) {
-                ExternalConversationViewerScreen(
-                    state = viewer,
-                    projects = agentState.conversationPaneState.projects,
-                    onBack = agentState::closeExternalConversationViewer,
-                    onContinueInEta = {
-                        agentState.importExternalConversation(viewer.source, viewer.conversationId)
-                    },
-                    onImportToProject = { projectId ->
-                        agentState.importExternalConversation(
-                            viewer.source,
-                            viewer.conversationId,
-                            projectId,
-                        )
-                    },
-                    onCreateProject = {
-                        projectEditorRequest = ProjectEditorRequest(
-                            editingProject = null,
-                            openAfterCreate = false,
-                            onCreated = { project ->
-                                agentState.importExternalConversation(
-                                    viewer.source,
-                                    viewer.conversationId,
-                                    project.id,
-                                )
-                            },
-                        )
-                    },
-                    onCopyConversationId = {
-                        val clipboard = context.getSystemService(Context.CLIPBOARD_SERVICE) as ClipboardManager
-                        clipboard.setPrimaryClip(
-                            ClipData.newPlainText("External conversation id", viewer.conversationId),
-                        )
-                        Toast.makeText(
-                            context,
-                            resources.getString(R.string.conversation_id_copied),
-                            Toast.LENGTH_SHORT,
-                        ).show()
-                    },
-                )
-            }
-        }
-    }
 
     var retainedProjectDelete by remember { mutableStateOf<Project?>(null) }
     projectDeleteTarget?.let { retainedProjectDelete = it }

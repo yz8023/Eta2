@@ -167,6 +167,7 @@ internal fun AgentChatInputBar(
     onApplySkillSelection: (List<String>) -> Unit = {},
     onRemoveSelectedSkill: (String) -> Unit = {},
     onClearSelectedSkills: () -> Unit = {},
+    onOpenSkills: () -> Unit = {},
     onCompactContext: () -> Unit,
     canCompactContext: Boolean,
     onSubmit: (String) -> Unit,
@@ -545,17 +546,16 @@ internal fun AgentChatInputBar(
                                 )
                             }
 
-                            if (availableSkills.isNotEmpty()) {
-                                Spacer(modifier = Modifier.width(2.dp))
-                                SkillPickerChip(
-                                    skills = availableSkills,
-                                    selectedSkillIds = selectedSkillIds,
-                                    enabled = !isStreaming && !isEditingMessage,
-                                    glassBackdrop = glassBackdrop,
-                                    inputContainerTopPx = inputContainerTopPx,
-                                    onApply = onApplySkillSelection,
-                                )
-                            }
+                            Spacer(modifier = Modifier.width(2.dp))
+                            SkillPickerChip(
+                                skills = availableSkills,
+                                selectedSkillIds = selectedSkillIds,
+                                enabled = !isStreaming && !isEditingMessage,
+                                glassBackdrop = glassBackdrop,
+                                inputContainerTopPx = inputContainerTopPx,
+                                onApply = onApplySkillSelection,
+                                onOpenSkills = onOpenSkills,
+                            )
                         }
 
                         Spacer(modifier = Modifier.weight(1f))
@@ -713,7 +713,7 @@ internal fun AgentChatInputBar(
 }
 
 /**
- * Skill 选择胶囊：在对话中途选择一个已启用 Skill，把「先读取 SKILL.md 再执行」的指令插入输入框。
+ * Skill 选择胶囊：在对话中途标记要调用的 Skill；只通过本轮系统指令注入，不改动输入框草稿。
  */
 @Composable
 private fun SkillPickerChip(
@@ -723,6 +723,7 @@ private fun SkillPickerChip(
     glassBackdrop: Backdrop?,
     inputContainerTopPx: Float,
     onApply: (List<String>) -> Unit,
+    onOpenSkills: () -> Unit,
 ) {
     var showPopup by remember { mutableStateOf(false) }
     var pendingSkillIds by remember(selectedSkillIds) {
@@ -851,7 +852,22 @@ private fun SkillPickerChip(
                     state = searchState,
                     onClear = { searchState.clearText() },
                 )
-                if (filteredSkills.isEmpty()) {
+                if (selectableSkills.isEmpty()) {
+                    GlassPopupItem(
+                        text = stringResource(R.string.chat_skills_empty),
+                        selected = false,
+                        enabled = false,
+                        onClick = { },
+                    )
+                    GlassPopupItem(
+                        text = stringResource(R.string.chat_skills_manage),
+                        selected = false,
+                        onClick = {
+                            showPopup = false
+                            onOpenSkills()
+                        },
+                    )
+                } else if (filteredSkills.isEmpty()) {
                     GlassPopupItem(
                         text = stringResource(R.string.chat_skills_search_empty),
                         selected = false,

@@ -7,8 +7,8 @@ import java.util.Locale
  * 虚拟屏与物理主屏的空间路由契约。
  *
  * 核心原则：
- * 1. 原地延续走物理主屏：目标应用已经处于物理主屏前台（用户正在注视）时，直接在主屏操作，避免抽走 Task 导致闪退回桌面。
- * 2. 系统全局界面走物理主屏：桌面、SystemUI、Eta 自身留在主屏。
+ * 1. 同包应用已在物理主屏时，后台操作必须创建独立虚拟屏任务；不可把主屏 Task 抽走，也不可直接在主屏操作。
+ * 2. 桌面、SystemUI、Eta 自身等主屏专用目标不会自动启动；需要物理主屏时必须有明确请求。
  * 3. 跨应用委托默认走后台虚拟屏：从 Eta 聊天页发起，或在 A 应用唤醒但需打开后台 B 应用时，在虚拟屏静默执行。
  * 4. 临门一脚台前呈现：遇到收银台、安全窗口（FLAG_SECURE）或模型调用 present_to_user 时，原位迁移回物理主屏。
  */
@@ -210,21 +210,22 @@ internal object CanvasRoutingPolicy {
             if (normalizedTarget == ownPackage || normalizedTarget in MAIN_DISPLAY_ONLY_PACKAGES) {
                 return CanvasLaunchPlan(CanvasTarget.MAIN_DISPLAY, "main_only_package")
             }
-            // 同包名应用正处于物理主屏前台：若在虚拟屏启动，Android 会将该 Task 从主屏抽走，直接破坏用户当前视线。
-            val normalizedForeground = foregroundPackageOnMainDisplay?.trim().orEmpty()
-            if (normalizedForeground.isNotEmpty() && normalizedTarget == normalizedForeground) {
-                return CanvasLaunchPlan(CanvasTarget.MAIN_DISPLAY, "already_on_main")
-            }
         }
         if (!virtualDisplayEnabled) return CanvasLaunchPlan(CanvasTarget.MAIN_DISPLAY, "virtual_disabled")
         if (!backendAvailable) return CanvasLaunchPlan(CanvasTarget.MAIN_DISPLAY, "backend_unavailable")
+        val sameAppAlreadyVisible = normalizedTarget.isNotEmpty() &&
+            normalizedTarget == foregroundPackageOnMainDisplay?.trim().orEmpty()
         return when (requested) {
             RequestedDisplay.VIRTUAL -> CanvasLaunchPlan(CanvasTarget.VIRTUAL_DISPLAY, "requested_virtual")
-            RequestedDisplay.AUTO -> CanvasLaunchPlan(CanvasTarget.VIRTUAL_DISPLAY, "auto_virtual")
+            RequestedDisplay.AUTO -> CanvasLaunchPlan(
+                CanvasTarget.VIRTUAL_DISPLAY,
+                if (sameAppAlreadyVisible) "same_app_isolated_virtual_task" else "auto_virtual",
+            )
             RequestedDisplay.MAIN -> CanvasLaunchPlan(CanvasTarget.MAIN_DISPLAY, "requested_main")
         }
     }
 
     fun isVirtualDisplay(displayId: Int): Boolean =
         displayId != Display.DEFAULT_DISPLAY && displayId > 0
+
 }

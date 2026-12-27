@@ -12,6 +12,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
@@ -20,6 +21,7 @@ import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
@@ -244,7 +246,7 @@ internal fun ContextUsageStatsPopoverPopup(
     onMeasured: ((Size) -> Unit)? = null,
 ) {
     val stats = usage.sessionStats
-    var compactTokenDisplay by remember { mutableStateOf(false) }
+    var compactTokenDisplay by rememberSaveable { mutableStateOf(false) }
     val locale = LocalConfiguration.current.locales[0]
     val formatTokenCount: (Long) -> String = { tokens ->
         if (compactTokenDisplay) formatCompactTokenCount(tokens, locale) else formatExactTokenCount(tokens, locale)
@@ -282,6 +284,14 @@ internal fun ContextUsageStatsPopoverPopup(
                 onValueClick = if (stats.hasTokenUsage) toggleTokenDisplay else null,
             )
             StatsSectionDivider()
+            if (stats.hasTokenUsage) {
+                Text(
+                    text = stringResource(R.string.stats_token_tap_to_toggle),
+                    style = MiuixTheme.textStyles.footnote2.copy(fontSize = 11.sp),
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    modifier = Modifier.padding(bottom = 4.dp),
+                )
+            }
             Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
                 if (usage.contextTokens != null && usage.contextWindow != null && usage.contextWindow > 0) {
                     StatsDetailRow(
@@ -534,7 +544,17 @@ private fun StatsSectionHeader(
 ) {
     val primaryColor = MiuixTheme.colorScheme.onSurface
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = if (onValueClick != null) 40.dp else 24.dp)
+            .then(
+                onValueClick?.let { click ->
+                    Modifier
+                        .clip(RoundedCornerShape(8.dp))
+                        .clickable(role = Role.Button, onClick = click)
+                } ?: Modifier
+            )
+            .padding(horizontal = if (onValueClick != null) 6.dp else 0.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
@@ -573,7 +593,6 @@ private fun StatsSectionHeader(
                 ),
                 color = primaryColor,
                 maxLines = 1,
-                modifier = onValueClick?.let { Modifier.clickable(role = Role.Button, onClick = it) } ?: Modifier,
             )
         }
     }
@@ -599,7 +618,17 @@ private fun StatsDetailRow(
     val labelColor = MiuixTheme.colorScheme.onSurfaceVariantSummary
     val valueColor = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.82f)
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = if (onValueClick != null) 36.dp else 22.dp)
+            .then(
+                onValueClick?.let { click ->
+                    Modifier
+                        .clip(RoundedCornerShape(7.dp))
+                        .clickable(role = Role.Button, onClick = click)
+                } ?: Modifier
+            )
+            .padding(horizontal = if (onValueClick != null) 6.dp else 0.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
@@ -625,7 +654,6 @@ private fun StatsDetailRow(
             color = valueColor,
             textAlign = TextAlign.End,
             maxLines = 1,
-            modifier = onValueClick?.let { Modifier.clickable(role = Role.Button, onClick = it) } ?: Modifier,
         )
     }
 }
@@ -640,7 +668,17 @@ private fun StatsOutputRow(
     val labelColor = MiuixTheme.colorScheme.onSurfaceVariantSummary
     val valueColor = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.82f)
     Row(
-        modifier = Modifier.fillMaxWidth(),
+        modifier = Modifier
+            .fillMaxWidth()
+            .heightIn(min = if (onValueClick != null) 36.dp else 22.dp)
+            .then(
+                onValueClick?.let { click ->
+                    Modifier
+                        .clip(RoundedCornerShape(7.dp))
+                        .clickable(role = Role.Button, onClick = click)
+                } ?: Modifier
+            )
+            .padding(horizontal = if (onValueClick != null) 6.dp else 0.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.SpaceBetween,
     ) {
@@ -677,7 +715,6 @@ private fun StatsOutputRow(
             ),
             textAlign = TextAlign.End,
             maxLines = 1,
-            modifier = onValueClick?.let { Modifier.clickable(role = Role.Button, onClick = it) } ?: Modifier,
         )
     }
 }

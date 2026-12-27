@@ -93,6 +93,9 @@ import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import io.github.mangi.eta.R
 import io.github.mangi.eta.ui.model.ConversationPaneUiState
+import io.github.mangi.eta.ui.model.ConversationHistoryGroup
+import io.github.mangi.eta.ui.model.ConversationHistoryGroupKind
+import io.github.mangi.eta.ui.model.ConversationHistoryOrganizer
 import io.github.mangi.eta.agent.device.RootAccess
 import io.github.mangi.eta.ui.model.ExternalHistorySourceUi
 import io.github.mangi.eta.ui.model.ConversationSummaryUi
@@ -220,18 +223,35 @@ internal fun ConversationPanePanel(
     val isSearching = query.isNotBlank()
     val externalHistoryMode = selectedExternalHistorySource != null
     val displayConversations = if (externalHistoryMode) externalConversations else state.conversations
-    val pinnedConversations = remember(displayConversations, externalHistoryMode) {
-        if (externalHistoryMode) emptyList() else displayConversations.filter { it.isPinned }
+    var organizedHistoryMode by rememberSaveable { mutableStateOf(false) }
+    var expandedOrganizedGroupIds by rememberSaveable { mutableStateOf(emptyList<String>()) }
+    val organizedGroups = remember(displayConversations, selectedExternalHistorySource?.label) {
+        ConversationHistoryOrganizer.group(
+            conversations = displayConversations,
+            sourceAppLabel = selectedExternalHistorySource?.label,
+        )
     }
-    val historyConversations = remember(displayConversations, isSearching, externalHistoryMode) {
+    LaunchedEffect(state.selectedConversationId, organizedGroups) {
+        val selectedGroupId = organizedGroups.firstOrNull { group ->
+            group.conversations.any { it.id == state.selectedConversationId }
+        }?.id ?: return@LaunchedEffect
+        if (selectedGroupId !in expandedOrganizedGroupIds) {
+            expandedOrganizedGroupIds = expandedOrganizedGroupIds + selectedGroupId
+        }
+    }
+    val pinnedConversations = remember(displayConversations, externalHistoryMode, organizedHistoryMode) {
+        if (externalHistoryMode || organizedHistoryMode) emptyList() else displayConversations.filter { it.isPinned }
+    }
+    val historyConversations = remember(displayConversations, isSearching, externalHistoryMode, organizedHistoryMode) {
         when {
+            organizedHistoryMode -> emptyList()
             externalHistoryMode -> displayConversations
             isSearching -> displayConversations.filterNot { it.isPinned }
             else -> displayConversations.filter { !it.isPinned && it.projectId == null }
         }
     }
-    val conversationsByProjectId = remember(displayConversations, externalHistoryMode) {
-        if (externalHistoryMode) {
+    val conversationsByProjectId = remember(displayConversations, externalHistoryMode, organizedHistoryMode) {
+        if (externalHistoryMode || organizedHistoryMode) {
             emptyMap()
         } else {
             displayConversations
@@ -294,10 +314,14 @@ internal fun ConversationPanePanel(
         projectsExpanded,
         expandedProjectIds,
         showAllProjectIds,
+        organizedHistoryMode,
+        organizedGroups,
     ) {
         linkedSetOf<String>().apply {
             pinnedConversations.forEach { add(it.id) }
-            if (!isSearching && projectsExpanded) {
+            if (organizedHistoryMode) {
+                organizedGroups.forEach { group -> group.conversations.forEach { add(it.id) } }
+            } else if (!isSearching && projectsExpanded) {
                 state.projects.forEach { project ->
                     if (project.id in expandedProjectIds) {
                         val list = conversationsByProjectId[project.id].orEmpty()
@@ -424,6 +448,14 @@ internal fun ConversationPanePanel(
                                 }
                             }
 
+                            item(key = "history-view-mode") {
+                                PaneHistoryViewModeToggle(
+                                    organized = organizedHistoryMode,
+                                    enabled = !selectionMode,
+                                    onSelect = { organizedHistoryMode = it },
+                                )
+                            }
+
                             if (pinnedConversations.isNotEmpty()) {
                                 val showPinnedItems = pinnedExpanded || selectionMode
                                 item(key = "section-pinned") {
@@ -485,7 +517,7 @@ internal fun ConversationPanePanel(
                                 }
                             }
 
-                            if (!isSearching && !externalHistoryMode) {
+                            if (!isSearching && !externalHistoryMode && !organizedHistoryMode) {
                                 item(key = "section-projects") {
                                     PaneSectionHeader(
                                         label = stringResource(R.string.project_section_title),
@@ -663,7 +695,90 @@ internal fun ConversationPanePanel(
                                     )
                                 }
                             }
-                            if (historyConversations.isNotEmpty()) {
+                            if (organizedHistoryMode) {
+                                item(key = "section-history-organized") {
+                                    PaneSectionHeader(
+                                        label = stringResource(R.string.conversation_organized_section),
+                                        isFirstSection = pinnedConversations.isEmpty(),
+                                        hasShortcutsAbove = !isSearching,
+                                        collapsible = false,
+                                        expanded = true,
+                                        onToggleExpand = {},
+                                    )
+                                }
+                                organizedGroups.forEach { group ->
+                                    val expanded = group.id in expandedOrganizedGroupIds
+                                    item(key = "organized-group-${group.id}") {
+                                        PaneOrganizedGroupHeader(
+                                            group = group,
+                                            expanded = expanded,
+                                            enabled = !selectionMode,
+                                            onToggle = {
+                                                expandedOrganizedGroupIds =
+                                                    if (expanded) {
+                                                        expandedOrganizedGroupIds - group.id
+                                                    } else {
+                                                        expandedOrganizedGroupIds + group.id
+                                                    }
+                                            },
+                                        )
+                                    }
+                                    if (expanded) {
+                                        items(
+                                            items = group.conversations,
+                                            key = { "organized-${group.id}-${it.id}" },
+                                        ) { conversation ->
+                                            val isChecked = conversation.id in selectedIds
+                                            ConversationHistoryRow(
+                                                conversation = conversation,
+                                                isCurrentConversation = conversation.id == state.selectedConversationId,
+                                                onContinueInNewConversation = {
+                                                    onContinueInNewConversation(conversation.id)
+                                                },
+                                                showProjectBadge = false,
+                                                selectionMode = selectionMode,
+                                                allowContextActions = !externalHistoryMode,
+                                                keepSelectionSlot = isSelectionTransitionActive,
+                                                selectionProgress = selectionProgressProvider,
+                                                checked = isChecked,
+                                                backdrop = paneBackdrop,
+                                                onClick = {
+                                                    if (selectionMode) {
+                                                        selectedIds = if (isChecked) {
+                                                            selectedIds - conversation.id
+                                                        } else {
+                                                            selectedIds + conversation.id
+                                                        }
+                                                    } else if (externalHistoryMode) {
+                                                        onOpenExternalConversation(
+                                                            selectedExternalHistorySource,
+                                                            conversation.id,
+                                                        )
+                                                    } else {
+                                                        onConversationSelected(conversation.id)
+                                                    }
+                                                },
+                                                onTogglePin = { onConversationTogglePin(conversation) },
+                                                onRename = { onConversationRename(conversation) },
+                                                onMoveToProject = { onConversationMoveToProject(conversation) },
+                                                onRemoveFromProject = { onConversationRemoveFromProject(conversation) },
+                                                onExport = { onConversationExport(conversation) },
+                                                onEnterSelectionMode = {
+                                                    selectionMode = true
+                                                    selectedIds = setOf(conversation.id)
+                                                },
+                                                onDelete = { onConversationDelete(conversation) },
+                                            )
+                                        }
+                                    }
+                                }
+                                if (organizedGroups.isEmpty()) {
+                                    item(key = "pane_empty_organized_conversations") {
+                                        EmptyConversations(isSearching = isSearching)
+                                    }
+                                }
+                            }
+                            if (!organizedHistoryMode && historyConversations.isNotEmpty()) {
                                 item(key = "section-history") {
                                     PaneSectionHeader(
                                         label = stringResource(R.string.conversation_section_history),
@@ -722,7 +837,10 @@ internal fun ConversationPanePanel(
                                         onDelete = { onConversationDelete(conversation) },
                                     )
                                 }
-                            } else if (pinnedConversations.isEmpty() && (isSearching || state.projects.isEmpty())) {
+                            } else if (!organizedHistoryMode &&
+                                pinnedConversations.isEmpty() &&
+                                (isSearching || state.projects.isEmpty())
+                            ) {
                                 item(key = "pane_empty_conversations") {
                                     EmptyConversations(isSearching = isSearching)
                                 }
@@ -1165,6 +1283,148 @@ private fun PaneShortcutsSection(
 private const val PROJECT_COLLAPSED_PREVIEW_LIMIT = 5
 // 子对话左缩进对齐上方项目文件夹名的文字首边缘（Folder 22dp + 间距 13dp）。
 private val ProjectChildIndent = ConversationPanelMetrics.ShortcutIconSize + ConversationPanelMetrics.ShortcutIconGap
+
+@Composable
+private fun PaneHistoryViewModeToggle(
+    organized: Boolean,
+    enabled: Boolean,
+    onSelect: (Boolean) -> Unit,
+) {
+    val colors = MiuixTheme.colorScheme
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(
+                horizontal = ConversationPanelMetrics.PaneHorizontalPadding +
+                    ConversationPanelMetrics.RowHorizontalPadding,
+                vertical = 4.dp,
+            ),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = stringResource(R.string.conversation_view_mode_label),
+            style = MiuixTheme.textStyles.footnote1,
+            color = colors.onSurfaceVariantSummary,
+        )
+        Spacer(Modifier.weight(1f))
+        PaneHistoryViewModeChip(
+            label = stringResource(R.string.conversation_view_mode_flat),
+            selected = !organized,
+            enabled = enabled,
+            onClick = { onSelect(false) },
+        )
+        Spacer(Modifier.width(6.dp))
+        PaneHistoryViewModeChip(
+            label = stringResource(R.string.conversation_view_mode_organized),
+            selected = organized,
+            enabled = enabled,
+            onClick = { onSelect(true) },
+        )
+    }
+}
+
+@Composable
+private fun PaneHistoryViewModeChip(
+    label: String,
+    selected: Boolean,
+    enabled: Boolean,
+    onClick: () -> Unit,
+) {
+    val colors = MiuixTheme.colorScheme
+    val tint = if (selected) colors.primary else colors.onSurfaceVariantSummary
+    Row(
+        modifier = Modifier
+            .clip(CircleShape)
+            .background(
+                if (selected) colors.primary.copy(alpha = 0.12f)
+                else colors.onSurface.copy(alpha = 0.045f),
+            )
+            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .padding(horizontal = 11.dp, vertical = 6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(
+            text = label,
+            style = MiuixTheme.textStyles.footnote1,
+            color = tint,
+        )
+    }
+}
+
+@Composable
+private fun PaneOrganizedGroupHeader(
+    group: ConversationHistoryGroup,
+    expanded: Boolean,
+    enabled: Boolean,
+    onToggle: () -> Unit,
+) {
+    val colors = MiuixTheme.colorScheme
+    val title = when (group.kind) {
+        ConversationHistoryGroupKind.PROJECT ->
+            stringResource(R.string.conversation_group_project, group.label)
+        ConversationHistoryGroupKind.APPLICATION ->
+            stringResource(R.string.conversation_group_application, group.label)
+        ConversationHistoryGroupKind.CATEGORY -> stringResource(
+            when (group.label) {
+                "images" -> R.string.conversation_group_category_images
+                "linux" -> R.string.conversation_group_category_linux
+                "engineering" -> R.string.conversation_group_category_engineering
+                else -> R.string.conversation_group_category_model_api
+            },
+        )
+        ConversationHistoryGroupKind.TOPIC ->
+            stringResource(R.string.conversation_group_topic, group.label)
+    }
+    val outline = group.outline.joinToString(" · ")
+    Row(
+        modifier = Modifier
+            .fillMaxWidth()
+            .padding(horizontal = ConversationPanelMetrics.PaneHorizontalPadding)
+            .heightIn(min = ConversationPanelMetrics.RowMinHeight)
+            .clip(RoundedCornerShape(ConversationPanelMetrics.RowCornerRadius))
+            .background(colors.surfaceContainer)
+            .clickable(enabled = enabled, role = Role.Button, onClick = onToggle)
+            .padding(horizontal = ConversationPanelMetrics.RowHorizontalPadding, vertical = 8.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Icon(
+            painter = rememberSymbolPainter(MiuixIcons.Symbol.Folder),
+            contentDescription = null,
+            modifier = Modifier.size(18.dp),
+            tint = colors.primary,
+        )
+        Spacer(Modifier.width(10.dp))
+        Column(modifier = Modifier.weight(1f)) {
+            Text(
+                text = title,
+                style = MiuixTheme.textStyles.body1.copy(fontSize = 14.5.sp),
+                color = colors.onSurface,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+            Text(
+                text = stringResource(
+                    R.string.conversation_group_outline,
+                    group.conversations.size,
+                    outline,
+                ),
+                style = MiuixTheme.textStyles.footnote1.copy(fontSize = 11.5.sp),
+                color = colors.onSurfaceVariantSummary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        Spacer(Modifier.width(8.dp))
+        Icon(
+            painter = rememberSymbolPainter(MiuixIcons.Symbol.ChevronForward),
+            contentDescription = null,
+            modifier = Modifier
+                .size(15.dp)
+                .graphicsLayer { rotationZ = if (expanded) 90f else 0f },
+            tint = colors.onSurfaceVariantSummary,
+        )
+    }
+}
 
 @Composable
 private fun PaneSectionHeader(

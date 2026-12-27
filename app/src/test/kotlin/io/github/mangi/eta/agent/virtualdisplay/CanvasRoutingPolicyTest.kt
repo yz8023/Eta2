@@ -24,15 +24,39 @@ class CanvasRoutingPolicyTest {
     }
 
     @Test
-    fun appAlreadyInForegroundOnMainDisplayStaysOnMainDisplayToPreventTaskStealing() {
-        val target = CanvasRoutingPolicy.decideLaunchTarget(
+    fun appAlreadyInForegroundOnMainDisplayUsesAnIsolatedVirtualTask() {
+        val plan = CanvasRoutingPolicy.decideLaunchPlan(
             virtualDisplayEnabled = true,
             backendAvailable = true,
             requested = RequestedDisplay.AUTO,
             targetPackage = "com.xingin.xhs",
             foregroundPackageOnMainDisplay = "com.xingin.xhs",
         )
-        assertEquals(CanvasTarget.MAIN_DISPLAY, target)
+        assertEquals(CanvasTarget.VIRTUAL_DISPLAY, plan.target)
+        assertEquals("same_app_isolated_virtual_task", plan.reason)
+    }
+
+    @Test
+    fun sameAppLaunchFailsClosedWhenVirtualDisplayCannotBeUsed() {
+        val virtualDisabled = CanvasRoutingPolicy.decideLaunchPlan(
+            virtualDisplayEnabled = false,
+            backendAvailable = true,
+            requested = RequestedDisplay.AUTO,
+            targetPackage = "com.xingin.xhs",
+            foregroundPackageOnMainDisplay = "com.xingin.xhs",
+        )
+        val backendUnavailable = CanvasRoutingPolicy.decideLaunchPlan(
+            virtualDisplayEnabled = true,
+            backendAvailable = false,
+            requested = RequestedDisplay.AUTO,
+            targetPackage = "com.xingin.xhs",
+            foregroundPackageOnMainDisplay = "com.xingin.xhs",
+        )
+
+        assertEquals(CanvasTarget.MAIN_DISPLAY, virtualDisabled.target)
+        assertEquals("virtual_disabled", virtualDisabled.reason)
+        assertEquals(CanvasTarget.MAIN_DISPLAY, backendUnavailable.target)
+        assertEquals("backend_unavailable", backendUnavailable.reason)
     }
 
     @Test
@@ -224,7 +248,7 @@ class CanvasRoutingPolicyTest {
             ).reason,
         )
         assertEquals(
-            "already_on_main",
+            "same_app_isolated_virtual_task",
             CanvasRoutingPolicy.decideLaunchPlan(
                 virtualDisplayEnabled = true,
                 backendAvailable = true,

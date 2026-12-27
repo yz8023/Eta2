@@ -126,8 +126,7 @@ internal class AppLaunchTools(
         }
         if (
             requestedDisplay == CanvasRoutingPolicy.RequestedDisplay.AUTO &&
-            launchPlan.target != CanvasRoutingPolicy.CanvasTarget.VIRTUAL_DISPLAY &&
-            launchPlan.reason != "already_on_main"
+            launchPlan.target != CanvasRoutingPolicy.CanvasTarget.VIRTUAL_DISPLAY
         ) {
             return backgroundDisplayFailure(
                 context = context,
@@ -152,7 +151,7 @@ internal class AppLaunchTools(
         }
         if (
             launchPlan.target == CanvasRoutingPolicy.CanvasTarget.VIRTUAL_DISPLAY &&
-            launchedVirtualId == null
+            (launchedVirtualId == null || !CanvasRoutingPolicy.isVirtualDisplay(launchedVirtualId))
         ) {
             return backgroundDisplayFailure(
                 context = context,
@@ -163,21 +162,23 @@ internal class AppLaunchTools(
             )
         }
 
-        val finalDisplayId = if (launchedVirtualId != null && CanvasRoutingPolicy.isVirtualDisplay(launchedVirtualId)) {
-            setActiveDisplayId(launchedVirtualId)
-            launchedVirtualId
-        } else if (
-            requestedDisplay == CanvasRoutingPolicy.RequestedDisplay.AUTO &&
-            launchPlan.reason == "already_on_main"
-        ) {
-            // The requested app is already the visible task. Do not relaunch its launcher Activity.
-            setActiveDisplayId(Display.DEFAULT_DISPLAY)
-            Display.DEFAULT_DISPLAY
-        } else {
+        val finalDisplayId = if (requestedDisplay == CanvasRoutingPolicy.RequestedDisplay.MAIN) {
             checkCancellation()
             setActiveDisplayId(Display.DEFAULT_DISPLAY)
             context.startActivity(launchIntent)
             Display.DEFAULT_DISPLAY
+        } else {
+            val displayId = launchedVirtualId
+                ?.takeIf(CanvasRoutingPolicy::isVirtualDisplay)
+                ?: return backgroundDisplayFailure(
+                    context = context,
+                    tool = "launch_app",
+                    target = app.packageName,
+                    requestedDisplay = requestedDisplay,
+                    reason = "virtual_create_failed",
+                )
+            setActiveDisplayId(displayId)
+            displayId
         }
         val finalCanvas = if (CanvasRoutingPolicy.isVirtualDisplay(finalDisplayId)) {
             CanvasRoutingPolicy.CanvasTarget.VIRTUAL_DISPLAY.wireName
@@ -234,8 +235,15 @@ internal class AppLaunchTools(
     }
 
     fun presentToUser(args: JSONObject): String {
-        val context = requireContext()
         val reason = args.optString("reason").trim()
+        if (!allowForegroundLaunch() && !requiresUserForegroundHandoff(reason)) {
+            logger.info("Agent local tool action=present_to_user outcome=blocked reason=not_requested")
+            return errorResult(
+                "FOREGROUND_HANDOFF_NOT_REQUESTED",
+                "用户没有要求切到物理主屏；继续使用后台虚拟屏，不要抢占当前前台应用。",
+            )
+        }
+        val context = requireContext()
         val vdSnapshot = VirtualDisplayController.snapshots.value
         val wasVirtual = vdSnapshot.active || CanvasRoutingPolicy.isVirtualDisplay(activeDisplayId())
         val presented = if (wasVirtual) {
@@ -261,6 +269,34 @@ internal class AppLaunchTools(
                 if (reason.isNotBlank()) put("reason", reason)
             }
             .toString()
+    }
+
+    private fun requiresUserForegroundHandoff(reason: String): Boolean {
+        val normalized = reason.lowercase(Locale.ROOT)
+        return listOf(
+            "付款",
+            "支付",
+            "收银台",
+            "登录",
+            "验证码",
+            "安全验证",
+            "安全窗口",
+            "用户确认",
+            "用户输入",
+            "用户接管",
+            "扫码",
+            "payment",
+            "checkout",
+            "login",
+            "verification",
+            "security prompt",
+            "secure window",
+            "flag_secure",
+            "user confirmation",
+            "user takeover",
+            "take over",
+            "qr code",
+        ).any(normalized::contains)
     }
 
     fun openUri(args: JSONObject): String {
@@ -293,10 +329,7 @@ internal class AppLaunchTools(
             ownPackage = context.packageName,
         )
         // AUTO URI launches also stay in the background; never silently switch to the physical screen.
-        if (
-            launchPlan.target != CanvasRoutingPolicy.CanvasTarget.VIRTUAL_DISPLAY &&
-            launchPlan.reason != "already_on_main"
-        ) {
+        if (launchPlan.target != CanvasRoutingPolicy.CanvasTarget.VIRTUAL_DISPLAY) {
             return backgroundDisplayFailure(
                 context = context,
                 tool = "open_uri",
@@ -305,22 +338,15 @@ internal class AppLaunchTools(
                 reason = launchPlan.reason,
             )
         }
-        val virtualId = if (launchPlan.target == CanvasRoutingPolicy.CanvasTarget.VIRTUAL_DISPLAY) {
-            VirtualDisplayController.openUriOnVirtualDisplay(
-                context = context,
-                intent = intent,
-                targetLabel = uri.host ?: uri.scheme.orEmpty(),
-                packageName = resolvedPkg.orEmpty(),
-                rootAvailable = rootAvailable,
-                checkCancellation = checkCancellation,
-            )
-        } else {
-            null
-        }
-        if (
-            launchPlan.target == CanvasRoutingPolicy.CanvasTarget.VIRTUAL_DISPLAY &&
-            virtualId == null
-        ) {
+        val virtualId = VirtualDisplayController.openUriOnVirtualDisplay(
+            context = context,
+            intent = intent,
+            targetLabel = uri.host ?: uri.scheme.orEmpty(),
+            packageName = resolvedPkg.orEmpty(),
+            rootAvailable = rootAvailable,
+            checkCancellation = checkCancellation,
+        )
+        if (virtualId == null) {
             return backgroundDisplayFailure(
                 context = context,
                 tool = "open_uri",
@@ -329,27 +355,14 @@ internal class AppLaunchTools(
                 reason = "virtual_create_failed",
             )
         }
-        val finalDisplayId = if (virtualId != null && CanvasRoutingPolicy.isVirtualDisplay(virtualId)) {
-            setActiveDisplayId(virtualId)
-            virtualId
-        } else {
-            checkCancellation()
-            setActiveDisplayId(Display.DEFAULT_DISPLAY)
-            context.startActivity(intent)
-            Display.DEFAULT_DISPLAY
-        }
+        setActiveDisplayId(virtualId)
+        val finalDisplayId = virtualId
         val finalCanvas = if (CanvasRoutingPolicy.isVirtualDisplay(finalDisplayId)) {
             CanvasRoutingPolicy.CanvasTarget.VIRTUAL_DISPLAY.wireName
         } else {
             CanvasRoutingPolicy.CanvasTarget.MAIN_DISPLAY.wireName
         }
-        val canvasReason = if (finalCanvas == CanvasRoutingPolicy.CanvasTarget.VIRTUAL_DISPLAY.wireName) {
-            launchPlan.reason
-        } else if (launchPlan.target == CanvasRoutingPolicy.CanvasTarget.VIRTUAL_DISPLAY) {
-            "virtual_create_failed"
-        } else {
-            launchPlan.reason
-        }
+        val canvasReason = launchPlan.reason
         logger.info("Agent local tool action=open_uri outcome=started canvas=$finalCanvas reason=$canvasReason")
         return JSONObject()
             .put("ok", true)
@@ -498,17 +511,18 @@ internal object ForegroundLaunchIntentPolicy {
         "打开到主屏",
         "在屏幕上打开",
         "在屏幕上显示",
-        "显示给我",
-        "展示给我",
-        "呈现给我",
-        "让我看",
-        "给我看",
         "打开并展示",
+        "把应用显示给我看",
+        "把应用打开给我看",
+        "打开应用让我查看",
         "bring to foreground",
+        "bring the app to the foreground",
         "in the foreground",
         "foreground display",
         "on the main display",
-        "show me",
+        "show the app on screen",
+        "display the app to me",
+        "open the app so i can see it",
     )
 
     private val foregroundNegationPatterns = listOf(

@@ -67,6 +67,7 @@ private enum class InstallTarget {
     NODE,
     SSH,
     IMPORT,
+    SWITCH,
 }
 
 private data class PackageProfileUi(
@@ -156,8 +157,35 @@ internal fun LinuxEnvironmentScreen(
     var apkAnalysisProgress by remember { mutableStateOf<ApkAnalysisInstallProgress?>(null) }
     var importCandidates by remember { mutableStateOf<List<ExternalLinuxEnvironment>>(emptyList()) }
     var importingPackage by remember { mutableStateOf<String?>(null) }
+    var measuringImportSizes by remember { mutableStateOf(false) }
+    var environmentSwitchState by remember(selectedDistribution, backend) {
+        mutableStateOf(
+            LinuxEnvironmentImporter.switchState(
+                appContext,
+                selectedDistribution,
+                backend,
+            ),
+        )
+    }
     LaunchedEffect(capabilities.root.isGranted) {
-        importCandidates = LinuxEnvironmentImporter.scan(appContext)
+        val found = LinuxEnvironmentImporter.scan(appContext)
+        importCandidates = found
+        measuringImportSizes = found.isNotEmpty()
+        importCandidates = LinuxEnvironmentImporter.measureSizes(appContext, found)
+        measuringImportSizes = false
+    }
+    LaunchedEffect(selectedDistribution, backend) {
+        environmentSwitchState = LinuxEnvironmentImporter.switchState(
+            appContext,
+            selectedDistribution,
+            backend,
+        )
+        status = withContext(Dispatchers.IO) { installer.status() }
+        debianStatus = withContext(Dispatchers.IO) { debianInstaller.status() }
+        profileReady = withContext(Dispatchers.IO) {
+            packageProfileUis.associate { it.target to profileInstallers.getValue(it.target).isReady() }
+        }
+        apkAnalysisReady = withContext(Dispatchers.IO) { apkAnalysisInstaller.isReady() }
     }
     val selectedBaseReady = when (selectedDistribution) {
         LinuxDistribution.ALPINE -> status.state != AlpineEnvironmentState.NOT_INSTALLED
@@ -177,6 +205,7 @@ internal fun LinuxEnvironmentScreen(
                 debianProgress = null
                 profileProgressSummary = null
                 apkAnalysisProgress = null
+                if (busyTarget == InstallTarget.IMPORT) importingPackage = null
                 busyTarget = null
             }
         }
@@ -351,6 +380,121 @@ internal fun LinuxEnvironmentScreen(
         item(key = "import-title") {
             SmallTitle(stringResource(R.string.linux_import_title), modifier = Modifier.animateItem())
         }
+        if (
+            environmentSwitchState.canRestoreCurrent ||
+            environmentSwitchState.canRestorePreviousSelection ||
+            environmentSwitchState.canSwitchToImported
+        ) {
+            item(key = "import-environment-switch") {
+                val switching = busyTarget == InstallTarget.SWITCH
+                val switchToCurrent = environmentSwitchState.canRestoreCurrent ||
+                    environmentSwitchState.canRestorePreviousSelection
+                val importedSizeLabel = if (environmentSwitchState.importedSizeBytes > 0L) {
+                    Formatter.formatShortFileSize(appContext, environmentSwitchState.importedSizeBytes)
+                } else {
+                    stringResource(R.string.linux_import_size_unavailable)
+                }
+                BasicComponent(
+                    title = stringResource(
+                        if (environmentSwitchState.activeImported) {
+                            R.string.linux_import_active_external
+                        } else {
+                            R.string.linux_import_saved_external
+                        },
+                        environmentSwitchState.activeSourceLabel
+                            ?.takeIf(String::isNotBlank)
+                            ?: stringResource(R.string.linux_import_other_app),
+                    ),
+                    summary = stringResource(
+                        if (switchToCurrent) {
+                            R.string.linux_import_current_backup_summary
+                        } else {
+                            R.string.linux_import_saved_external_summary
+                        },
+                        importedSizeLabel,
+                    ),
+                    endActions = {
+                        TextButton(
+                            text = stringResource(
+                                when {
+                                    switching -> R.string.linux_import_switching
+                                    switchToCurrent -> R.string.linux_import_restore_current
+                                    else -> R.string.linux_import_switch_to_external
+                                },
+                            ),
+                            enabled = busyTarget == null,
+                            minWidth = 0.dp,
+                            minHeight = 32.dp,
+                            insideMargin = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+                            onClick = {
+                                if (busyTarget == null) {
+                                    busyTarget = InstallTarget.SWITCH
+                                    resultMessage = null
+                                    launchInstallation {
+                                        val outcome = when {
+                                            environmentSwitchState.canRestoreCurrent ->
+                                                LinuxEnvironmentImporter.switchToCurrent(
+                                                    appContext,
+                                                    selectedDistribution,
+                                                    backend,
+                                                )
+                                            environmentSwitchState.canRestorePreviousSelection -> {
+                                                val previousDistribution =
+                                                    environmentSwitchState.previousDistribution
+                                                val previousBackend = environmentSwitchState.previousBackend
+                                                if (previousDistribution == null || previousBackend == null) {
+                                                    Result.failure<Unit>(IllegalStateException("previous environment unavailable"))
+                                                } else {
+                                                    LinuxEnvironmentSettingsRepository.selectBackend(
+                                                        previousDistribution,
+                                                        previousBackend,
+                                                    )
+                                                    LinuxEnvironmentSettingsRepository.select(previousDistribution)
+                                                    Result.success(Unit)
+                                                }
+                                            }
+                                            else -> LinuxEnvironmentImporter.switchToImported(
+                                                appContext,
+                                                selectedDistribution,
+                                                backend,
+                                            )
+                                        }
+                                        environmentSwitchState = LinuxEnvironmentImporter.switchState(
+                                            appContext,
+                                            selectedDistribution,
+                                            backend,
+                                        )
+                                        status = installer.status()
+                                        debianStatus = debianInstaller.status()
+                                        profileReady = packageProfileUis.associate {
+                                            it.target to profileInstallers.getValue(it.target).isReady()
+                                        }
+                                        apkAnalysisReady = apkAnalysisInstaller.isReady()
+                                        resultMessage = outcome.fold(
+                                            onSuccess = {
+                                                context.getString(
+                                                    if (switchToCurrent) {
+                                                        R.string.linux_import_restored_current
+                                                    } else {
+                                                        R.string.linux_import_switched_external
+                                                    },
+                                                )
+                                            },
+                                            onFailure = {
+                                                context.getString(
+                                                    R.string.linux_import_failed,
+                                                    it.message ?: it.javaClass.simpleName,
+                                                )
+                                            },
+                                        )
+                                    }
+                                }
+                            },
+                        )
+                    },
+                )
+            }
+        }
         item(key = "import-card") {
             Card(
                 modifier = Modifier
@@ -378,13 +522,29 @@ internal fun LinuxEnvironmentScreen(
                 } else {
                     importCandidates.forEach { candidate ->
                         val importing = importingPackage == candidate.packageName
+                        val sizeLabel = candidate.sizeBytes
+                            ?.let { Formatter.formatShortFileSize(appContext, it) }
+                            ?: stringResource(
+                                if (measuringImportSizes) {
+                                    R.string.linux_import_size_calculating
+                                } else {
+                                    R.string.linux_import_size_unavailable
+                                },
+                            )
                         BasicComponent(
                             title = "${candidate.appLabel} · ${candidate.distribution.displayName()}",
-                            summary = candidate.rootfsPath,
+                            summary = stringResource(
+                                R.string.linux_import_candidate_summary,
+                                sizeLabel,
+                                candidate.rootfsPath,
+                            ),
                             endActions = {
                                 TextButton(
                                     text = stringResource(
-                                        if (importing) R.string.linux_importing else R.string.linux_import_action,
+                                        when {
+                                            importing -> R.string.linux_importing
+                                            else -> R.string.linux_import_action
+                                        },
                                     ),
                                     enabled = busyTarget == null && !importing,
                                     minWidth = 0.dp,
@@ -396,6 +556,8 @@ internal fun LinuxEnvironmentScreen(
                                             importingPackage = candidate.packageName
                                             resultMessage = null
                                             launchInstallation {
+                                                val previousDistribution = selectedDistribution
+                                                val previousBackend = backend
                                                 val destination = LinuxEnvironmentPaths.rootfsDir(
                                                     appContext,
                                                     candidate.distribution,
@@ -405,6 +567,23 @@ internal fun LinuxEnvironmentScreen(
                                                     appContext,
                                                     candidate,
                                                     destination,
+                                                )
+                                                if (outcome.isSuccess) {
+                                                    LinuxEnvironmentImporter.rememberCurrentSelectionBeforeImport(
+                                                        appContext,
+                                                        previousDistribution,
+                                                        previousBackend,
+                                                    )
+                                                    LinuxEnvironmentSettingsRepository.selectBackend(
+                                                        candidate.distribution,
+                                                        candidate.backend,
+                                                    )
+                                                    LinuxEnvironmentSettingsRepository.select(candidate.distribution)
+                                                }
+                                                environmentSwitchState = LinuxEnvironmentImporter.switchState(
+                                                    appContext,
+                                                    candidate.distribution,
+                                                    candidate.backend,
                                                 )
                                                 status = installer.status()
                                                 debianStatus = debianInstaller.status()

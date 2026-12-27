@@ -189,8 +189,12 @@ internal object VirtualDisplayController {
     }
 
     private fun isDisplayUsable(manager: DisplayManager, displayId: Int): Boolean = try {
-        val display = manager.getDisplay(displayId)
-        display != null && display.isValid && CanvasRoutingPolicy.hasRequiredDisplayFlags(display.flags)
+        if (!CanvasRoutingPolicy.isVirtualDisplay(displayId)) {
+            false
+        } else {
+            val display = manager.getDisplay(displayId)
+            display != null && display.isValid && CanvasRoutingPolicy.hasRequiredDisplayFlags(display.flags)
+        }
     } catch (exception: Exception) {
         AndroidAgentLogger.warnThrottled("virtual_display_validation_failed") {
             "Virtual display validation failed: type=${exception.safeLogType()}"
@@ -220,7 +224,8 @@ internal object VirtualDisplayController {
             val userId = DeviceToolContract.appUserId(appContext)
             val component = launchIntent.component?.flattenToShortString()
             if (!component.isNullOrBlank()) {
-                val cmd = "am start --user $userId --display $displayId -n ${DeviceToolContract.quote(component)}"
+                val cmd = "am start --user $userId --display $displayId " +
+                    "-f $ROOT_BACKGROUND_LAUNCH_FLAGS -n ${DeviceToolContract.quote(component)}"
                 val exec = BoundedRootCommandExecutor(AndroidAgentLogger, rootAvailable = rootAvailable)
                 try {
                     launchedByRoot = exec.execute(cmd, timeoutMillis = 6_000L).exitCode == 0
@@ -234,7 +239,8 @@ internal object VirtualDisplayController {
             checkCancellation()
             val startedInProcess = runCatching {
                 val intent = Intent(launchIntent).apply {
-                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+                    addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
+                    removeFlags(Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
                 }
                 val options = ActivityOptions.makeBasic().setLaunchDisplayId(displayId)
                 appContext.startActivity(intent, options.toBundle())
@@ -262,6 +268,135 @@ internal object VirtualDisplayController {
     }
 
     /**
+     * 在后台虚拟屏启动非 URI 的系统/应用 Intent。
+     *
+     * 始终使用独立任务标志，避免 Android 把物理主屏上正在使用的同包任务搬到虚拟屏。
+     * 此入口失败时只返回 null，调用方不得退回物理主屏启动。
+     */
+    fun startIntentOnVirtualDisplay(
+        context: Context,
+        intent: Intent,
+        targetLabel: String,
+        packageName: String = "",
+        rootAvailable: () -> Boolean = { RootAccess.isGranted },
+        checkCancellation: () -> Unit = {},
+    ): Int? {
+        checkCancellation()
+        val displayId = ensureVirtualDisplay(context, rootAvailable) ?: return null
+        checkCancellation()
+        val appContext = context.applicationContext
+        val normalizedPackage = packageName.trim()
+        if (normalizedPackage.isNotEmpty()) {
+            mutePackageAudioFocusIfPossible(appContext, normalizedPackage, rootAvailable)
+        }
+        val started = runCatching {
+            val launch = Intent(intent).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
+                removeFlags(Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+            }
+            val options = ActivityOptions.makeBasic().setLaunchDisplayId(displayId)
+            appContext.startActivity(launch, options.toBundle())
+            true
+        }.getOrDefault(false)
+        val startedInBackground = started || startIntentThroughRootBridge(
+            appContext,
+            displayId,
+            intent,
+            rootAvailable,
+            checkCancellation,
+        )
+        if (!startedInBackground) return null
+
+        synchronized(lock) {
+            val current = mutableSnapshots.value
+            if (current.active && current.displayId == displayId) {
+                mutableSnapshots.value = current.copy(
+                    appName = targetLabel.ifBlank { current.appName },
+                    packageName = normalizedPackage.ifBlank { current.packageName },
+                    materializingToMain = false,
+                )
+            }
+        }
+        return displayId
+    }
+
+    private fun startIntentThroughRootBridge(
+        context: Context,
+        displayId: Int,
+        intent: Intent,
+        rootAvailable: () -> Boolean,
+        checkCancellation: () -> Unit,
+    ): Boolean {
+        if (!rootAvailable()) return false
+        val component = intent.component?.flattenToShortString()
+        val targetPackage = intent.`package` ?: intent.component?.packageName
+        val action = intent.action
+        if (component.isNullOrBlank() && targetPackage.isNullOrBlank() && action.isNullOrBlank()) return false
+
+        val parts = mutableListOf(
+            "am", "start",
+            "--user", DeviceToolContract.appUserId(context).toString(),
+            "--display", displayId.toString(),
+            "-f", ROOT_BACKGROUND_LAUNCH_FLAGS,
+        )
+        if (!component.isNullOrBlank()) {
+            parts += listOf("-n", DeviceToolContract.quote(component))
+        } else if (!targetPackage.isNullOrBlank()) {
+            parts += listOf("-p", DeviceToolContract.quote(targetPackage))
+        }
+        action?.takeIf(String::isNotBlank)?.let { parts += listOf("-a", DeviceToolContract.quote(it)) }
+        intent.dataString?.takeIf(String::isNotBlank)?.let { parts += listOf("-d", DeviceToolContract.quote(it)) }
+        intent.type?.takeIf(String::isNotBlank)?.let { parts += listOf("-t", DeviceToolContract.quote(it)) }
+        intent.categories?.sorted()?.forEach { category ->
+            parts += listOf("-c", DeviceToolContract.quote(category))
+        }
+        val extras = intent.extras
+        extras?.keySet()?.sorted()?.forEach { key ->
+            when (val value = extras.get(key)) {
+                is String -> parts += listOf("--es", DeviceToolContract.quote(key), DeviceToolContract.quote(value))
+                is CharSequence -> parts += listOf("--es", DeviceToolContract.quote(key), DeviceToolContract.quote(value.toString()))
+                is Boolean -> parts += listOf("--ez", DeviceToolContract.quote(key), value.toString())
+                is Int -> parts += listOf("--ei", DeviceToolContract.quote(key), value.toString())
+                is Short -> parts += listOf("--ei", DeviceToolContract.quote(key), value.toInt().toString())
+                is Byte -> parts += listOf("--ei", DeviceToolContract.quote(key), value.toInt().toString())
+                is Long -> parts += listOf("--el", DeviceToolContract.quote(key), value.toString())
+                is Float -> parts += listOf("--ef", DeviceToolContract.quote(key), value.toString())
+                is IntArray -> parts += listOf(
+                    "--eia",
+                    DeviceToolContract.quote(key),
+                    DeviceToolContract.quote(value.joinToString(",")),
+                )
+                is ArrayList<*> -> {
+                    if (value.all { it is Int }) {
+                        parts += listOf(
+                            "--eia",
+                            DeviceToolContract.quote(key),
+                            DeviceToolContract.quote(value.joinToString(",") { (it as Int).toString() }),
+                        )
+                    } else if (value.all { it is String && ',' !in it }) {
+                        parts += listOf(
+                            "--esa",
+                            DeviceToolContract.quote(key),
+                            DeviceToolContract.quote(value.joinToString(",")),
+                        )
+                    } else {
+                        return false
+                    }
+                }
+                else -> return false
+            }
+        }
+        checkCancellation()
+        return BoundedRootCommandExecutor(AndroidAgentLogger, rootAvailable = rootAvailable).use { executor ->
+            executor.execute(
+                parts.joinToString(" "),
+                timeoutMillis = 6_000L,
+                maxOutputBytes = 16 * 1024,
+            ).exitCode == 0
+        }
+    }
+
+    /**
      * 在虚拟屏上打开外部 URI。
      */
     fun openUriOnVirtualDisplay(
@@ -281,7 +416,10 @@ internal object VirtualDisplayController {
             mutePackageAudioFocusIfPossible(appContext, normalizedPackage, rootAvailable)
         }
         val started = runCatching {
-            val launch = Intent(intent).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            val launch = Intent(intent).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_MULTIPLE_TASK)
+                removeFlags(Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED)
+            }
             val options = ActivityOptions.makeBasic().setLaunchDisplayId(displayId)
             appContext.startActivity(launch, options.toBundle())
             true
@@ -294,7 +432,8 @@ internal object VirtualDisplayController {
             val exec = BoundedRootCommandExecutor(AndroidAgentLogger, rootAvailable = rootAvailable)
             val ok = try {
                 exec.execute(
-                    "am start --user $userId --display $displayId -a android.intent.action.VIEW -d ${DeviceToolContract.quote(uriString)}",
+                    "am start --user $userId --display $displayId -f $ROOT_BACKGROUND_LAUNCH_FLAGS " +
+                        "-a android.intent.action.VIEW -d ${DeviceToolContract.quote(uriString)}",
                     timeoutMillis = 6_000L,
                 ).exitCode == 0
             } finally {
@@ -822,6 +961,7 @@ internal object VirtualDisplayController {
 
     private const val HANDOFF_ANIMATION_MS = 280L
     private const val HANDOFF_FALLBACK_SETTLE_MS = 260L
+    private const val ROOT_BACKGROUND_LAUNCH_FLAGS = "0x18000000"
     private const val HANDOFF_METHOD_IN_PROCESS = "in_process"
     private const val HANDOFF_METHOD_ROOT_BRIDGE = "root_bridge"
     private const val HANDOFF_METHOD_LAUNCH_FALLBACK = "launch_fallback"

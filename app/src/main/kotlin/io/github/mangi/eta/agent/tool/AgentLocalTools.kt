@@ -133,6 +133,10 @@ internal class AgentLocalTools(
         logger = logger,
         root = rootCommandExecutor,
         rootAvailable = rootAvailable,
+        virtualDisplayEnabled = virtualDisplayEnabled,
+        lsposedAvailable = lsposedAvailable,
+        allowForegroundLaunch = { allowForegroundAppLaunch },
+        setActiveDisplayId = { activeDisplayId = it },
         foregroundAction = ::executeForegroundIntent,
     )
     private val imageTools = AgentImageTools(context, rootCommandExecutor, rootAvailable, imageBudgetProvider)

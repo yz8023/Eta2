@@ -13,15 +13,6 @@ data class ExternalHistorySourceUi(
 )
 
 @Immutable
-data class ExternalConversationViewerState(
-    val source: ExternalHistorySourceUi,
-    val conversationId: String,
-    val title: String,
-    val loading: Boolean = true,
-    val messages: List<ExternalConversationMessageUi> = emptyList(),
-)
-
-@Immutable
 data class ExternalConversationMessageUi(
     val id: String,
     val role: String,

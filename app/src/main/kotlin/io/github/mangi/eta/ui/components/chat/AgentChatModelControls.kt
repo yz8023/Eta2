@@ -94,8 +94,8 @@ internal fun AgentContextUsageButton(
     Box(modifier = modifier) {
         IconButton(
             onClick = { showPopover = !showPopover },
-            minWidth = 34.dp,
-            minHeight = 34.dp,
+            minWidth = 42.dp,
+            minHeight = 42.dp,
             modifier = Modifier
                 .glassPopupAnchor(anchor = popupAnchor, cornerRadius = 17.dp)
                 .onGloballyPositioned {

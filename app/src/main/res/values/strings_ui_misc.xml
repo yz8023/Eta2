@@ -182,6 +182,7 @@
 
   <!-- Chat stats popover -->
   <string name="stats_session_title">Session stats</string>
+  <string name="stats_token_tap_to_toggle">Tap a number to switch between exact and K/M counts</string>
   <plurals name="stats_turns_count">
     <item quantity="one">%d turn</item>
     <item quantity="other">%d turns</item>

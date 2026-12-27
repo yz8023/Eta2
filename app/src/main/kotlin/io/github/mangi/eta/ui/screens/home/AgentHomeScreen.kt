@@ -95,6 +95,7 @@ internal fun AgentHomeScreen(
                     onApplySkillSelection = { onAction(AgentHomeAction.ApplySkillSelection(it)) },
                     onRemoveSelectedSkill = { onAction(AgentHomeAction.RemoveSelectedSkill(it)) },
                     onClearSelectedSkills = { onAction(AgentHomeAction.ClearSelectedSkills) },
+                    onOpenSkills = { onAction(AgentHomeAction.OpenSkills) },
                     onCompactContext = { onAction(AgentHomeAction.CompactContext) },
                     canCompactContext = state.canCompactContext,
                     onModelSelected = { onAction(AgentHomeAction.ModelSelected(it)) },

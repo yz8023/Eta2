@@ -2,10 +2,15 @@
 
 Eta2 是 [Mangi-11/Eta](https://github.com/Mangi-11/Eta) 的增强分支，包名为 `io.github.mangi.eta2`，可与原版 Eta 同时安装。
 
-当前发布版本：[`v4.1.17-eta2`](https://github.com/yz8023/Eta2/releases/tag/v4.1.17-eta2)
+当前发布版本：[`v4.1.18-eta2`](https://github.com/yz8023/Eta2/releases/tag/v4.1.18-eta2)
 
 ## 主要改动
 
+- **“授权全部”真正控制任务决策**：任务范围内的常规读取、修改、构建、安装/替换、调试和设备操作直接执行；常规技术路线由 Agent 自行选择。只在系统底层文件/分区/引导/固件变更及整机电源、重置、清除数据等保护动作前停下确认。
+- **后台应用操作保护前台**：应用、URI 和时钟 Intent 使用后台虚拟屏与独立任务；虚拟屏或 Root/LSPosed 后端不可用时明确失败，不偷偷切到主屏。
+- **历史记录按 Eta 原生方式续聊**：扫描仍仅读取索引；点击外部记录后才读取正文，去重导入并进入 Eta 聊天页。侧栏可在平铺与整理视图间切换，按标题、项目和来源元数据折叠分组。
+- **Linux 环境可切换**：导入前显示来源 rootfs 大小，保留 Eta 当前环境，可在 Eta 环境和导入环境之间切换。
+- **修复聊天常用控制**：Token 统计整行可点切换精确值/K/M；聊天中的 Skills 多选状态完整传到输入栏，只标记本轮调用、不改草稿，空列表时仍可跳转 Skills 管理。
 - **MCP 工具暴露方式**：MCP 设置页新增「直接暴露 / 仅搜索 / 自动（默认）」三种模式。自动模式下工具不超过 16 个时直接暴露，超过后只向模型暴露 `mcp_search_tools` 与 `mcp_call_tool`，先检索准确名称与 Schema 再调用，避免大型 MCP 目录被 64 个工具上限截断。
 - **内置 REA 逆向分析**：随包内置 REA 6.10.1（MIT，约 20 MB），首次使用自动解压到 Linux 环境的 `/opt/eta-rea`，通过 stdio MCP 启动并向模型提供 `rea_search_tools` / `rea_call_tool`，覆盖 APK、DEX、ELF、JavaScript 与 Web 静态分析；Android 分析工具按需下载 JADX 0.7.1 并自动配置 `JAVA_HOME`。REA 只做静态分析，不会运行目标应用。
 - **Root/chroot 兼容**：Root 环境的 rootfs 由 root 解压，App 无权直接写入；REA 与 JADX 会先在 App 缓存中解压，再通过 su 复制到 `/opt/eta-rea`，PRoot 环境仍直接写入。
@@ -74,6 +79,7 @@ Release 包（需要配置签名环境变量）：
 
 ## 说明
 
+- Eta2 v4.1.18 尚未提供独立的应用内 Plan/Goal 模式；输入栏的操作授权开关只管理执行授权，不等同于计划或持续目标模式。Melon Code 1.1.3 的模式参考与后续实现边界见仓库 `docs/MELON_CODE_1_1_3_AGENT_MODES_REVIEW.md`。
 - Codex 兼容模式属于客户端标识兼容处理，请遵守中转站的服务条款，存在被封禁的风险。
 - Root 同步只读取原版 Eta 的 `databases/eta.db`，不会修改原版数据。
 - 从其他 AI 应用导入 Skills 需要 Root；没有 Root 时只能使用 Eta2 自带的 Skills。

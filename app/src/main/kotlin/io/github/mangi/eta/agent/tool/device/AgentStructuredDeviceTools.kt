@@ -25,6 +25,7 @@ import io.github.mangi.eta.agent.device.BoundedRootCommandExecutor
 import io.github.mangi.eta.agent.device.DeviceToolContract
 import io.github.mangi.eta.agent.device.FlashlightController
 import io.github.mangi.eta.agent.device.RootAccess
+import io.github.mangi.eta.agent.virtualdisplay.VirtualDisplayController
 import io.github.mangi.eta.agent.model.provider.AgentModelClient
 import io.github.mangi.eta.agent.phone.PhoneAppTools
 import io.github.mangi.eta.agent.phone.PhoneOperation
@@ -47,6 +48,10 @@ internal class AgentStructuredDeviceTools(
     private val logger: AgentLogger,
     private val root: BoundedRootCommandExecutor,
     private val rootAvailable: () -> Boolean = { RootAccess.isGranted },
+    private val virtualDisplayEnabled: () -> Boolean = { false },
+    private val lsposedAvailable: () -> Boolean = { false },
+    private val allowForegroundLaunch: () -> Boolean = { false },
+    private val setActiveDisplayId: (Int) -> Unit = {},
     private val colorOs: () -> Boolean = { AgentToolCapabilities.isColorOsDevice() },
     private val foregroundAction: (String, () -> JSONObject) -> JSONObject = { _, action -> action() },
 ) {
@@ -326,16 +331,6 @@ internal class AgentStructuredDeviceTools(
                 directIntent.resolveActivity(packageManager) != null -> directIntent
                 else -> null
             }
-        if (direct != null && runCatching { context.startActivity(direct) }.isSuccess) {
-            logger.info("Agent direct tool action=$tool outcome=dispatched")
-            return JSONObject()
-                .put("ok", true)
-                .put("tool", tool)
-                .put("mode", "direct")
-                .put("status", "dispatched")
-                .put("verified", false)
-        }
-
         val fallback =
             Intent(fallbackAction)
                 .setPackage(COLOROS_CLOCK_PACKAGE)
@@ -344,15 +339,75 @@ internal class AgentStructuredDeviceTools(
                 ?: packageManager
                     .getLaunchIntentForPackage(COLOROS_CLOCK_PACKAGE)
                     ?.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        if (fallback != null && runCatching { context.startActivity(fallback) }.isSuccess) {
-            return JSONObject()
-                .put("ok", false)
-                .put("code", "DIRECT_CLOCK_ACTION_FAILED")
-                .put("message", "系统未确认直接创建，已打开时钟页面，请让用户完成确认")
-                .put("tool", tool)
-                .put("mode", "ui_fallback")
+        if (allowForegroundLaunch()) {
+            if (direct != null && runCatching { context.startActivity(direct) }.isSuccess) {
+                logger.info("Agent direct tool action=$tool outcome=dispatched canvas=main")
+                return JSONObject()
+                    .put("ok", true)
+                    .put("tool", tool)
+                    .put("mode", "direct")
+                    .put("canvas", "main")
+                    .put("status", "dispatched")
+                    .put("verified", false)
+            }
+            if (fallback != null && runCatching { context.startActivity(fallback) }.isSuccess) {
+                logger.info("Agent direct tool action=$tool outcome=ui_fallback canvas=main")
+                return JSONObject()
+                    .put("ok", false)
+                    .put("code", "DIRECT_CLOCK_ACTION_FAILED")
+                    .put("message", "系统未确认直接创建，已在前台打开时钟页面，请让用户完成确认")
+                    .put("tool", tool)
+                    .put("mode", "ui_fallback")
+                    .put("canvas", "main")
+            }
+            return JSONObject(error("CLOCK_UNAVAILABLE", "没有可处理该请求的时钟应用"))
         }
-        return JSONObject(error("CLOCK_UNAVAILABLE", "没有可处理该请求的时钟应用"))
+
+        if (!virtualDisplayEnabled()) {
+            return JSONObject(error(
+                "VIRTUAL_DISPLAY_DISABLED",
+                "后台虚拟屏未启用；为避免切走当前应用，本次未启动时钟页面",
+            )).put("tool", tool)
+        }
+        if (!rootAvailable()) {
+            RootAccess.awaitOrRetryIfPreviouslyGranted(context)
+        }
+        if (!VirtualDisplayController.isBackendAvailable(rootAvailable(), lsposedAvailable())) {
+            return JSONObject(error(
+                "VIRTUAL_DISPLAY_BACKEND_UNAVAILABLE",
+                "Root/LSPosed 后台虚拟屏后端不可用；未启动前台应用",
+            )).put("tool", tool)
+        }
+        val displayIntent = direct ?: fallback
+        if (displayIntent == null) {
+            return JSONObject(error("CLOCK_UNAVAILABLE", "没有可处理该请求的时钟应用"))
+                .put("tool", tool)
+        }
+        val packageName = displayIntent.`package`
+            ?: displayIntent.resolveActivity(packageManager)?.activityInfo?.packageName.orEmpty()
+        val displayId = VirtualDisplayController.startIntentOnVirtualDisplay(
+            context = context,
+            intent = displayIntent,
+            targetLabel = "时钟",
+            packageName = packageName,
+            rootAvailable = rootAvailable,
+        )
+        if (displayId == null) {
+            return JSONObject(error(
+                "VIRTUAL_DISPLAY_START_FAILED",
+                "无法在后台虚拟屏启动时钟；未切换当前前台应用",
+            )).put("tool", tool)
+        }
+        setActiveDisplayId(displayId)
+        logger.info("Agent direct tool action=$tool outcome=dispatched canvas=virtual display=$displayId")
+        return JSONObject()
+            .put("ok", true)
+            .put("tool", tool)
+            .put("mode", "background_virtual_display")
+            .put("canvas", "virtual")
+            .put("display_id", displayId)
+            .put("status", "dispatched")
+            .put("verified", false)
     }
 
     private fun deviceStatus(): String {

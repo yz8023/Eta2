@@ -1,0 +1,89 @@
+# Eta2 regression ledger and behavior contract
+
+This file is the source of truth for behavior that must not disappear during later
+feature work. Read it before editing; update the current release checklist before
+handoff. Companion rules are in the repository `AGENTS.md`.
+
+## Why regressions repeated
+
+The recent problems were not one hidden Android permission switch. They came from
+several concrete gaps in change control and feature wiring:
+
+1. **The product is layered.** A UI control can exist while its callback is not
+   passed through every composable; a virtual-display preference can exist while
+   one tool still calls `startActivity` directly. Reviewing only the screen or the
+   tool prompt misses the broken link.
+2. **The shared route had an unsafe same-app exception and some callers bypassed it.**
+   When the target package already occupied the physical foreground, the planner
+   still returned the main display to avoid moving its existing task; that left
+   the agent able to operate on the visible app. Clock intents and foreground
+   handoff had separate routes too. The fix now creates an isolated virtual task
+   for that same-package case and fails closed whenever the background backend is
+   unavailable.
+3. **Regression checks followed individual patches, not user-visible flows.**
+   The skill picker forwarding chain and statistics text-sized hit targets had no
+   focused guard that made the missing behavior obvious.
+4. **External history used a parallel viewer.** That created a second interaction
+   model instead of converting a clicked record into the normal Eta conversation
+   model. Linux import copied over the active rootfs without a reversible slot or
+   showing the source size.
+5. **The previous release cycle stopped at source changes and a slow local
+   compile.** This task is tracked through the requested GitHub Actions release;
+   a local source edit or an attempted build is not a published fix.
+
+## Reference review: Melon Code 1.1.3
+
+`docs/MELON_CODE_1_1_3_AGENT_MODES_REVIEW.md` records the user's supplied APK
+reference and the verified `assets/codex_modes/` source manifest. Its useful
+lessons are explicit read-only planning, full-goal continuation, progress checks,
+and evidence-based completion. These are now repository workflow requirements;
+they are distinct from Eta2's existing operation-authorization setting.
+
+Eta2 does not claim to include a user-facing Plan/Goal mode in v4.1.18. Adding
+one requires runtime enforcement and persistent per-conversation goal state,
+not only copied prompt text. The reference audit and feature boundary are
+recorded here so future changes do not silently imply that the modes already
+exist.
+
+## Permanent user-visible invariants
+
+- Normal app/URI/device work stays on the background virtual display by default.
+  No fallback may silently put an app on the physical screen.
+- User-requested foreground display is explicit. A floating overlay is not a
+  background application display.
+- `authorize_all` does not ask again for ordinary work inside the explicit task.
+  Protected system-level file/partition changes and device-wide power/reset/wipe
+  actions require an explicit user decision.
+- The chat token statistics remain clickable with a generous hit area and toggle
+  exact/K/M output.
+- Skills remain selectable from chat at any time. Selection is out-of-band from
+  the draft text and affects only the current run.
+- External conversation indexes stay metadata-only. A tapped record opens as a
+  normal Eta conversation; import is deduplicated and old tool calls are inert.
+- Session history offers flat and organized layouts. Organized groups are
+  collapsible and derive from titles/project/source metadata, not full transcripts.
+- Linux environment imports display estimated size, preserve the current Eta
+  rootfs, and switch/restore through same-filesystem directory moves.
+- Before editing, inspect Git status. Keep user changes. Update the release
+  checklist and changelog. A release is complete only after Actions and its
+  published APK/ZIP assets are verified.
+
+## v4.1.18-eta2 remediation checklist
+
+- [x] Block unrequested foreground app launches and route ordinary app intents to
+  a separate virtual-display task.
+- [x] Restore reliable chat statistic value taps and visible exact/K/M feedback.
+- [x] Replace the separate external-history viewer path with deduplicated import
+  into the regular Eta conversation screen.
+- [x] Add flat/organized history modes with collapsible, title-based outlines.
+- [x] Show Linux source rootfs size and provide reversible local/imported
+  environment switching without overlay-copying rootfs trees.
+- [x] Keep the Skills picker visible, restore its complete state/callback chain,
+  and offer a route to Skills management when none are enabled.
+- [x] Add or update regression coverage and update release notes.
+- [x] Review the supplied Melon Code 1.1.3 Codex-mode assets, verify their
+  manifest against the APK, and record transferable workflow rules and current
+  Eta2 mode boundaries.
+- [ ] GitHub Actions verification/build/release succeeds; verify published tag,
+  signed APK, release ZIP, and checksums before handoff.
+

@@ -30,6 +30,7 @@ import io.github.mangi.eta.agent.model.provider.ProviderEvent
 import io.github.mangi.eta.agent.model.provider.ProviderRequest
 import io.github.mangi.eta.agent.model.provider.ProviderRequestPurpose
 import io.github.mangi.eta.agent.model.provider.ProviderResponse
+import io.github.mangi.eta.config.AgentAuthorizationMode
 
 /**
  * 单次 Agent run 的纯编排循环。
@@ -860,11 +861,17 @@ internal class AgentLoop(
         val autoAuthorization = userQuestion?.let {
             AgentUserQuestionToolCatalog.autoAuthorization(it)
         }
-        userQuestion?.let {
+        val authorizationMode = Prefs.agentAuthorizationMode()
+        val delegatedTechnicalChoice = userQuestion?.takeIf {
+            authorizationMode == AgentAuthorizationMode.AUTHORIZE_ALL &&
+                autoAuthorization == null &&
+                AgentUserQuestionToolCatalog.shouldAgentChooseTechnicalRoute(it)
+        }
+        userQuestion?.takeIf { delegatedTechnicalChoice == null }?.let {
             runController.prepareUserQuestion(
                 questionId = it.requestId,
                 autoAuthorizationOptionId = autoAuthorization?.option?.id,
-                authorizationMode = Prefs.agentAuthorizationMode(),
+                authorizationMode = authorizationMode,
                 questionFingerprint = AgentUserQuestionToolCatalog.authorizationFingerprint(it),
             )
         }
@@ -881,7 +888,11 @@ internal class AgentLoop(
 
             val toolStartMs = monotonicNowMs()
             val result = try {
-                toolExecutor.execute(roundCall)
+                delegatedTechnicalChoice?.let {
+                    AgentModelClient.ToolResult(
+                        content = AgentUserQuestionToolCatalog.technicalRouteDecisionResult(it),
+                    )
+                } ?: toolExecutor.execute(roundCall)
             } catch (throwable: Exception) {
                 runController.throwIfCancelled()
                 AgentModelClient.ToolResult(
@@ -901,7 +912,9 @@ internal class AgentLoop(
             }
             return ToolOutcome(roundCall, result)
         } finally {
-            userQuestion?.let { runController.clearUserQuestion(it.requestId) }
+            userQuestion?.takeIf { delegatedTechnicalChoice == null }?.let {
+                runController.clearUserQuestion(it.requestId)
+            }
         }
     }
 

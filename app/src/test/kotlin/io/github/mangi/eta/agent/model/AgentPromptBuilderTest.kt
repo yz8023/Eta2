@@ -17,6 +17,13 @@ import org.junit.Test
 
 class AgentPromptBuilderTest {
     @Test
+    fun guiGuideKeepsAlreadyVisibleTargetAppsOnIsolatedVirtualTasks() {
+        assertTrue(AgentPromptBuilder.GUI_OPERATION_GUIDE.contains("创建独立任务"))
+        assertTrue(AgentPromptBuilder.GUI_OPERATION_GUIDE.contains("不能复用或抽走主屏任务"))
+        assertFalse(AgentPromptBuilder.GUI_OPERATION_GUIDE.contains("复用现有窗口"))
+    }
+
+    @Test
     fun interactiveRunUsesScopedQuestionToolAndContinuesHistoryPagination() {
         val prompt = AgentPromptBuilder.buildSystemMessages(
             config = modelConfig("", terminalTools = true, browserTools = false),
@@ -29,8 +36,10 @@ class AgentPromptBuilderTest {
             ),
         ).systemContents().joinToString("\n")
 
-        assertTrue(prompt.contains("仅在确实需要用户决定"))
-        assertTrue(prompt.contains("源码编辑/本地构建"))
+        assertTrue(prompt.contains("仅在确实缺少会改变结果的必要信息"))
+        assertTrue(prompt.contains("应用或模块安装/卸载/替换"))
+        assertTrue(prompt.contains("使用原目录还是复制目录"))
+        assertTrue(prompt.contains("源码修改、构建"))
         assertTrue(prompt.contains("不得重复询问"))
         assertTrue(prompt.contains("沿 next_message_index/next_offset"))
         assertTrue(prompt.contains("不得把授权扩展到列表外的操作"))
