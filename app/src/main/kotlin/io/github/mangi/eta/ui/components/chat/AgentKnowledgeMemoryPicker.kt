@@ -1,6 +1,7 @@
 package io.github.mangi.eta.ui.components.chat
 
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -48,11 +49,20 @@ internal fun ConversationKnowledgeGraphChip(
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         modifier = modifier
-            .heightIn(min = 48.dp)
+            .heightIn(min = 44.dp)
             .clip(CircleShape)
             .background(
                 if (selectedNodeCount <= 0) colors.onSurface.copy(alpha = if (isDark) 0.06f else 0.038f)
                 else colors.primary.copy(alpha = if (isDark) 0.18f else 0.10f),
+            )
+            .border(
+                width = 0.5.dp,
+                color = if (selectedNodeCount <= 0) {
+                    colors.onSurface.copy(alpha = if (isDark) 0.10f else 0.065f)
+                } else {
+                    colors.primary.copy(alpha = if (isDark) 0.30f else 0.22f)
+                },
+                shape = CircleShape,
             )
             .clickable(
                 enabled = enabled,
@@ -60,17 +70,17 @@ internal fun ConversationKnowledgeGraphChip(
                 onClick = onClick,
             )
             .semantics { contentDescription = label }
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .padding(horizontal = 10.dp, vertical = 5.dp),
     ) {
         Icon(
             painter = rememberSymbolPainter(MiuixIcons.Symbol.MoreConnections),
             contentDescription = null,
-            modifier = Modifier.size(16.dp),
+            modifier = Modifier.size(15.dp),
             tint = if (selectedNodeCount <= 0) colors.onSurface.copy(alpha = 0.72f) else colors.primary,
         )
         Text(
             text = label,
-            style = MiuixTheme.textStyles.footnote1.copy(fontSize = 12.5.sp),
+            style = MiuixTheme.textStyles.footnote1.copy(fontSize = 12.sp),
             color = if (selectedNodeCount <= 0) colors.onSurface.copy(alpha = 0.68f) else colors.primary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,

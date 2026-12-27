@@ -1,16 +1,24 @@
 package io.github.mangi.eta.ui.components.chat
 
 import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.unit.dp
@@ -18,16 +26,10 @@ import io.github.mangi.eta.R
 import io.github.mangi.eta.ui.model.AgentContextUsageUi
 import io.github.mangi.eta.ui.model.formatContextUsage
 import top.yukonga.miuix.kmp.basic.CircularProgressIndicator
-import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.ProgressIndicatorDefaults
-import top.yukonga.miuix.kmp.glass.glassPopupAnchor
-import top.yukonga.miuix.kmp.glass.glassPopupAnchorContent
-import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 import io.github.mangi.eta.ui.components.StatusError
 import io.github.mangi.eta.ui.components.StatusWarning
-import androidx.compose.runtime.getValue
-import androidx.compose.runtime.setValue
 
 @Composable
 internal fun AgentContextUsageButton(
@@ -67,13 +69,11 @@ internal fun AgentContextUsageButton(
     var showPopover by remember { mutableStateOf(false) }
     var buttonTopPx by remember { mutableFloatStateOf(0f) }
     var buttonBottomPx by remember { mutableFloatStateOf(0f) }
-    var measuredPopupHeightPx by remember { mutableFloatStateOf(0f) }
-    val popupAnchor = rememberGlassPopupAnchor()
     val popupLayout = rememberInputBarPopupLayout(
         inputContainerTopPx = inputContainerTopPx,
         anchorTopPx = buttonTopPx,
         anchorBottomPx = buttonBottomPx,
-        measuredHeightPx = measuredPopupHeightPx,
+        measuredHeightPx = 0f,
     )
     val indicatorContent: @Composable () -> Unit = {
         CircularProgressIndicator(
@@ -85,29 +85,26 @@ internal fun AgentContextUsageButton(
             ),
             strokeWidth = 1.8.dp,
             size = 16.dp,
-            modifier = Modifier.semantics {
-                contentDescription = usageDescription
-            },
         )
     }
 
-    Box(modifier = modifier) {
-        IconButton(
-            onClick = { showPopover = !showPopover },
-            minWidth = 42.dp,
-            minHeight = 42.dp,
-            modifier = Modifier
-                .glassPopupAnchor(anchor = popupAnchor, cornerRadius = 17.dp)
-                .onGloballyPositioned {
-                    val bounds = it.boundsInWindow()
-                    buttonTopPx = bounds.top
-                    buttonBottomPx = bounds.bottom
-                },
-        ) {
-            Box(modifier = Modifier.glassPopupAnchorContent(popupAnchor)) {
-                indicatorContent()
-            }
-        }
+    Box(
+        modifier = modifier
+            .size(44.dp)
+            .clip(CircleShape)
+            .clickable(
+                role = Role.Button,
+                onClick = { showPopover = !showPopover },
+            )
+            .semantics { contentDescription = usageDescription }
+            .onGloballyPositioned {
+                val bounds = it.boundsInWindow()
+                buttonTopPx = bounds.top
+                buttonBottomPx = bounds.bottom
+            },
+        contentAlignment = Alignment.Center,
+    ) {
+        indicatorContent()
         ContextUsageStatsPopoverPopup(
             usage = usage,
             summaryText = summary,
@@ -116,11 +113,7 @@ internal fun AgentContextUsageButton(
             onCompact = onCompact,
             onDismissRequest = { showPopover = false },
             show = showPopover,
-            anchor = popupAnchor,
-            anchorContent = indicatorContent,
-            gap = popupLayout.gap,
             maxHeight = popupLayout.maxHeight,
-            onMeasured = { measuredPopupHeightPx = it.height },
         )
     }
 }

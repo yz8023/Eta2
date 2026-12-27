@@ -420,3 +420,41 @@ exist.
   embedded APK hash matches the standalone APK and `SHA256SUMS.txt`. The
   Actions `apksigner verify` step succeeded.
 
+## v4.1.24 chat input rail and context statistics checklist
+
+### Findings
+
+- The input actions were split into two fixed `FlowRow`s. Each chip used a
+  48dp minimum height, 12dp horizontal/7dp vertical padding, and 12.5sp labels,
+  so even wide layouts could not place all controls in one adaptive rail.
+- Context statistics had two popup implementations: a glass-transform popup
+  whenever a scene backdrop was available and a native Compose popup only as a
+  fallback. The visible control itself was just a 16dp ring. This made the
+  reported tap depend on the glass overlay route and gave little indication of
+  a tappable target; the source state did not prove that the popup was visible
+  on-device.
+
+### Remediation
+
+- [x] Put authorization, execution, reasoning, conversation graph, and Skills
+  controls in one wrapping rail, with consistent 44dp minimum touch targets,
+  compact icon/label sizing, and unified chip borders.
+- [x] Give the context statistic ring an explicit 44dp clickable button target
+  and accessibility description; always show the themed native Compose popup,
+  bounded by available height and vertically scrollable.
+- [x] Preserve exact/K/M switching, context compaction, and all existing token,
+  cache, session, and performance details.
+- [x] Update the changelog and release checklist.
+- [ ] Confirm debug Kotlin compilation and GitHub Actions signed Release build.
+- [ ] Verify the published version, tag, APK/ZIP assets, and checksums.
+
+The physical-device tap could not be exercised from this workspace. The
+implementation removes the conditional glass-popup route and supplies an
+explicit touch target; device interaction remains distinct from compile and
+publication evidence.
+
+The local `:app:compileDebugKotlin` attempt reached the Kotlin compile task but
+continued for over eight minutes while compiler processes exhausted the
+container's available memory. It was stopped without a pass/fail result; use
+GitHub Actions' clean runner for the authoritative build and verification.
+

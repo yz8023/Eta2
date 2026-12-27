@@ -112,12 +112,12 @@ internal fun AgentCollaborationModeChip(
             Icon(
                 painter = rememberSymbolPainter(modeIcon),
                 contentDescription = null,
-                modifier = Modifier.size(16.dp),
+                modifier = Modifier.size(15.dp),
                 tint = contentColor,
             )
             Text(
                 text = label,
-                style = MiuixTheme.textStyles.footnote1.copy(fontSize = 12.5.sp, lineHeight = 16.sp),
+                style = MiuixTheme.textStyles.footnote1.copy(fontSize = 12.sp, lineHeight = 16.sp),
                 color = contentColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
@@ -133,7 +133,7 @@ internal fun AgentCollaborationModeChip(
                 chipTopPx = bounds.top
                 chipBottomPx = bounds.bottom
             }
-            .heightIn(min = 48.dp)
+            .heightIn(min = 44.dp)
             .clip(CircleShape)
             .background(backgroundColor, CircleShape)
             .clickable(
@@ -142,7 +142,7 @@ internal fun AgentCollaborationModeChip(
                 onClick = { showPopup = true },
             )
             .semantics { contentDescription = accessibilityLabel }
-            .padding(horizontal = 12.dp, vertical = 7.dp),
+            .padding(horizontal = 10.dp, vertical = 5.dp),
     ) {
         chipContent()
     }
@@ -159,10 +159,10 @@ internal fun AgentCollaborationModeChip(
                 Row(
                     verticalAlignment = Alignment.CenterVertically,
                     modifier = Modifier
-                        .heightIn(min = 48.dp)
+                        .heightIn(min = 44.dp)
                         .clip(CircleShape)
                         .background(backgroundColor, CircleShape)
-                        .padding(horizontal = 12.dp, vertical = 7.dp),
+                        .padding(horizontal = 10.dp, vertical = 5.dp),
                 ) {
                     chipContent()
                 }

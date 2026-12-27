@@ -582,12 +582,6 @@ internal fun AgentChatInputBar(
                                     onEffortChange = onReasoningEffortChange,
                                 )
                             }
-                        }
-                        FlowRow(
-                            modifier = Modifier.fillMaxWidth(),
-                            horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
-                        ) {
                             ConversationKnowledgeGraphChip(
                                 selectedNodeCount = selectedKnowledgeMemoryTitles.size,
                                 enabled = true,
@@ -862,7 +856,7 @@ private fun SkillPickerChip(
             Text(
                 text = chipLabel,
                 style = MiuixTheme.textStyles.footnote1.copy(
-                    fontSize = 12.5.sp,
+                    fontSize = 12.sp,
                     lineHeight = 16.sp,
                     fontWeight = FontWeight.Medium,
                 ),
@@ -888,12 +882,12 @@ private fun SkillPickerChip(
                     chipTopPx = bounds.top
                     chipBottomPx = bounds.bottom
                 }
-                .heightIn(min = 48.dp)
+                .heightIn(min = 44.dp)
                 .clip(CircleShape)
                 .background(bgColor, CircleShape)
                 .border(0.5.dp, borderColor, CircleShape)
                 .clickable(enabled = enabled, role = Role.Button) { showPopup = true }
-                .padding(horizontal = 12.dp, vertical = 7.dp),
+                .padding(horizontal = 10.dp, vertical = 5.dp),
         ) {
             chipContent()
         }
@@ -911,11 +905,11 @@ private fun SkillPickerChip(
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
-                            .heightIn(min = 48.dp)
+                            .heightIn(min = 44.dp)
                             .clip(CircleShape)
                             .background(bgColor, CircleShape)
                             .border(0.5.dp, borderColor, CircleShape)
-                            .padding(horizontal = 12.dp, vertical = 7.dp),
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
                     ) {
                         chipContent()
                     }
@@ -1173,13 +1167,13 @@ private fun AuthorizationModeChip(
             Icon(
                 painter = rememberSymbolPainter(MiuixIcons.Symbol.Security2),
                 contentDescription = null,
-                modifier = Modifier.size(16.dp),
+                modifier = Modifier.size(15.dp),
                 tint = contentColor,
             )
             Text(
                 text = modeLabel,
                 style = MiuixTheme.textStyles.footnote1.copy(
-                    fontSize = 12.5.sp,
+                    fontSize = 12.sp,
                     lineHeight = 16.sp,
                     fontWeight = FontWeight.Medium,
                 ),
@@ -1199,7 +1193,7 @@ private fun AuthorizationModeChip(
                     chipTopPx = bounds.top
                     chipBottomPx = bounds.bottom
                 }
-                .heightIn(min = 48.dp)
+                .heightIn(min = 44.dp)
                 .clip(CircleShape)
                 .background(backgroundColor, CircleShape)
                 .border(0.5.dp, borderColor, CircleShape)
@@ -1210,7 +1204,7 @@ private fun AuthorizationModeChip(
                 .semantics {
                     contentDescription = accessibilityLabel
                 }
-                .padding(horizontal = 12.dp, vertical = 7.dp),
+                .padding(horizontal = 10.dp, vertical = 5.dp),
         ) {
             chipContent()
         }
@@ -1228,11 +1222,11 @@ private fun AuthorizationModeChip(
                     Row(
                         verticalAlignment = Alignment.CenterVertically,
                         modifier = Modifier
-                            .heightIn(min = 48.dp)
+                            .heightIn(min = 44.dp)
                             .clip(CircleShape)
                             .background(backgroundColor, CircleShape)
                             .border(0.5.dp, borderColor, CircleShape)
-                            .padding(horizontal = 12.dp, vertical = 7.dp),
+                            .padding(horizontal = 10.dp, vertical = 5.dp),
                     ) {
                         chipContent()
                     }
@@ -1356,7 +1350,7 @@ private fun ThinkingEffortChip(
             Text(
                 text = chipLabel,
                 style = MiuixTheme.textStyles.footnote1.copy(
-                    fontSize = 12.5.sp,
+                    fontSize = 12.sp,
                     lineHeight = 16.sp,
                     fontWeight = FontWeight.Medium,
                 ),
@@ -1386,7 +1380,7 @@ private fun ThinkingEffortChip(
                         Modifier
                     },
                 )
-                .heightIn(min = 48.dp)
+                .heightIn(min = 44.dp)
                 .clip(CircleShape)
                 .background(bgColor, CircleShape)
                 .border(0.5.dp, borderColor, CircleShape)
@@ -1408,7 +1402,7 @@ private fun ThinkingEffortChip(
                 .semantics {
                     contentDescription = accessibilityLabel
                 }
-                .padding(horizontal = 12.dp, vertical = 7.dp),
+                .padding(horizontal = 10.dp, vertical = 5.dp),
         ) {
             chipContent()
         }
@@ -1427,11 +1421,11 @@ private fun ThinkingEffortChip(
                         Row(
                             verticalAlignment = Alignment.CenterVertically,
                             modifier = Modifier
-                                .heightIn(min = 48.dp)
+                                .heightIn(min = 44.dp)
                                 .clip(CircleShape)
                                 .background(bgColor, CircleShape)
                                 .border(0.5.dp, borderColor, CircleShape)
-                                .padding(horizontal = 12.dp, vertical = 7.dp),
+                                .padding(horizontal = 10.dp, vertical = 5.dp),
                         ) {
                             chipContent()
                         }

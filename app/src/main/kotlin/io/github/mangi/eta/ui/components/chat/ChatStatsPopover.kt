@@ -67,8 +67,6 @@ import kotlin.math.roundToLong
 import top.yukonga.miuix.kmp.basic.ButtonDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
-import top.yukonga.miuix.kmp.glass.GlassPopupAnchor
-import top.yukonga.miuix.kmp.glass.GlassPopupDefaults
 import top.yukonga.miuix.kmp.glass.GlassPopupSizing
 import top.yukonga.miuix.kmp.glass.GlassTransformPopup
 import top.yukonga.miuix.kmp.glass.glassPopupAnchor
@@ -256,14 +254,9 @@ internal fun ContextUsageStatsPopoverPopup(
     onCompact: () -> Unit,
     onDismissRequest: () -> Unit,
     show: Boolean = true,
-    anchor: GlassPopupAnchor? = null,
-    anchorContent: (@Composable () -> Unit)? = null,
-    gap: Dp = 0.dp,
-    maxHeight: Dp = GlassPopupDefaults.MaxHeight,
-    onMeasured: ((Size) -> Unit)? = null,
+    maxHeight: Dp = MaxStatsPopoverHeight,
 ) {
     val stats = usage.sessionStats
-    val widthBounds = statsPopoverWidthBounds(LocalConfiguration.current.screenWidthDp)
     val boundedMaxHeight = maxHeight.coerceAtMost(MaxStatsPopoverHeight)
     var compactTokenDisplay by rememberSaveable { mutableStateOf(false) }
     val locale = LocalConfiguration.current.locales[0]
@@ -292,15 +285,9 @@ internal fun ContextUsageStatsPopoverPopup(
         null
     }
 
-    // GlassTransformPopup 内部 GlassPopupColumn 仅采样前 8 个直接子节点的固有高度；
-    // 整张统计卡包成单一 Column，避免末尾「压缩上下文」按钮落到第 9 个子节点而被漏算裁切。
+    // 外层 Popup 统一限制高度并提供滚动，统计项多或屏幕矮时仍能访问底部的压缩操作。
     val body: @Composable ColumnScope.() -> Unit = {
-        Column(
-            modifier = Modifier
-                .fillMaxWidth()
-                .heightIn(max = boundedMaxHeight)
-                .verticalScroll(rememberScrollState()),
-        ) {
+        Column(modifier = Modifier.fillMaxWidth()) {
             StatsSectionHeader(
                 icon = ChatActionIcons.Database,
                 title = stringResource(if (stats.hasTokenUsage) R.string.stats_token_usage else R.string.ui_contextual_usage_d12810),
@@ -497,35 +484,19 @@ internal fun ContextUsageStatsPopoverPopup(
             }
         }
     }
-    val overlayBackdrop = currentGlassOverlayBackdrop()
-    if (anchor != null && anchorContent != null && overlayBackdrop != null) {
-        TopLayer {
-            GlassTransformPopup(
-                show = show,
-                onDismissRequest = onDismissRequest,
-                anchor = anchor,
-                backdrop = overlayBackdrop,
-                gap = gap,
-                sizing = GlassPopupSizing(
-                    minWidth = widthBounds.minWidthDp.dp,
-                    maxWidth = widthBounds.maxWidthDp.dp,
-                    maxHeight = boundedMaxHeight,
-                ),
-                horizontalAlignment = Alignment.CenterHorizontally,
-                contentPadding = PaddingValues(horizontal = 12.dp, vertical = 10.dp),
-                onMeasured = onMeasured,
-                anchorContent = anchorContent,
-                content = body,
-            )
-        }
-    } else if (show) {
-        ChatStatsPopoverPopup(onDismissRequest = onDismissRequest, content = body)
+    if (show) {
+        ChatStatsPopoverPopup(
+            onDismissRequest = onDismissRequest,
+            maxHeight = boundedMaxHeight,
+            content = body,
+        )
     }
 }
 
 @Composable
 internal fun ChatStatsPopoverPopup(
     onDismissRequest: () -> Unit,
+    maxHeight: Dp = MaxStatsPopoverHeight,
     content: @Composable ColumnScope.() -> Unit,
 ) {
     val density = LocalDensity.current
@@ -558,7 +529,7 @@ internal fun ChatStatsPopoverPopup(
 
         Column(
             modifier = cardModifier
-                .heightIn(max = MaxStatsPopoverHeight)
+                .heightIn(max = maxHeight.coerceAtMost(MaxStatsPopoverHeight))
                 .verticalScroll(rememberScrollState())
                 .padding(horizontal = 12.dp, vertical = 10.dp),
             content = content,
