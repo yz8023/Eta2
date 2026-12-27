@@ -188,7 +188,7 @@ exist.
 
 ## v4.1.21 conversation cloud graph and DexKit checklist
 
-- [ ] Review the Pinduoduo module conversation and identify the absent DexKit
+- [x] Review the Pinduoduo module conversation and identify the absent DexKit
   adaptation, manual offline build churn, and unverified LSPosed scope.
 - [ ] The chat cloud button opens the current conversation graph page, has a
   reliable touch target, and remains usable during streaming; sync is paused
@@ -206,6 +206,29 @@ exist.
   API 102 enforcement and explicit runtime-test status.
 - [ ] GitHub Actions lint/tests/build/release succeed; verify the new APK, ZIP,
   tag, signature, checksums and published Release.
+
+### Pinduoduo module conversation findings
+
+- The request targets the installed Pinduoduo 8.34.0 package and asks to keep
+  Home, Messages, and Mine while hiding promotional tabs.
+- The delivered module hooks two fixed obfuscated method names and a fixed
+  resource ID. It has no DexKit dependency, matcher, DEX-aware cache, or
+  DexKit-specific tests, so it is tied to the inspected APK version.
+- The conversation first stopped because its Linux workspace lacked Gradle,
+  then assembled a local wrapper and copied an API AAR to work around the
+  environment. The resulting release variant used a debug key. Four rule tests
+  and package checks passed, but LSPosed enablement/scope and visible app
+  behavior remained unverified; the handoff still described the module as
+  completed/installed. Those are separate build, install, and runtime claims.
+- v4.1.21 changes the reusable builder instructions to require DexKit 2.3.1 by
+  default and places the minimum matching, signature, cache, safe-fallback, ABI,
+  and proof-of-runtime requirements directly in the one-click task prompt.
+  This improves future module tasks; it does not retrofit or runtime-verify the
+  Pinduoduo artifact from that conversation.
+- The first v4.1.21 Actions run built both APK variants but skipped publishing
+  after one prompt-contract test failed: the prompt's runtime-success sentence
+  was weaker than the test's required evidence wording. The prompt is now
+  aligned to the test and explicitly states the stronger criterion.
 
 ## v4.1.18 release evidence
 
