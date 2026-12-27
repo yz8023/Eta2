@@ -73,7 +73,7 @@ class ConversationKnowledgeGraphTest {
     @Test
     fun graphCodecRoundTripsAndRejectsCorruptOrOversizedData() {
         val graph = ConversationKnowledgeGraphBuilder.build(
-            listOf(source("m1", ConversationGraphSourceKind.USER, "保留首页和我的。")),
+            listOf(source("m1", ConversationGraphSourceKind.USER, "保留首页和我的。", 0)),
             syncedAtMillis = 456L,
         )
 
