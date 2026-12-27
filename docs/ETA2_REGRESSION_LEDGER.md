@@ -84,6 +84,17 @@ exist.
 - [x] Review the supplied Melon Code 1.1.3 Codex-mode assets, verify their
   manifest against the APK, and record transferable workflow rules and current
   Eta2 mode boundaries.
-- [ ] GitHub Actions verification/build/release succeeds; verify published tag,
+- [x] GitHub Actions verification/build/release succeeds; verify published tag,
   signed APK, release ZIP, and checksums before handoff.
+
+## v4.1.18 release evidence
+
+- Release tag: `v4.1.18-eta2` at commit `3b1f970bdb5dd61751d444010e7c044408c4bdf8`.
+- GitHub Actions run: [52092121981](https://github.com/yz8023/Eta2/actions/runs/52092121981).
+- Published Release: https://github.com/yz8023/Eta2/releases/tag/v4.1.18-eta2
+- Assets: `Eta2-v4.1.18-eta2.apk` and `Eta2-v4.1.18-eta2-release.zip`.
+- APK SHA-256: `11bc1731ce8684a60b9334e8cf41ff11f788c10b56651c34044cdbc5fc731a4d`.
+- The published ZIP contains the same APK plus `README_ETA2.md`,
+  `CHANGELOG_ETA2.md`, and `SHA256SUMS.txt`; the listed checksum matches the
+  separately published APK.
 
