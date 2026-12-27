@@ -11,12 +11,22 @@ import io.github.mangi.eta.agent.terminal.files.ShellFileToolBackend
 import io.github.mangi.eta.agent.terminal.ShellProcessSupervisor
 import io.github.mangi.eta.agent.terminal.TerminalPrivateStorage
 import io.github.mangi.eta.agent.terminal.runOneShotShell
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.IOException
+import java.nio.ByteBuffer
+import java.nio.charset.CodingErrorAction
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
 internal data class WorkspaceEntry(val path: String, val name: String, val directory: Boolean, val size: Long)
+
+internal data class WorkspaceFilePreview(
+    val text: String?,
+    val sizeBytes: Long,
+    val truncated: Boolean,
+)
 
 internal class WorkspaceFileStore(
     context: Context,
@@ -24,9 +34,10 @@ internal class WorkspaceFileStore(
 ) {
     private val appContext = context.applicationContext
     private val root: File get() = TerminalPrivateStorage.workspace(appContext.filesDir).canonicalFile
+    val rootPath: String get() = root.absolutePath
 
     suspend fun list(path: String): List<WorkspaceEntry> = withContext(Dispatchers.IO) {
-        if (!root.mkdirs() && !root.isDirectory) throw java.io.IOException("WORKSPACE_DIRECTORY_UNAVAILABLE")
+        if (!root.mkdirs() && !root.isDirectory) throw IOException("WORKSPACE_DIRECTORY_UNAVAILABLE")
         val backend = backendFor(root)
         val directory = resolve(backend, path)
         val entries = mutableListOf<WorkspaceEntry>()
@@ -86,8 +97,121 @@ internal class WorkspaceFileStore(
         }
     }
 
+    suspend fun previewFile(path: String): WorkspaceFilePreview = withContext(Dispatchers.IO) {
+        val backend = backendFor(root)
+        val source = resolve(backend, path)
+        val stat = backend.stat(source)
+        check(stat.kind == FileToolKind.FILE) { "WORKSPACE_NOT_FILE" }
+
+        val byteLimit = minOf(stat.sizeBytes, PREVIEW_MAX_BYTES.toLong()).toInt()
+        val output = ByteArrayOutputStream(byteLimit)
+        var offset = 0L
+        while (offset < byteLimit) {
+            ensureActive()
+            val requested = minOf(PREVIEW_CHUNK_BYTES.toLong(), byteLimit - offset).toInt()
+            val chunk = backend.readBytes(source, offset, requested)
+            if (chunk.isEmpty()) break
+            output.write(chunk)
+            offset += chunk.size
+        }
+        val bytes = output.toByteArray()
+        WorkspaceFilePreview(
+            text = decodeTextPreview(bytes, truncated = stat.sizeBytes > bytes.size),
+            sizeBytes = stat.sizeBytes,
+            truncated = stat.sizeBytes > bytes.size,
+        )
+    }
+
+    /**
+     * Return the original app-readable file when possible. Root-created files may be unreadable
+     * to Eta's UID; materialize only those into a cache copy for FileProvider.
+     */
+    suspend fun fileForExternalOpen(path: String): File = withContext(Dispatchers.IO) {
+        val backend = backendFor(root)
+        val source = resolve(backend, path)
+        val stat = backend.stat(source)
+        check(stat.kind == FileToolKind.FILE) { "WORKSPACE_NOT_FILE" }
+        val sourceFile = File(source)
+        if (sourceFile.isFile && sourceFile.canRead()) return@withContext sourceFile
+
+        val cacheDirectory = File(appContext.cacheDir, EXTERNAL_OPEN_CACHE_DIRECTORY)
+        if (!cacheDirectory.mkdirs() && !cacheDirectory.isDirectory) {
+            throw IOException("WORKSPACE_OPEN_CACHE_UNAVAILABLE")
+        }
+        pruneExternalOpenCache(cacheDirectory)
+        if (cacheDirectory.usableSpace < stat.sizeBytes + CACHE_SPACE_RESERVE_BYTES) {
+            throw IOException("WORKSPACE_OPEN_CACHE_FULL")
+        }
+        val suffix = sourceFile.name
+            .substringAfterLast('.', "")
+            .takeIf { it.matches(Regex("[A-Za-z0-9]{1,12}")) }
+            ?.let { ".$it" }
+            ?: ".bin"
+        val safeBaseName = sourceFile.name
+            .substringBeforeLast('.', sourceFile.name)
+            .replace(Regex("[^A-Za-z0-9._-]"), "_")
+            .take(48)
+            .ifBlank { "file" }
+        val destination = File.createTempFile("eta-$safeBaseName-", suffix, cacheDirectory)
+        var completed = false
+        try {
+            destination.outputStream().buffered().use { output ->
+                var offset = 0L
+                while (offset < stat.sizeBytes) {
+                    ensureActive()
+                    val requested = minOf(COPY_CHUNK_BYTES.toLong(), stat.sizeBytes - offset).toInt()
+                    val bytes = backend.readBytes(source, offset, requested)
+                    check(bytes.isNotEmpty()) { "WORKSPACE_FILE_CHANGED" }
+                    output.write(bytes)
+                    offset += bytes.size
+                }
+                check(offset == stat.sizeBytes) { "WORKSPACE_FILE_CHANGED" }
+            }
+            check(backend.stat(source).revision == stat.revision) { "WORKSPACE_FILE_CHANGED" }
+            completed = true
+            destination
+        } finally {
+            if (!completed) destination.delete()
+        }
+    }
+
     private fun resolve(backend: FileToolBackend, path: String): String = backend.resolve(path).also {
         require(File(it).toPath().startsWith(root.toPath())) { "WORKSPACE_PATH_OUTSIDE_ROOT" }
+    }
+
+    private fun decodeTextPreview(bytes: ByteArray, truncated: Boolean): String? {
+        if (bytes.any { it == 0.toByte() }) return null
+        val lastCandidateEnd = if (truncated) (bytes.size - 3).coerceAtLeast(0) else bytes.size
+        for (end in bytes.size downTo lastCandidateEnd) {
+            val text = runCatching {
+                Charsets.UTF_8.newDecoder()
+                    .onMalformedInput(CodingErrorAction.REPORT)
+                    .onUnmappableCharacter(CodingErrorAction.REPORT)
+                    .decode(ByteBuffer.wrap(bytes, 0, end))
+                    .toString()
+            }.getOrNull() ?: continue
+            val controlCharacters = text.count {
+                it.isISOControl() && it != '\n' && it != '\r' && it != '\t'
+            }
+            if (text.isEmpty() || controlCharacters.toDouble() / text.length <= 0.01) return text
+        }
+        return null
+    }
+
+    private fun pruneExternalOpenCache(directory: File) {
+        val expiry = System.currentTimeMillis() - EXTERNAL_OPEN_CACHE_TTL_MS
+        directory.listFiles().orEmpty().forEach { file ->
+            if (file.isFile && file.lastModified() < expiry) file.delete()
+        }
+    }
+
+    private companion object {
+        const val PREVIEW_MAX_BYTES = 128 * 1024
+        const val PREVIEW_CHUNK_BYTES = 16 * 1024
+        const val COPY_CHUNK_BYTES = 16 * 1024
+        const val EXTERNAL_OPEN_CACHE_DIRECTORY = "workspace_open"
+        const val EXTERNAL_OPEN_CACHE_TTL_MS = 2L * 24 * 60 * 60 * 1000
+        const val CACHE_SPACE_RESERVE_BYTES = 4L * 1024 * 1024
     }
 }
 

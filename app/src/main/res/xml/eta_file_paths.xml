@@ -3,7 +3,16 @@
     <files-path
         name="generated_images"
         path="generated_images/" />
+    <files-path
+        name="workspace"
+        path="terminal-user/workspace/" />
+    <files-path
+        name="legacy_workspace"
+        path="terminal/workspace/" />
     <cache-path
         name="shared_images"
         path="shared_images/" />
+    <cache-path
+        name="workspace_open"
+        path="workspace_open/" />
 </paths>

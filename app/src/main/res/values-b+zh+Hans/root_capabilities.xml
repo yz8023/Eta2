@@ -52,7 +52,16 @@
     <string name="capability_workspace">工作区与文件</string>
     <string name="capability_workspace_summary">导入、导出与目录访问</string>
     <string name="capability_workspace_private">私有工作区</string>
-    <string name="capability_workspace_private_summary">终端与普通 Linux 环境的默认文件目录，无需存储权限</string>
+    <string name="capability_workspace_private_summary">Eta 生成的文件保存在应用私有目录，普通文件管理器看不到；可在此预览、用其他应用打开或导出。</string>
+    <string name="capability_workspace_path_label">Workspace 路径：%1$s</string>
+    <string name="capability_workspace_copy_path">复制 Workspace 路径</string>
+    <string name="capability_workspace_path_copied">Workspace 路径已复制</string>
+    <string name="capability_workspace_file_summary">%1$s · 点按预览、打开或导出</string>
+    <string name="capability_workspace_preview_truncated">文件较大，仅显示前 128 KB</string>
+    <string name="capability_workspace_preview_unavailable">Eta 暂不支持预览此文件类型，可用其他应用打开或导出。</string>
+    <string name="capability_workspace_open_chooser">选择用于打开文件的应用</string>
+    <string name="capability_workspace_open_with_other_app">用其他应用打开</string>
+    <string name="capability_workspace_open_no_handler">系统没有找到能打开此文件的应用，可先导出再选择应用。</string>
     <string name="capability_workspace_import">导入文件</string>
     <string name="capability_workspace_public">公共目录访问</string>
     <string name="capability_workspace_public_summary">在系统设置中允许访问所有文件后，可使用共享存储中的目录</string>

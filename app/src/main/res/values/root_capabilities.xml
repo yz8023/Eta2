@@ -52,7 +52,16 @@
     <string name="capability_workspace">Workspace and files</string>
     <string name="capability_workspace_summary">Import, export, and directory access</string>
     <string name="capability_workspace_private">Private workspace</string>
-    <string name="capability_workspace_private_summary">Default file directory for the terminal and standard Linux environments; no storage permission required</string>
+    <string name="capability_workspace_private_summary">Files created by Eta are stored in its private app directory, which ordinary file managers cannot browse. Preview them here, open them in another app, or export them.</string>
+    <string name="capability_workspace_path_label">Workspace path: %1$s</string>
+    <string name="capability_workspace_copy_path">Copy workspace path</string>
+    <string name="capability_workspace_path_copied">Workspace path copied</string>
+    <string name="capability_workspace_file_summary">%1$s · Tap to preview, open, or export</string>
+    <string name="capability_workspace_preview_truncated">Large file · showing the first 128 KB</string>
+    <string name="capability_workspace_preview_unavailable">Eta cannot preview this file type. Open it in another app or export it.</string>
+    <string name="capability_workspace_open_chooser">Choose an app to open this file</string>
+    <string name="capability_workspace_open_with_other_app">Open with another app</string>
+    <string name="capability_workspace_open_no_handler">No installed app can open this file. Export it and choose an app.</string>
     <string name="capability_workspace_import">Import files</string>
     <string name="capability_workspace_public">Public directory access</string>
     <string name="capability_workspace_public_summary">Allow access to all files in system settings to use shared storage directories</string>

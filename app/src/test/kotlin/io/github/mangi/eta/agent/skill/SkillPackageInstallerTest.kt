@@ -342,6 +342,34 @@ class SkillPackageInstallerTest {
     }
 
     @Test
+    fun corruptedUserSkillRemainsReplaceableThroughLocalZipInstall() {
+        val fixture = fixture("replace-corrupted-skill")
+        val target = File(fixture.skillsRoot, "broken-skill/SKILL.md").apply {
+            parentFile?.mkdirs()
+            writeBytes(byteArrayOf(0xFF.toByte(), 0x00))
+        }
+        val repairArchive = zip("SKILL.md" to skill("broken-skill", "Repaired skill."))
+
+        val conflict = fixture.installer.installLocalZip(
+            openStream = { repairArchive.inputStream() },
+        ) as SkillInstallResult.Conflict
+        assertTrue(conflict.conflicts.single().replaceAllowed)
+
+        val repaired = fixture.installer.installLocalZip(
+            openStream = { repairArchive.inputStream() },
+            replaceUserSkill = true,
+            expectedReplacementId = "broken-skill",
+            expectedArchiveSha256 = conflict.archiveSha256,
+        )
+
+        assertTrue(repaired is SkillInstallResult.Success)
+        val indexed = fixture.service.listInstalledSkills().single { it.id == "broken-skill" }
+        assertTrue(indexed.readable)
+        assertTrue(indexed.enabled)
+        assertTrue(target.readText().contains("Repaired skill."))
+    }
+
+    @Test
     fun replacementRejectsInstalledTreeContainingNestedSymlink() {
         val fixture = fixture("replacement-nested-link")
         val initial = zip("SKILL.md" to skill("linked-replacement", "Keep linked version."))

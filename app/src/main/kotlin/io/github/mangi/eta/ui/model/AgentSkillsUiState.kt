@@ -47,6 +47,7 @@ data class SkillItemUi(
     val enabled: Boolean,
     val installed: Boolean,
     val capabilities: List<String>,
+    val readable: Boolean = true,
 )
 
 internal val SkillItemUi.canDeleteUserSkill: Boolean

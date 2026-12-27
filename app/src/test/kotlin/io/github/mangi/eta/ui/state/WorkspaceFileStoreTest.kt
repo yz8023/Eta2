@@ -11,6 +11,7 @@ import io.github.mangi.eta.agent.terminal.TerminalPrivateStorage
 import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -61,5 +62,35 @@ class WorkspaceFileStoreTest {
 
         assertEquals(listOf("saved.txt"), entries.map { it.path })
         assertEquals("saved", File(legacy, "saved.txt").readText())
+    }
+
+    @Test
+    fun textPreviewIsBoundedAndReportsTruncation() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        val workspace = TerminalPrivateStorage.workspace(context.filesDir).apply { mkdirs() }
+        val file = File(workspace, "large-preview-${System.nanoTime()}.txt")
+            .apply { writeText("x".repeat(300_000)) }
+
+        val preview = WorkspaceFileStore(context).previewFile(file.name)
+
+        assertEquals(128 * 1024, preview.text?.length ?: -1)
+        assertTrue(preview.truncated)
+        file.delete()
+    }
+
+    @Test
+    fun binaryPreviewIsMarkedUnavailableAndReadableFilesOpenInPlace() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        val workspace = TerminalPrivateStorage.workspace(context.filesDir).apply { mkdirs() }
+        val file = File(workspace, "binary-${System.nanoTime()}.bin")
+            .apply { writeBytes(byteArrayOf(0x00, 0x7f, 0x01)) }
+        val store = WorkspaceFileStore(context)
+
+        val preview = store.previewFile(file.name)
+        val opened = store.fileForExternalOpen(file.name)
+
+        assertNull(preview.text)
+        assertEquals(file.canonicalFile, opened.canonicalFile)
+        file.delete()
     }
 }

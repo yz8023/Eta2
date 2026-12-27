@@ -78,6 +78,7 @@ import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Computer
 import top.yukonga.miuix.kmp.icon.symbol.Copy
 import top.yukonga.miuix.kmp.icon.symbol.Edit
+import top.yukonga.miuix.kmp.icon.symbol.Folder
 import top.yukonga.miuix.kmp.icon.symbol.GlobalVpn
 import top.yukonga.miuix.kmp.icon.symbol.More
 import top.yukonga.miuix.kmp.icon.symbol.NewMessage
@@ -93,7 +94,7 @@ import androidx.compose.runtime.setValue
  * Agent App 统一壳层。
  *
  * - 负责全局 Scaffold、状态栏/横向安全边距、顶层工具栏。
- * - 首页工具栏只保留历史入口与溢出菜单，保持聊天舞台干净。
+ * - 首页工具栏保留历史、Workspace 快捷入口与溢出菜单，保持聊天舞台干净。
  * - 非首页子路由统一提供返回按钮与标题，避免每个页面各自像独立设置页。
  * - Settings 由标准二级页骨架自己提供 TopAppBar，壳层在此路由不重复绘制。
  */
@@ -195,6 +196,7 @@ internal fun AgentAppShell(
                         onNewConversation = onHomeNewConversationInContext ?: onNewConversation,
                         onOpenTerminal = onOpenTerminal,
                         onOpenBrowser = onOpenBrowser,
+                        onOpenWorkspaceFiles = onOpenWorkspaceFiles,
                         homeTitle = homeTitle,
                         homeCharacter = homeCharacter,
                         homeModelPickerState = homeModelPickerState,
@@ -298,6 +300,7 @@ private fun AgentTopBar(
     onNewConversation: () -> Unit,
     onOpenTerminal: () -> Unit,
     onOpenBrowser: () -> Unit,
+    onOpenWorkspaceFiles: () -> Unit,
     homeTitle: String?,
     homeCharacter: RoleplayChatUi?,
     homeModelPickerState: AgentModelPickerUiState?,
@@ -309,7 +312,7 @@ private fun AgentTopBar(
     onCopyConversationId: (String) -> Unit = {},
 ) {
     val isHome = route is AppRoute.Home
-    if (isHome && homeModelPickerState != null) {
+    if (isHome) {
         HomeTopBar(
             backdrop = backdrop,
             isCurrentRoute = isCurrentRoute,
@@ -318,19 +321,22 @@ private fun AgentTopBar(
             onNewConversation = onNewConversation,
             onOpenTerminal = onOpenTerminal,
             onOpenBrowser = onOpenBrowser,
+            onOpenWorkspaceFiles = onOpenWorkspaceFiles,
             onEditCurrentProject = onEditCurrentProject,
             selectedConversationId = selectedConversationId,
             onCopyConversationId = onCopyConversationId,
         ) { topBarBackdrop ->
-            AgentTopBarChatHeader(
-                conversationTitle = homeTitle,
-                character = homeCharacter,
-                state = homeModelPickerState,
-                isStreaming = isHomeStreaming,
-                onModelSelected = onHomeModelSelected,
-                onOpenCharacter = onOpenCharacter,
-                backdrop = topBarBackdrop,
-            )
+            homeModelPickerState?.let { state ->
+                AgentTopBarChatHeader(
+                    conversationTitle = homeTitle,
+                    character = homeCharacter,
+                    state = state,
+                    isStreaming = isHomeStreaming,
+                    onModelSelected = onHomeModelSelected,
+                    onOpenCharacter = onOpenCharacter,
+                    backdrop = topBarBackdrop,
+                )
+            }
         }
         return
     }
@@ -354,6 +360,7 @@ private fun HomeTopBar(
     onNewConversation: () -> Unit,
     onOpenTerminal: () -> Unit,
     onOpenBrowser: () -> Unit,
+    onOpenWorkspaceFiles: () -> Unit,
     onEditCurrentProject: (() -> Unit)? = null,
     selectedConversationId: String? = null,
     onCopyConversationId: (String) -> Unit = {},
@@ -429,6 +436,17 @@ private fun HomeTopBar(
                 contentAlignment = Alignment.Center,
             ) {
                 centerContent(buttonBackdrop)
+            }
+            GlassIconButton(
+                onClick = onOpenWorkspaceFiles,
+                backdrop = buttonBackdrop,
+            ) {
+                Icon(
+                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Folder),
+                    modifier = Modifier.size(26.dp),
+                    tint = MiuixTheme.colorScheme.onSurface,
+                    contentDescription = stringResource(R.string.capability_workspace),
+                )
             }
             TopBarOverflowMenu(
                 backdrop = buttonBackdrop,

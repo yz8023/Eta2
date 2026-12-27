@@ -214,4 +214,60 @@ class SkillRuntimeTest {
         assertTrue(externalMarker.isFile)
         assertEquals("external content must survive", externalMarker.readText())
     }
+
+    @Test
+    fun corruptedSkillIsSkippedAtRuntimeAndCanBeRemovedFromManagement() {
+        val skillsRoot = temporaryFolder.newFolder("corrupted-skills")
+        val healthyDir = File(skillsRoot, "healthy-skill").apply { mkdirs() }
+        File(healthyDir, "SKILL.md").writeText(
+            "---\nname: healthy-skill\ndescription: Healthy skill.\n---\n"
+        )
+        val corruptedDir = File(skillsRoot, "corrupted-skill").apply { mkdirs() }
+        File(corruptedDir, "SKILL.md").writeBytes(byteArrayOf(0xFF.toByte(), 0xFE.toByte(), 0x00))
+        val service = SkillIndexService(
+            context = RuntimeEnvironment.getApplication(),
+            skillsRoot = skillsRoot,
+        )
+
+        val runtimeSkills = service.listInstalledSkills()
+        val managementSkills = service.listSkillsForManagement(forceRefresh = true)
+        val corrupted = managementSkills.single { it.id == "corrupted-skill" }
+
+        assertTrue(runtimeSkills.any { it.id == "healthy-skill" && it.readable })
+        assertFalse(runtimeSkills.any { it.id == "corrupted-skill" })
+        assertFalse(corrupted.readable)
+        assertFalse(corrupted.enabled)
+        assertTrue(
+            runCatching { service.setSkillEnabled("corrupted-skill", true) }
+                .exceptionOrNull() is IllegalArgumentException,
+        )
+        assertTrue(service.deleteSkill("corrupted-skill"))
+        assertFalse(corruptedDir.exists())
+    }
+
+    @Test
+    fun unreadableBuiltinSkillFileIsRepairedByUnlinkDuringSync() {
+        val skillsRoot = temporaryFolder.newFolder("builtin-heal-skills")
+        val service = SkillIndexService(
+            context = RuntimeEnvironment.getApplication(),
+            skillsRoot = skillsRoot,
+        )
+        service.seedBuiltinSkillsIfNeeded()
+
+        val builtinFile = File(skillsRoot, "skill-creator/SKILL.md")
+        builtinFile.writeText("tampered content")
+        builtinFile.setReadable(false, false)
+        builtinFile.setWritable(false, false)
+
+        try {
+            val entries = service.listSkillsForManagement(forceRefresh = true)
+            val creator = entries.single { it.id == "skill-creator" }
+            assertTrue(creator.readable)
+            assertFalse(builtinFile.readText().contains("tampered content"))
+            assertTrue(service.listInstalledSkills().any { it.id == "skill-creator" })
+        } finally {
+            builtinFile.setReadable(true, false)
+            builtinFile.setWritable(true, false)
+        }
+    }
 }

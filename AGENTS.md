@@ -111,6 +111,12 @@ reset, clean, or overwrite work that is not part of the current task.
 - **History organization:** flat and organized modes both remain available.
   Organized groups use titles, source/app labels, and project metadata only; do
   not scan every message body to build the outline.
+- **Workspace files:** the Home top bar has a direct Workspace shortcut. The
+  manager shows and copies the actual private root path, browses files, previews
+  at most 128 KiB of text, and opens a selected file through a scoped FileProvider
+  grant. Only files unreadable to Eta's UID are copied to its cache, where files
+  older than two days are pruned the next time one is opened; keep SAF export
+  available and do not require broad storage access just to open a file.
 - **Linux environment import:** show an estimated source size, preserve the
   existing Eta environment, and provide reversible switches between the saved
   Eta environment and the imported environment. Never overlay two rootfs trees.

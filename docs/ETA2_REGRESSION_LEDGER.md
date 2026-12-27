@@ -62,6 +62,11 @@ exist.
   normal Eta conversation; import is deduplicated and old tool calls are inert.
 - Session history offers flat and organized layouts. Organized groups are
   collapsible and derive from titles/project/source metadata, not full transcripts.
+- Workspace files have a direct Home top-bar shortcut. Show and copy the actual
+  private root path; preview no more than 128 KiB of text; open chosen files via
+  a read-only FileProvider grant. Copy root-only files to cache only when needed,
+  prune copies older than two days on a later open, and retain SAF export without
+  requiring broad storage permission.
 - Linux environment imports display estimated size, preserve the current Eta
   rootfs, and switch/restore through same-filesystem directory moves.
 - Plan mode is read-only at both request construction and runtime tool execution.
@@ -278,26 +283,26 @@ exist.
   show topic relationships. The Graphify review confirms the relevant pattern:
   named concepts, actual edges, source/inferred labels, search, and filtering.
 
-- [ ] Statistics popovers use responsive screen width, a bounded viewport and
+- [x] Statistics popovers use responsive screen width, a bounded viewport and
   internal scrolling, with all detail rows and the compact-context action
   reachable.
-- [ ] Chat action controls wrap into a labeled mode/graph/Skills rail with
+- [x] Chat action controls wrap into a labeled mode/graph/Skills rail with
   minimum 44 dp touch targets; attachment, stats, dictation and send remain in
   a separate utility row.
-- [ ] The conversation graph uses local topic extraction and real topic/entity
+- [x] The conversation graph uses local topic extraction and real topic/entity
   relationships. Explicit references/shared identifiers are tagged EXTRACTED;
   keyword-similarity edges are tagged INFERRED. Chronological adjacency is not
   used as a relationship.
-- [ ] Graph layout renders stored edges, separates category communities, avoids
+- [x] Graph layout renders stored edges, separates category communities, avoids
   overlapping nodes deterministically, and supports topic search/category
   filters and relation details.
-- [ ] Graph codec v2 preserves v1 nodes but hides obsolete v1 sequential edges
+- [x] Graph codec v2 preserves v1 nodes but hides obsolete v1 sequential edges
   until the user explicitly syncs; no transcript read or model/API request is
   added on graph open.
-- [ ] Regression coverage includes responsive stats sizing, graph provenance,
+- [x] Regression coverage includes responsive stats sizing, graph provenance,
   legacy codec behavior, deterministic layout, search/filter, click/select and
   source-context behavior.
-- [ ] GitHub Actions lint, tests, signed release build and formal publish pass;
+- [x] GitHub Actions lint, tests, signed release build and formal publish pass;
   verify the version/tag, signature, APK/ZIP assets and hashes.
 
 ### Graphify reference review
@@ -320,6 +325,25 @@ exist.
   now identifies the edge by message pair and checks the included topic phrase,
   while evidence ordering prefers longer, more informative shared phrases.
 
+## v4.1.22-eta2 release evidence
+
+- Release tag `v4.1.22-eta2` points to commit
+  `5a148e5515badd4dda7059e24c0474dc82160b8b`.
+- GitHub Actions run [52174167214](https://github.com/yz8023/Eta2/actions/runs/52174167214):
+  lint/unit tests, Debug/Release builds, APK verification, ZIP packaging, and
+  formal publication all succeeded.
+- Published Release:
+  https://github.com/yz8023/Eta2/releases/tag/v4.1.22-eta2
+- Assets: `Eta2-v4.1.22-eta2.apk` (33,011,988 bytes) and
+  `Eta2-v4.1.22-eta2-release.zip` (32,351,496 bytes).
+- APK SHA-256:
+  `5e501cc91c090c36b6281f4f9cbd90a7164b6c35bcac756e5c792fa87b963a45`.
+- ZIP SHA-256:
+  `58853d22cfcd3c60742a53a616493061726df009303a884db84843b190e186fe`.
+- Downloaded assets were checked: ZIP integrity passed; its embedded APK hash
+  matches the standalone APK and `SHA256SUMS.txt`. The Actions APK-signature
+  verification step passed.
+
 ## v4.1.18 release evidence
 
 - Release tag: `v4.1.18-eta2` at commit `3b1f970bdb5dd61751d444010e7c044408c4bdf8`.
@@ -330,4 +354,29 @@ exist.
 - The published ZIP contains the same APK plus `README_ETA2.md`,
   `CHANGELOG_ETA2.md`, and `SHA256SUMS.txt`; the listed checksum matches the
   separately published APK.
+
+## v4.1.23 Workspace and upstream skill-isolation checklist
+
+### Findings and implementation
+
+- [x] Workspace already had a private file list, import, and SAF export, but no
+  direct Home top-bar link, actual path display/copy, preview, or external-open
+  action. Private app storage explains why regular phone file managers do not
+  show these files.
+- [x] Home top bar exposes Workspace directly. The manager explains and displays
+  the selected private path, supports copying it, and opens one selected file
+  in a themed preview with a 128 KiB text-read limit.
+- [x] Other apps receive a read-only `FileProvider` URI and a guessed MIME type.
+  Eta uses the original file when its UID can read it; otherwise a privileged
+  backend copies the file in bounded chunks to cache and verifies the source
+  revision before sharing. SAF import/export remains available.
+- [x] Upstream `269500b0` skill corruption handling is selectively integrated:
+  strict UTF-8/control-character parsing, 512 KiB limit, runtime isolation,
+  management deletion/replacement, disabled switch state, and built-in repair.
+- [x] Upstream review records the head, shared base, commit counts, synchronized
+  patch, deferred changes, and resource/regression tradeoffs. `UPSTREAM_BASE`
+  remains the last full-sync point because this was a selective port.
+- [x] Workspace and corrupted-Skill recovery regression coverage is included.
+- [ ] GitHub Actions lint, unit tests, signed Release build and formal publish
+  pass; verify tag/version, signature, APK/ZIP assets and hashes.
 

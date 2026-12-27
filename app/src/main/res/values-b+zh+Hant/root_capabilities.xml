@@ -52,7 +52,16 @@
     <string name="capability_workspace">工作區與檔案</string>
     <string name="capability_workspace_summary">匯入、匯出與目錄存取</string>
     <string name="capability_workspace_private">私有工作區</string>
-    <string name="capability_workspace_private_summary">終端與一般 Linux 環境的預設檔案目錄，無需儲存空間權限</string>
+    <string name="capability_workspace_private_summary">Eta 產生的檔案儲存在 App 私有目錄，一般檔案管理器無法瀏覽；可在此預覽、用其他 App 開啟或匯出。</string>
+    <string name="capability_workspace_path_label">Workspace 路徑：%1$s</string>
+    <string name="capability_workspace_copy_path">複製 Workspace 路徑</string>
+    <string name="capability_workspace_path_copied">Workspace 路徑已複製</string>
+    <string name="capability_workspace_file_summary">%1$s · 點按預覽、開啟或匯出</string>
+    <string name="capability_workspace_preview_truncated">檔案較大，僅顯示前 128 KB</string>
+    <string name="capability_workspace_preview_unavailable">Eta 暫不支援預覽此檔案類型，可用其他 App 開啟或匯出。</string>
+    <string name="capability_workspace_open_chooser">選擇用來開啟檔案的 App</string>
+    <string name="capability_workspace_open_with_other_app">用其他 App 開啟</string>
+    <string name="capability_workspace_open_no_handler">系統找不到可開啟此檔案的 App，可先匯出再選擇應用程式。</string>
     <string name="capability_workspace_import">匯入檔案</string>
     <string name="capability_workspace_public">公共目錄存取</string>
     <string name="capability_workspace_public_summary">在系統設定中允許存取所有檔案後，可使用共用儲存空間中的目錄</string>
