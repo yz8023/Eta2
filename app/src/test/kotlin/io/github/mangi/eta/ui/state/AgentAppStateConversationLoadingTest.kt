@@ -9,6 +9,7 @@ import io.github.mangi.eta.agent.subagent.SubagentActivitySnapshot
 import io.github.mangi.eta.agent.subagent.SubagentUsageSnapshot
 import io.github.mangi.eta.data.db.EtaDatabase
 import io.github.mangi.eta.data.db.ConversationMessageEntity
+import io.github.mangi.eta.ui.components.chat.HistoryScrollDemand
 import io.github.mangi.eta.ui.model.AgentChatHomeUiState
 import io.github.mangi.eta.ui.model.ConversationHistoryLoadState
 import io.github.mangi.eta.ui.model.SystemNoticeCode
@@ -148,10 +149,29 @@ class AgentAppStateConversationLoadingTest {
     fun repeatedPrefetchRequestsLoadOnlyOnePage() {
         seed("first" to conversation("first", count = 600))
         val state = AgentAppState(context, scope)
+        awaitLoaded(state, "first")
+        val demand = HistoryScrollDemand()
+        demand.onScroll(verticalDistance = 1f)
+        var requests = 0
 
-        repeat(10) { state.loadEarlierMessages() }
+        repeat(10) {
+            if (
+                demand.canLoad(
+                    measured = true,
+                    firstVisibleItemIndex = 0,
+                    hasEarlier = state.homeState.hasEarlierMessages,
+                    enabled = state.homeState.isConversationLoaded,
+                    loadState = state.historyLoadState,
+                )
+            ) {
+                requests += 1
+                demand.consume()
+                state.loadEarlierMessages()
+            }
+        }
         awaitCondition { !state.isLoadingEarlierMessages }
 
+        assertEquals(1, requests)
         assertEquals(256, state.homeState.messages.size)
         assertEquals(256, state.homeState.messages.map { it.id }.distinct().size)
         assertEquals("first-344", state.homeState.messages.first().id)
