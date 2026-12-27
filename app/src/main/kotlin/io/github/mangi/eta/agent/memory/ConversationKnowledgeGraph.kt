@@ -282,7 +282,7 @@ internal object ConversationKnowledgeGraphBuilder {
                             (entityFrequency[it] ?: 0) <= commonTopicLimit &&
                                 (topicFrequency[it] ?: 0) <= commonTopicLimit
                         }
-                        .sorted()
+                        .sortedWith(compareByDescending<String> { it.length }.thenBy { it })
                     val titleOverlap = sharedTerms.any { term ->
                         left.title.contains(term, ignoreCase = true) &&
                             right.title.contains(term, ignoreCase = true)

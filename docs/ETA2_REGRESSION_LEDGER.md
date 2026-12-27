@@ -314,6 +314,11 @@ exist.
   later composables local declarations. The graph screen also missed two
   imports, and the sealed-message mapping needed an `else` case. These compile
   errors are corrected before the replacement run.
+- The replacement run compiled and built both APK variants, then found one
+  brittle graph test that expected a specific short keyword in a length-capped
+  evidence list. The edge itself was inferred from shared topic text; the test
+  now identifies the edge by message pair and checks the included topic phrase,
+  while evidence ordering prefers longer, more informative shared phrases.
 
 ## v4.1.18 release evidence
 

@@ -26,9 +26,12 @@ class ConversationKnowledgeGraphTest {
         assertEquals(ConversationKnowledgeCategory.MEMORY, graph.nodes[2].category)
         assertEquals(ConversationKnowledgeCategory.EXPERIENCE, graph.nodes[3].category)
         assertEquals(2, graph.edges.size)
-        val homeRelation = graph.edges.single { "首页" in it.evidence }
+        val homeRelation = graph.edges.single {
+            it.fromId == "conversation/m1" && it.toId == "conversation/m2"
+        }
         assertEquals(ConversationKnowledgeEdgeProvenance.INFERRED, homeRelation.provenance)
         assertEquals("主题相近", homeRelation.relation)
+        assertTrue(homeRelation.evidence.any { it.contains("首页") })
         val dexKitRelation = graph.edges.single { "DexKit" in it.evidence }
         assertEquals(ConversationKnowledgeEdgeProvenance.EXTRACTED, dexKitRelation.provenance)
         assertEquals("共同提及", dexKitRelation.relation)
