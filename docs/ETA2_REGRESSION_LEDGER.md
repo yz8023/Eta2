@@ -190,21 +190,21 @@ exist.
 
 - [x] Review the Pinduoduo module conversation and identify the absent DexKit
   adaptation, manual offline build churn, and unverified LSPosed scope.
-- [ ] The chat cloud button opens the current conversation graph page, has a
+- [x] The chat cloud button opens the current conversation graph page, has a
   reliable touch target, and remains usable during streaming; sync is paused
   and selection is paused with an explanation while a run is active.
-- [ ] An explicit sync locally reads saved messages once, builds bounded
+- [x] An explicit sync locally reads saved messages once, builds bounded
   memory/request/conclusion/experience nodes, and stores the snapshot per
   conversation in Room through a safe migration.
-- [ ] Graph UI provides the screenshot's star map style, node details, category
+- [x] Graph UI provides the screenshot's star map style, node details, category
   legend, zoom/pan/reset, retry and empty states. Selecting nodes stays out of
   draft text and injects the chosen excerpt only into the next send.
-- [ ] Add regression coverage for graph categorization/limits/codec, database
+- [x] Add regression coverage for graph categorization/limits/codec, database
   migration, route serialization and chat chip click behavior.
-- [ ] Xposed module task and skill default to DexKit 2.3.1 with an exact
+- [x] Xposed module task and skill default to DexKit 2.3.1 with an exact
   verified-version fallback, unique-match/signature checks, packaged ABI checks,
   API 102 enforcement and explicit runtime-test status.
-- [ ] GitHub Actions lint/tests/build/release succeed; verify the new APK, ZIP,
+- [x] GitHub Actions lint/tests/build/release succeed; verify the new APK, ZIP,
   tag, signature, checksums and published Release.
 
 ### Pinduoduo module conversation findings
@@ -229,6 +229,36 @@ exist.
   after one prompt-contract test failed: the prompt's runtime-success sentence
   was weaker than the test's required evidence wording. The prompt is now
   aligned to the test and explicitly states the stronger criterion.
+- A local focused Gradle test attempt was killed by the container's OOM killer
+  (the project requests a 4 GB Gradle heap while this workspace container has
+  under 4 GB total memory). No Gradle memory settings were changed. The GitHub
+  Actions runner then passed the complete lint and unit-test task.
+
+## v4.1.21-eta2 release evidence
+
+- Release tag `v4.1.21-eta2` points to commit
+  `b4eb529e69b31a06ddf1c486869ed3a0b38573c7`.
+- GitHub Actions run [52165431991](https://github.com/yz8023/Eta2/actions/runs/52165431991):
+  full lint/unit tests, Debug/Release builds, APK verification, ZIP packaging,
+  and formal publish all succeeded.
+- Published Release:
+  https://github.com/yz8023/Eta2/releases/tag/v4.1.21-eta2
+- Assets: `Eta2-v4.1.21-eta2.apk` (32,993,740 bytes) and
+  `Eta2-v4.1.21-eta2-release.zip` (32,333,290 bytes).
+- APK SHA-256:
+  `2d87c465bccf17935ec4bc6d68e9d4407fc87649e57bd9b7b29219e31fad4f20`.
+- ZIP SHA-256:
+  `8a9de83df5f3df44043619e56711be3f3660bb7f527f68443eee65c7be7e8ef3`.
+- The manifest reports version code `2026122704` and version name
+  `4.1.21-eta2`. `apksigner verify` passed; the certificate SHA-256 matches
+  the existing Eta2 release certificate
+  (`70e649e1cc172046822e5f0317562cc058bbe78ef42a60d59e8636c8be3f5094`).
+  ZIP integrity passed, and its embedded APK hash matches the published APK
+  and `SHA256SUMS.txt`.
+- This release verifies Eta2 and the reusable generator behavior. The
+  Pinduoduo module from the supplied conversation was not regenerated or
+  exercised under LSPosed in this workspace; its target-app runtime remains
+  unverified.
 
 ## v4.1.18 release evidence
 
