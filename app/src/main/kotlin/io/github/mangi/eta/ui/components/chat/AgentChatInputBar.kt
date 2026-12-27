@@ -86,14 +86,12 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.mangi.eta.R
-import io.github.mangi.eta.agent.memory.AgentKnowledgeGraph
 import io.github.mangi.eta.agent.model.AgentFileReference
 import io.github.mangi.eta.config.AgentAuthorizationMode
 import io.github.mangi.eta.config.AgentCollaborationMode
 import io.github.mangi.eta.config.AgentGoalStatus
 import io.github.mangi.eta.data.model.ReasoningEffort
 import io.github.mangi.eta.data.repository.SpeechSettingsRepository
-import io.github.mangi.eta.ui.components.DialogActions
 import io.github.mangi.eta.ui.markdown.EditorialLineHeightStyle
 import io.github.mangi.eta.ui.model.AgentContextUsageUi
 import io.github.mangi.eta.ui.model.PendingFileReferenceUi
@@ -106,10 +104,8 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.blur.Backdrop
-import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassPopupItem
 import top.yukonga.miuix.kmp.glass.GlassPopupSizing
-import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.glass.GlassTransformPopup
 import top.yukonga.miuix.kmp.glass.glassPanel
 import top.yukonga.miuix.kmp.glass.glassPopupAnchor
@@ -167,11 +163,9 @@ internal fun AgentChatInputBar(
     onCollaborationModeChange: (AgentCollaborationMode) -> Unit,
     onGoalEdit: (String, String) -> Unit,
     onGoalComplete: () -> Unit,
-    memoryGraph: AgentKnowledgeGraph,
-    selectedKnowledgeMemoryNodeIds: List<String>,
     selectedKnowledgeMemoryTitles: List<String>,
-    onApplyKnowledgeMemorySelection: (List<String>) -> Unit,
-    onOpenMemory: () -> Unit,
+    onClearKnowledgeMemorySelection: () -> Unit,
+    onOpenConversationGraph: () -> Unit,
     pendingImages: List<PendingImageUi>,
     pendingFileReferences: List<PendingFileReferenceUi>,
     queuedMessages: List<QueuedMessageUi> = emptyList(),
@@ -323,7 +317,8 @@ internal fun AgentChatInputBar(
         ) {
             AgentKnowledgeMemorySelectionStrip(
                 titles = selectedKnowledgeMemoryTitles,
-                onClear = { onApplyKnowledgeMemorySelection(emptyList()) },
+                enabled = !isStreaming && !isCompacting && !isEditingMessage,
+                onClear = onClearKnowledgeMemorySelection,
             )
         }
         AnimatedVisibility(
@@ -610,12 +605,10 @@ internal fun AgentChatInputBar(
                             }
 
                             Spacer(modifier = Modifier.width(2.dp))
-                            AgentKnowledgeMemoryChip(
-                                graph = memoryGraph,
-                                selectedNodeIds = selectedKnowledgeMemoryNodeIds,
-                                enabled = !isStreaming && !isEditingMessage,
-                                onApply = onApplyKnowledgeMemorySelection,
-                                onOpenMemory = onOpenMemory,
+                            ConversationKnowledgeGraphChip(
+                                selectedNodeCount = selectedKnowledgeMemoryTitles.size,
+                                enabled = !isEditingMessage,
+                                onClick = onOpenConversationGraph,
                             )
 
                             Spacer(modifier = Modifier.width(2.dp))

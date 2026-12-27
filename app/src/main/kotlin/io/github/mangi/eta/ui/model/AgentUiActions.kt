@@ -15,12 +15,8 @@ sealed interface AgentHomeAction {
     data class CollaborationModeChanged(val mode: AgentCollaborationMode) : AgentHomeAction
     data class GoalEdited(val objective: String, val checkpoint: String) : AgentHomeAction
     data object GoalCompleted : AgentHomeAction
-    data class KnowledgeMemorySelectionChanged(
-        val nodeIds: List<String>,
-        val titles: List<String>,
-        val context: String,
-    ) : AgentHomeAction
-    data object OpenMemory : AgentHomeAction
+    data object OpenConversationKnowledgeGraph : AgentHomeAction
+    data object ClearKnowledgeMemorySelection : AgentHomeAction
     data class ModelSelected(val modelId: String) : AgentHomeAction
     data class SubmitMessage(val text: String) : AgentHomeAction
     data class ApplySkillSelection(val skillIds: List<String>) : AgentHomeAction

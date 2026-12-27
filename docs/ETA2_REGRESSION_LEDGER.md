@@ -72,8 +72,17 @@ exist.
 - Knowledge graph construction is local and bounded. It reads `MEMORY.md`
   headings and explicit links only; it does not scan transcripts or call a model.
   A selected graph excerpt is marked outside the draft and consumed once on send.
+- The chat conversation graph is separate from the `MEMORY.md` outline. It is
+  per-conversation, generated from saved messages only after a Sync tap, stored
+  in Room, and selectable once for the next send. The chat entry always opens
+  the graph route while not editing; sync during an active run reports why it is
+  paused instead of making the entry appear unresponsive.
+- The chat cloud graph is a different, per-conversation snapshot. It syncs locally
+  only on tap, keeps data in Room, uses visible category nodes, and opens from a
+  reliable chat touch target. Selecting nodes affects the next send once.
 - One-click app slimming uses libxposed API `102.0.0`; the builder skill must not
-  reintroduce API 82 examples. Build, static artifact checks, and target-app
+  reintroduce API 82 examples. DexKit 2.3.1 is included by default with a
+  verified-version fallback. Build, static artifact checks, and target-app
   runtime verification are reported separately; compile/install success alone
   never marks the requested hook behavior as passed.
 - Before editing, inspect Git status. Keep user changes. Update the release
@@ -176,6 +185,27 @@ exist.
 - This release tests the one-click workflow, prompt contract, and Eta2 build.
   Actual target-app Hook behavior is intentionally only marked verified when
   the selected package's LSPosed scope is active and the UI is exercised.
+
+## v4.1.21 conversation cloud graph and DexKit checklist
+
+- [ ] Review the Pinduoduo module conversation and identify the absent DexKit
+  adaptation, manual offline build churn, and unverified LSPosed scope.
+- [ ] The chat cloud button opens the current conversation graph page, has a
+  reliable touch target, and remains usable during streaming; sync is paused
+  and selection is paused with an explanation while a run is active.
+- [ ] An explicit sync locally reads saved messages once, builds bounded
+  memory/request/conclusion/experience nodes, and stores the snapshot per
+  conversation in Room through a safe migration.
+- [ ] Graph UI provides the screenshot's star map style, node details, category
+  legend, zoom/pan/reset, retry and empty states. Selecting nodes stays out of
+  draft text and injects the chosen excerpt only into the next send.
+- [ ] Add regression coverage for graph categorization/limits/codec, database
+  migration, route serialization and chat chip click behavior.
+- [ ] Xposed module task and skill default to DexKit 2.3.1 with an exact
+  verified-version fallback, unique-match/signature checks, packaged ABI checks,
+  API 102 enforcement and explicit runtime-test status.
+- [ ] GitHub Actions lint/tests/build/release succeed; verify the new APK, ZIP,
+  tag, signature, checksums and published Release.
 
 ## v4.1.18 release evidence
 

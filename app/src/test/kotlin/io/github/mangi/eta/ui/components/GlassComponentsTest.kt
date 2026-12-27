@@ -40,9 +40,12 @@ import io.github.mangi.eta.EtaApp
 import io.github.mangi.eta.R
 import io.github.mangi.eta.data.model.AppearanceSettings
 import io.github.mangi.eta.data.model.AppearanceThemeMode
+import io.github.mangi.eta.agent.memory.AgentKnowledgeGraph
+import io.github.mangi.eta.agent.memory.ConversationKnowledgeGraphScope
 import io.github.mangi.eta.ui.screens.settings.AppearanceSettingsScreen
 import io.github.mangi.eta.ui.app.AgentAppTheme
 import io.github.mangi.eta.ui.components.chat.ChatMessageItem
+import io.github.mangi.eta.ui.components.chat.ConversationKnowledgeGraphChip
 import io.github.mangi.eta.ui.layout.TopBarBackdropLayout
 import io.github.mangi.eta.ui.model.AgentToolsUiState
 import io.github.mangi.eta.ui.model.SystemNoticeCode
@@ -51,6 +54,8 @@ import io.github.mangi.eta.ui.model.ToolGroupUi
 import io.github.mangi.eta.ui.model.ToolItemUi
 import io.github.mangi.eta.ui.navigation.AppRoute
 import io.github.mangi.eta.ui.screens.tools.AgentToolsScreen
+import io.github.mangi.eta.ui.screens.memory.ConversationKnowledgeGraphScreen
+import io.github.mangi.eta.ui.state.ConversationKnowledgeGraphUiState
 import java.util.concurrent.TimeUnit
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
@@ -84,6 +89,91 @@ import androidx.compose.runtime.setValue
 @Config(application = Application::class, sdk = [36])
 @LooperMode(LooperMode.Mode.PAUSED)
 class GlassComponentsTest {
+
+    @Test
+    fun conversationKnowledgeGraphChipOpensTheGraphWhenTapped() {
+        val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup().visible()
+        val activity = controller.get()
+        val frameClock = BroadcastFrameClock()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate + frameClock)
+        val recomposer = Recomposer(scope.coroutineContext)
+        var openCount = 0
+        val expectedLabel = activity.getString(R.string.chat_memory_graph_chip)
+
+        try {
+            mount(activity, scope, recomposer) {
+                AgentAppTheme(appearance = AppearanceSettings()) {
+                    ConversationKnowledgeGraphChip(
+                        selectedNodeCount = 0,
+                        enabled = true,
+                        onClick = { openCount++ },
+                    )
+                }
+            }
+            pumpFrames(activity, frameClock)
+            val chip = collectSemanticsNodes(activity.window.decorView).first { node ->
+                node.config.contains(SemanticsActions.OnClick) &&
+                    node.config.getOrNull(SemanticsProperties.ContentDescription)
+                        .orEmpty()
+                        .any { it == expectedLabel }
+            }
+
+            assertFalse(chip.config.contains(SemanticsProperties.Disabled))
+            assertEquals(true, chip.config[SemanticsActions.OnClick].action?.invoke())
+            assertEquals(1, openCount)
+        } finally {
+            recomposer.cancel()
+            scope.cancel()
+            ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS)
+            controller.pause().stop().destroy()
+            ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS)
+        }
+    }
+
+    @Test
+    fun conversationGraphSyncButtonInvokesLocalSyncFromEmptyState() {
+        val controller = Robolectric.buildActivity(ComponentActivity::class.java).setup().visible()
+        val activity = controller.get()
+        val frameClock = BroadcastFrameClock()
+        val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate + frameClock)
+        val recomposer = Recomposer(scope.coroutineContext)
+        var syncedScope: ConversationKnowledgeGraphScope? = null
+        val syncLabel = activity.getString(R.string.conversation_graph_sync)
+
+        try {
+            mount(activity, scope, recomposer) {
+                AgentAppTheme(appearance = AppearanceSettings(), provideGlassHost = true) {
+                    ConversationKnowledgeGraphScreen(
+                        conversationId = "conversation-1",
+                        state = ConversationKnowledgeGraphUiState(conversationId = "conversation-1"),
+                        longTermMemoryGraph = AgentKnowledgeGraph(),
+                        selectedNodeIds = emptyList(),
+                        syncEnabled = true,
+                        selectionEnabled = true,
+                        onBack = {},
+                        onSync = { syncedScope = it },
+                        onUseSelection = { _, _, _, _ -> },
+                    )
+                }
+            }
+            pumpFrames(activity, frameClock)
+            val syncButton = collectSemanticsNodes(activity.window.decorView).first { node ->
+                node.config.contains(SemanticsActions.OnClick) &&
+                    node.config.getOrNull(SemanticsProperties.Text)
+                        .orEmpty()
+                        .any { it.text == syncLabel }
+            }
+
+            assertEquals(true, syncButton.config[SemanticsActions.OnClick].action?.invoke())
+            assertEquals(ConversationKnowledgeGraphScope.CONVERSATION, syncedScope)
+        } finally {
+            recomposer.cancel()
+            scope.cancel()
+            ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS)
+            controller.pause().stop().destroy()
+            ShadowLooper.idleMainLooper(100, TimeUnit.MILLISECONDS)
+        }
+    }
 
     @Test
     fun topBarBackdropExtendsBelowTheBarWithoutChangingItsHeight() {

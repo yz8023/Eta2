@@ -53,6 +53,8 @@ class AppRouteSerializationTest {
             AppRoute.SpeechOss,
             AppRoute.DataBackup,
             AppRoute.Memory,
+            AppRoute.ConversationKnowledgeGraph(),
+            AppRoute.ConversationKnowledgeGraph("conversation-1"),
             AppRoute.LinuxEnvironment,
             AppRoute.SharedFolders,
             AppRoute.Workspace,

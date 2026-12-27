@@ -287,6 +287,12 @@ internal interface ConversationDao : ChunkedTextDao {
     @Upsert
     suspend fun insertConversationRow(conversation: ConversationEntity)
 
+    @Query("SELECT * FROM conversation_knowledge_graphs WHERE conversation_id = :conversationId")
+    suspend fun conversationKnowledgeGraph(conversationId: String): ConversationKnowledgeGraphEntity?
+
+    @Upsert
+    suspend fun insertConversationKnowledgeGraph(graph: ConversationKnowledgeGraphEntity)
+
     @Transaction
     suspend fun insertConversations(conversations: List<ConversationEntity>) {
         conversations.forEach { row ->

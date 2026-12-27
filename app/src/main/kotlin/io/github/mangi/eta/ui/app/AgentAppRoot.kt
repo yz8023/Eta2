@@ -56,7 +56,6 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.util.fastRoundToInt
-import androidx.compose.ui.window.Dialog
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleEventObserver
 import androidx.lifecycle.compose.LocalLifecycleOwner
@@ -67,6 +66,7 @@ import io.github.mangi.eta.agent.device.BoundedRootCommandExecutor
 import io.github.mangi.eta.agent.device.DeviceLocationProvider
 import io.github.mangi.eta.agent.device.RootAccess
 import io.github.mangi.eta.agent.memory.AgentKnowledgeGraphBuilder
+import io.github.mangi.eta.agent.memory.ConversationKnowledgeGraphScope
 import io.github.mangi.eta.agent.model.AgentFileReference
 import io.github.mangi.eta.agent.modulebuilder.XposedModuleTaskPrompt
 import io.github.mangi.eta.ui.screens.scheduled.ScheduledTaskDetailScreen
@@ -124,6 +124,7 @@ import io.github.mangi.eta.ui.screens.mcp.McpServerCallsScreen
 import io.github.mangi.eta.ui.screens.mcp.McpServerHostScreen
 import io.github.mangi.eta.ui.screens.mcp.McpServersScreen
 import io.github.mangi.eta.ui.screens.memory.AgentMemoryScreen
+import io.github.mangi.eta.ui.screens.memory.ConversationKnowledgeGraphScreen
 import io.github.mangi.eta.ui.screens.permissions.PermissionHealthScreen
 import io.github.mangi.eta.ui.screens.projects.MoveToProjectSheet
 import io.github.mangi.eta.ui.screens.projects.ProjectEditorSheet
@@ -295,9 +296,10 @@ fun AgentAppRoot(
     val skills = appViewModel.skills
     val stats = appViewModel.stats
     val memory = appViewModel.memory
-    val memoryGraph = remember(memory.memoryState.savedContent) {
+    val longTermMemoryGraph = remember(memory.memoryState.savedContent) {
         AgentKnowledgeGraphBuilder.build(memory.memoryState.savedContent)
     }
+    val conversationGraph = appViewModel.conversationGraph
     val permissionHealth = appViewModel.permissionHealth
     val configuration = LocalConfiguration.current
     val toolsState = remember(configuration) { buildToolsState(context) }
@@ -1124,6 +1126,36 @@ fun AgentAppRoot(
                 },
             )
         }
+        secondaryEntry<AppRoute.ConversationKnowledgeGraph>(swipeDismiss, showTopBarBackButton) { route ->
+            LaunchedEffect(route.conversationId) {
+                conversationGraph.open(route.conversationId)
+            }
+            ConversationKnowledgeGraphScreen(
+                conversationId = route.conversationId,
+                state = conversationGraph.state,
+                longTermMemoryGraph = longTermMemoryGraph,
+                selectedNodeIds = agentState.homeState.selectedKnowledgeMemoryNodeIds,
+                syncEnabled = !agentState.homeState.isStreaming &&
+                    !agentState.homeState.isCompacting &&
+                    agentState.homeState.messageEdit == null,
+                selectionEnabled = !agentState.homeState.isStreaming &&
+                    !agentState.homeState.isCompacting &&
+                    agentState.homeState.messageEdit == null,
+                onBack = onPop,
+                onSync = { graphScope ->
+                    when (graphScope) {
+                        ConversationKnowledgeGraphScope.CONVERSATION ->
+                            conversationGraph.sync(route.conversationId)
+                        ConversationKnowledgeGraphScope.LONG_TERM_MEMORY -> memory.refreshMemory()
+                    }
+                },
+                onUseSelection = { _, nodeIds, titles, selectedContext ->
+                    agentState.selectKnowledgeGraphMemory(nodeIds, titles, selectedContext)
+                    focusManager.clearFocus()
+                    onPop()
+                },
+            )
+        }
         secondaryEntry<AppRoute.LinuxEnvironment>(swipeDismiss, showTopBarBackButton) {
             LinuxEnvironmentScreen(
                 context = context,
@@ -1311,9 +1343,12 @@ fun AgentAppRoot(
                             is AgentHomeAction.GoalEdited ->
                                 agentState.updateGoalDetails(action.objective, action.checkpoint)
                             AgentHomeAction.GoalCompleted -> agentState.completeGoal()
-                            is AgentHomeAction.KnowledgeMemorySelectionChanged ->
-                                agentState.selectKnowledgeGraphMemory(action.nodeIds, action.titles, action.context)
-                            AgentHomeAction.OpenMemory -> pushRoute(AppRoute.Memory)
+                            AgentHomeAction.OpenConversationKnowledgeGraph -> {
+                                focusManager.clearFocus()
+                                pushRoute(AppRoute.ConversationKnowledgeGraph(agentState.conversationPaneState.selectedConversationId))
+                            }
+                            AgentHomeAction.ClearKnowledgeMemorySelection ->
+                                agentState.selectKnowledgeGraphMemory(emptyList(), emptyList(), "")
                             AgentHomeAction.CompactContext -> agentState.compactCurrentContext()
                             AgentHomeAction.LoadEarlierMessages -> agentState.loadEarlierMessages()
                             is AgentHomeAction.HistoryViewportChanged -> agentState.updateHistoryViewport(action.atLatest)
@@ -1386,7 +1421,6 @@ fun AgentAppRoot(
                                     onAction = handleChatAction,
                                     availableSkills = skills.skillsState.skills
                                         .filter { it.installed && it.enabled },
-                                    memoryGraph = memoryGraph,
                                     isLoadingConversation = agentState.isLoadingConversation,
                                     conversationLoadFailed = agentState.conversationLoadFailed,
                                     historyLoadState = agentState.historyLoadState,
@@ -2057,6 +2091,7 @@ internal fun AppRoute.isSettingsDetailRoute(): Boolean = when (this) {
     AppRoute.Home,
     is AppRoute.Browser,
     AppRoute.Terminal,
+    is AppRoute.ConversationKnowledgeGraph,
     AppRoute.Workspace,
     AppRoute.Settings,
     -> false

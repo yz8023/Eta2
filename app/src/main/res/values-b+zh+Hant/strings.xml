@@ -1181,8 +1181,8 @@
   <string name="chat_goal_checkpoint_label">進度檢查點（選填）</string>
   <string name="chat_goal_save">儲存目標</string>
   <string name="chat_goal_attachment_default">處理使用者附加內容並完成相關請求</string>
-  <string name="chat_memory_graph_chip">雲圖</string>
-  <string name="chat_memory_graph_chip_selected">雲圖 · %1$d</string>
+  <string name="chat_memory_graph_chip">本對話雲圖</string>
+  <string name="chat_memory_graph_chip_selected">雲圖引用 · %1$d</string>
   <string name="chat_memory_graph_picker_title">選擇雲圖記憶</string>
   <string name="chat_memory_graph_picker_summary">可複選；內容僅隨下一則訊息使用一次，送出後清除，不會寫入輸入欄。</string>
   <string name="chat_memory_graph_empty">雲圖根據 MEMORY.md 標題建立節點。新增標題即可建立主題節點。</string>

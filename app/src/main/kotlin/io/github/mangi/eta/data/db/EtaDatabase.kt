@@ -14,6 +14,7 @@ import androidx.room.migration.Migration
         ConversationContextCheckpointEntity::class,
         ConversationMessageEntity::class,
         ConversationStateEntity::class,
+        ConversationKnowledgeGraphEntity::class,
         ProviderEntity::class,
         ProviderModelEntity::class,
         RuntimeResultEntity::class,
@@ -31,7 +32,7 @@ import androidx.room.migration.Migration
         SubagentSessionEntity::class,
         UsageRecordEntity::class,
     ],
-    version = 39,
+    version = 40,
     exportSchema = false,
 )
 internal abstract class EtaDatabase : RoomDatabase() {
@@ -107,6 +108,7 @@ internal abstract class EtaDatabase : RoomDatabase() {
             MIGRATION_36_37,
             MIGRATION_37_38,
             MIGRATION_38_39,
+            MIGRATION_39_40,
         ) }
 
         /** 打开独立命名的数据库副本，用于读取原版 Eta 数据等场景。 */
@@ -358,6 +360,22 @@ internal abstract class EtaDatabase : RoomDatabase() {
             if (!hasColumn(database, "conversations", "goal_status")) {
                 database.execSQL("ALTER TABLE conversations ADD COLUMN goal_status TEXT NOT NULL DEFAULT 'inactive'")
             }
+        }
+
+        internal val MIGRATION_39_40 = Migration(39, 40) { database ->
+            database.execSQL(
+                "CREATE TABLE IF NOT EXISTS conversation_knowledge_graphs (" +
+                    "conversation_id TEXT NOT NULL PRIMARY KEY, " +
+                    "graph_json TEXT NOT NULL, " +
+                    "synced_at INTEGER NOT NULL, " +
+                    "source_message_count INTEGER NOT NULL, " +
+                    "FOREIGN KEY(conversation_id) REFERENCES conversations(id) " +
+                    "ON UPDATE NO ACTION ON DELETE CASCADE)",
+            )
+            database.execSQL(
+                "CREATE INDEX IF NOT EXISTS index_conversation_knowledge_graphs_conversation_id " +
+                    "ON conversation_knowledge_graphs(conversation_id)",
+            )
         }
 
         private fun createUsageRecordTable(database: androidx.sqlite.db.SupportSQLiteDatabase) {

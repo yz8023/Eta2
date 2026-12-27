@@ -17,6 +17,7 @@ import io.github.mangi.eta.ui.state.AgentConversationStore
 import io.github.mangi.eta.ui.state.AgentMemoryStore
 import io.github.mangi.eta.ui.state.AgentSkillsStore
 import io.github.mangi.eta.ui.state.AgentStatsStore
+import io.github.mangi.eta.ui.state.ConversationKnowledgeGraphStore
 import io.github.mangi.eta.ui.state.PermissionHealthStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
@@ -46,6 +47,11 @@ internal class AgentAppViewModel(
     val skills = AgentSkillsStore(application, viewModelScope)
     val stats = AgentStatsStore(application, viewModelScope)
     val memory = AgentMemoryStore(application, viewModelScope)
+    val conversationGraph = ConversationKnowledgeGraphStore(
+        context = application,
+        scope = viewModelScope,
+        loadMessages = state::loadConversationGraphMessages,
+    )
     val permissionHealth = PermissionHealthStore(application, viewModelScope)
     private val terminalHost = TerminalSessionHost.get(application)
     val terminalStore = terminalHost.terminal

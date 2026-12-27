@@ -157,6 +157,30 @@ internal data class ConversationStateEntity(
     }
 }
 
+@Entity(
+    tableName = "conversation_knowledge_graphs",
+    indices = [Index("conversation_id")],
+    foreignKeys = [
+        ForeignKey(
+            entity = ConversationEntity::class,
+            parentColumns = ["id"],
+            childColumns = ["conversation_id"],
+            onDelete = ForeignKey.CASCADE,
+        ),
+    ],
+)
+internal data class ConversationKnowledgeGraphEntity(
+    @PrimaryKey
+    @ColumnInfo(name = "conversation_id")
+    val conversationId: String,
+    @ColumnInfo(name = "graph_json")
+    val graphJson: String,
+    @ColumnInfo(name = "synced_at")
+    val syncedAt: Long,
+    @ColumnInfo(name = "source_message_count")
+    val sourceMessageCount: Int,
+)
+
 @Serializable
 @Entity(
     tableName = "conversation_messages",

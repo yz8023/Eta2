@@ -1182,8 +1182,8 @@
   <string name="chat_goal_checkpoint_label">进度检查点（可选）</string>
   <string name="chat_goal_save">保存目标</string>
   <string name="chat_goal_attachment_default">处理用户附加内容并完成相关请求</string>
-  <string name="chat_memory_graph_chip">云图</string>
-  <string name="chat_memory_graph_chip_selected">云图 · %1$d</string>
+  <string name="chat_memory_graph_chip">本对话云图</string>
+  <string name="chat_memory_graph_chip_selected">云图引用 · %1$d</string>
   <string name="chat_memory_graph_picker_title">选择云图记忆</string>
   <string name="chat_memory_graph_picker_summary">可以多选；内容只随下一条消息使用一次，发送后清除，不会写进输入框。</string>
   <string name="chat_memory_graph_empty">云图根据 MEMORY.md 的标题生成节点。添加标题即可创建主题节点。</string>

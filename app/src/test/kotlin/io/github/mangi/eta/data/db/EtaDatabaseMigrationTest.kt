@@ -12,6 +12,7 @@ import java.util.UUID
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertNull
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -73,6 +74,7 @@ class EtaDatabaseMigrationTest {
                 EtaDatabase.MIGRATION_36_37,
                 EtaDatabase.MIGRATION_37_38,
                 EtaDatabase.MIGRATION_38_39,
+                EtaDatabase.MIGRATION_39_40,
             )
             .build()
         try {
@@ -120,6 +122,9 @@ class EtaDatabaseMigrationTest {
             val mcpServers = runBlocking(Dispatchers.IO) {
                 database.mcpServerDao().servers()
             }
+            val conversationGraph = runBlocking(Dispatchers.IO) {
+                database.conversationDao().conversationKnowledgeGraph("conv-1")
+            }
 
             assertEquals("保留的结果", result.content)
             assertEquals("[]", result.transcriptJson)
@@ -142,6 +147,7 @@ class EtaDatabaseMigrationTest {
             assertEquals("", conversations.first { it.id == "conv-1" }.roleplayJson)
             assertEquals("", conversations.first { it.id == "conv-1" }.revisionsJson)
             assertEquals(emptyList<CharacterEntity>(), runBlocking(Dispatchers.IO) { database.characterDao().characters() })
+            assertNull(conversationGraph)
             assertEquals("off", conversations.first { it.id == "conv-1" }.reasoningEffort)
             assertEquals(null, conversations.first { it.id == "conv-1" }.modelId)
             assertEquals(false, conversations.first { it.id == "conv-1" }.isPinned)

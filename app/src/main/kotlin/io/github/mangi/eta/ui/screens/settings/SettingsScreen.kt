@@ -988,6 +988,7 @@ private fun AppRoute.settingsMasterEntry(): AppRoute? = when (this) {
     AppRoute.Home,
     is AppRoute.Browser,
     AppRoute.Terminal,
+    is AppRoute.ConversationKnowledgeGraph,
     AppRoute.Workspace,
     AppRoute.Settings,
     -> null

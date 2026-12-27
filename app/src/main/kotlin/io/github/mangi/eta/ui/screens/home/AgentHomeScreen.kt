@@ -15,8 +15,6 @@ import io.github.mangi.eta.ui.components.LocalRoleplayChat
 import io.github.mangi.eta.ui.components.LocalAgentBrowserSession
 import io.github.mangi.eta.agent.browser.BrowserSessionRegistry
 import io.github.mangi.eta.config.AgentAuthorizationMode
-import io.github.mangi.eta.agent.memory.AgentKnowledgeGraph
-import io.github.mangi.eta.agent.memory.AgentKnowledgeGraphBuilder
 import io.github.mangi.eta.ui.components.chat.chatConversationCompositionKey
 import io.github.mangi.eta.ui.model.AgentChatHomeUiState
 import io.github.mangi.eta.ui.model.ConversationHistoryLoadState
@@ -39,7 +37,6 @@ internal fun AgentHomeScreen(
     onAction: (AgentHomeAction) -> Unit,
     authorizationMode: AgentAuthorizationMode = AgentAuthorizationMode.AUTHORIZE_ALL,
     availableSkills: List<SkillItemUi> = emptyList(),
-    memoryGraph: AgentKnowledgeGraph = AgentKnowledgeGraph(),
     isLoadingConversation: Boolean = false,
     conversationLoadFailed: Boolean = false,
     historyLoadState: ConversationHistoryLoadState = ConversationHistoryLoadState.Idle,
@@ -91,26 +88,13 @@ internal fun AgentHomeScreen(
                     onReasoningEffortChange = { onAction(AgentHomeAction.ReasoningEffortChanged(it)) },
                     availableSkills = availableSkills,
                     selectedSkillIds = state.selectedSkillIds,
-                    memoryGraph = memoryGraph,
-                    selectedKnowledgeMemoryNodeIds = state.selectedKnowledgeMemoryNodeIds,
                     selectedKnowledgeMemoryTitles = state.selectedKnowledgeMemoryTitles,
-                    onApplyKnowledgeMemorySelection = { nodeIds ->
-                        val selectedIds = nodeIds.distinct()
-                        val titles = memoryGraph.nodes
-                            .filter { it.id in selectedIds }
-                            .map { it.title }
-                        onAction(
-                            AgentHomeAction.KnowledgeMemorySelectionChanged(
-                                nodeIds = selectedIds,
-                                titles = titles,
-                                context = AgentKnowledgeGraphBuilder.selectedContext(
-                                    graph = memoryGraph,
-                                    selectedNodeIds = selectedIds.toSet(),
-                                ),
-                            ),
-                        )
+                    onClearKnowledgeMemorySelection = {
+                        onAction(AgentHomeAction.ClearKnowledgeMemorySelection)
                     },
-                    onOpenMemory = { onAction(AgentHomeAction.OpenMemory) },
+                    onOpenConversationGraph = {
+                        onAction(AgentHomeAction.OpenConversationKnowledgeGraph)
+                    },
                     authorizationMode = authorizationMode,
                     onAuthorizationModeChange = {
                         onAction(AgentHomeAction.AuthorizationModeChanged(it))

@@ -20,6 +20,8 @@ class XposedModuleTaskPromptTest {
 
         assertTrue(prompt.contains("com.example.target"))
         assertTrue(prompt.contains("io.github.libxposed:api:102.0.0"))
+        assertTrue(prompt.contains("默认接入 DexKit ${XposedModuleTaskPrompt.DEXKIT_VERSION}"))
+        assertTrue(prompt.contains("保留当前版本签名回退"))
         assertTrue(prompt.contains("禁止旧 API 82"))
         assertFalse(prompt.contains("io.github.libxposed:api:82"))
         assertTrue(prompt.contains("只有目标包已在 LSPosed 启用并实测效果才报告功能测试通过"))

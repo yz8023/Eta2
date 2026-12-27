@@ -1,6 +1,8 @@
 package io.github.mangi.eta.ui.state
 
 import io.github.mangi.eta.agent.model.AgentContextSnapshot
+import io.github.mangi.eta.agent.memory.ConversationGraphSourceKind
+import io.github.mangi.eta.agent.memory.ConversationGraphSourceMessage
 
 import android.content.Context
 import android.content.SharedPreferences
@@ -2343,6 +2345,55 @@ internal class AgentAppState(
         persistConversations()
     }
 
+    suspend fun loadConversationGraphMessages(conversationId: String): List<ConversationGraphSourceMessage> {
+        require(conversationId.isNotBlank())
+        val pendingPersistence = withContext(Dispatchers.Main.immediate) {
+            if (
+                conversationId == selectedConversationId &&
+                (homeState.isStreaming || homeState.isCompacting || homeState.messageEdit != null)
+            ) {
+                error("对话正在执行或编辑，暂不能同步云图")
+            }
+            persistConversations()
+        }
+        if (!pendingPersistence.await()) error(appContext.getString(R.string.conversation_persistence_failed))
+        return AgentConversationStore.loadAllMessages(appContext, conversationId)
+            .mapIndexedNotNull { index, message ->
+                when (message) {
+                    is UserMessageUi -> ConversationGraphSourceMessage(
+                        id = message.id,
+                        kind = ConversationGraphSourceKind.USER,
+                        content = message.content,
+                        order = index,
+                    )
+                    is AgentMessageUi -> if (message.isStreaming) {
+                        null
+                    } else {
+                        ConversationGraphSourceMessage(
+                            id = message.id,
+                            kind = ConversationGraphSourceKind.ASSISTANT,
+                            content = message.content,
+                            order = index,
+                        )
+                    }
+                    is ToolActivityMessageUi -> if (
+                        message.status == ToolActivityStatusUi.Failed &&
+                        !message.resultSummary.isNullOrBlank()
+                    ) {
+                        ConversationGraphSourceMessage(
+                            id = message.id,
+                            kind = ConversationGraphSourceKind.EXPERIENCE,
+                            content = "${message.toolName}: ${message.resultSummary}",
+                            order = index,
+                        )
+                    } else {
+                        null
+                    }
+                    else -> null
+                }
+            }
+    }
+
     suspend fun exportConversationMarkdown(conversationId: String): String? {
         if (conversationId !in conversationsById) return null
         if (!persistConversations().await()) error(appContext.getString(R.string.conversation_persistence_failed))
@@ -2465,7 +2516,12 @@ internal class AgentAppState(
         context: String,
     ) {
         val current = homeState
-        if (!current.isConversationLoaded || current.isStreaming || current.isCompacting || current.messageEdit != null) return
+        if (
+            !current.isConversationLoaded ||
+            current.isStreaming ||
+            current.isCompacting ||
+            current.messageEdit != null
+        ) return
         val ids = nodeIds.filter(String::isNotBlank).distinct().take(80)
         updateCurrentConversation(
             current.copy(

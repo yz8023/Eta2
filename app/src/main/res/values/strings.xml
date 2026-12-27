@@ -1189,8 +1189,8 @@
   <string name="chat_goal_checkpoint_label">Progress checkpoint (optional)</string>
   <string name="chat_goal_save">Save goal</string>
   <string name="chat_goal_attachment_default">Handle the attached content and complete the related request.</string>
-  <string name="chat_memory_graph_chip">Memory graph</string>
-  <string name="chat_memory_graph_chip_selected">Graph · %1$d</string>
+  <string name="chat_memory_graph_chip">Conversation cloud</string>
+  <string name="chat_memory_graph_chip_selected">Cloud reference · %1$d</string>
   <string name="chat_memory_graph_picker_title">Select memory graph entries</string>
   <string name="chat_memory_graph_picker_summary">Select multiple entries. They are sent with the next message only, then cleared; they never modify the draft.</string>
   <string name="chat_memory_graph_empty">The graph is built from headings in MEMORY.md. Add a heading to create a topic node.</string>
