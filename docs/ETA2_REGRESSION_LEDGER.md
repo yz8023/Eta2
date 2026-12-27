@@ -377,7 +377,7 @@ exist.
   patch, deferred changes, and resource/regression tradeoffs. `UPSTREAM_BASE`
   remains the last full-sync point because this was a selective port.
 - [x] Workspace and corrupted-Skill recovery regression coverage is included.
-- [ ] GitHub Actions lint, unit tests, signed Release build and formal publish
+- [x] GitHub Actions lint, unit tests, signed Release build and formal publish
   pass; verify tag/version, signature, APK/ZIP assets and hashes.
 
 ### v4.1.23 preflight run
@@ -390,4 +390,33 @@ exist.
 - Both test methods now clean up with `try/finally`, so the JUnit methods return
   `Unit`. No production code failure was reported by this run. A fresh full
   preflight is required before publishing.
+
+### v4.1.23 passing preflight
+
+- GitHub Actions run
+  [52179212449](https://github.com/yz8023/Eta2/actions/runs/52179212449)
+  passed lint/unit tests, Debug/Release builds, APK signature verification and
+  ZIP packaging on commit `1c6912a2df0ed843aa846a8eaf4df871eb735fb5`.
+
+## v4.1.23-eta2 release evidence
+
+- Release tag `v4.1.23-eta2` points to commit
+  `1c6912a2df0ed843aa846a8eaf4df871eb735fb5`.
+- GitHub Actions run
+  [52180796999](https://github.com/yz8023/Eta2/actions/runs/52180796999):
+  lint/unit tests, Debug/Release builds, APK signature verification, ZIP
+  packaging and formal publication all succeeded.
+- Published Release:
+  https://github.com/yz8023/Eta2/releases/tag/v4.1.23-eta2
+- The app version is `4.1.23-eta2`, version code `2026122706`. The workflow
+  verified the generated APK version name matches the tag.
+- Assets: `Eta2-v4.1.23-eta2.apk` (33,021,512 bytes) and
+  `Eta2-v4.1.23-eta2-release.zip` (32,358,575 bytes).
+- APK SHA-256:
+  `b2f94761053e3a6ed1159457489155295f17cc9c9f77463ada80cafef6970d54`.
+- ZIP SHA-256:
+  `b720d9a330860552f854250469d43f202184df81364e12bb420d97c8188cbafc`.
+- Downloaded Release assets were checked: ZIP integrity passed, and its
+  embedded APK hash matches the standalone APK and `SHA256SUMS.txt`. The
+  Actions `apksigner verify` step succeeded.
 
