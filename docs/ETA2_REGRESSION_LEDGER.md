@@ -97,22 +97,40 @@ exist.
 
 ## v4.1.19 collaboration, graph memory, and batch export checklist
 
-- [ ] Plan mode is available in chat and uses an allowlist enforced before
+- [x] Plan mode is available in chat and uses an allowlist enforced before
   provider requests and again at runtime tool execution.
-- [ ] Goal mode stores objective, checkpoint, and status per conversation;
+- [x] Goal mode stores objective, checkpoint, and status per conversation;
   migration, reload, and continuation are covered.
-- [ ] Multi-select export creates a SAF-selected ZIP with one safe, unique
+- [x] Multi-select export creates a SAF-selected ZIP with one safe, unique
   Markdown entry for each selected local conversation.
-- [ ] Knowledge graph view and chat selector use local MEMORY.md headings and
+- [x] Knowledge graph view and chat selector use local MEMORY.md headings and
   explicit `[[Topic]]` links with source-line provenance.
-- [ ] Selected graph memory stays out of the draft and persistent transcript,
+- [x] Selected graph memory stays out of the draft and persistent transcript,
   is passed only to the next send, then clears; normal memory settings remain
   independent.
-- [ ] New behavior tests and relevant existing regression tests pass.
-- [ ] Reference review records adopted engineering practices and the actual
+- [x] New behavior tests and relevant existing regression tests pass.
+- [x] Reference review records adopted engineering practices and the actual
   feature boundaries found in the cited projects.
-- [ ] GitHub Actions lint, unit tests, signed release APK/ZIP build and publish
+- [x] GitHub Actions lint, unit tests, signed release APK/ZIP build and publish
   succeed; verify the release tag, version, signature, assets, and ZIP checksum.
+
+## v4.1.19 release evidence
+
+- Release tag `v4.1.19-eta2` points to commit
+  `4c75bccd2fadce708189f94c155901e71766da99`.
+- GitHub Actions run: [52120673965](https://github.com/yz8023/Eta2/actions/runs/52120673965);
+  lint/unit tests, signed APK/ZIP build, APK verification, and formal publish all succeeded.
+- Published Release: https://github.com/yz8023/Eta2/releases/tag/v4.1.19-eta2
+- Assets: `Eta2-v4.1.19-eta2.apk` (32,962,740 bytes) and
+  `Eta2-v4.1.19-eta2-release.zip` (32,306,600 bytes).
+- APK SHA-256:
+  `cc602f59d9162702af5d7b1769c92971d6b5e3a4eaebfc161bbe495fc4404384`.
+- ZIP SHA-256:
+  `63b2219ea084931391fc737d7848438ee315882a2810244bb747c65ac67c6da1`.
+- `apksigner verify` passed; the certificate SHA-256 matches the existing Eta2
+  release certificate (`70e649e1cc172046822e5f0317562cc058bbe78ef42a60d59e8636c8be3f5094`).
+  The ZIP integrity check passed, and its embedded APK hash matches both the
+  standalone APK and `SHA256SUMS.txt`.
 
 ## v4.1.18 release evidence
 
