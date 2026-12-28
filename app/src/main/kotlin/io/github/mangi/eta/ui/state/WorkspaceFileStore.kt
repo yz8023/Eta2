@@ -16,7 +16,14 @@ import java.io.File
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.charset.CodingErrorAction
+import java.nio.file.FileVisitResult
+import java.nio.file.Files
+import java.nio.file.Path
+import java.nio.file.SimpleFileVisitor
+import java.nio.file.attribute.BasicFileAttributes
 import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.Job
+import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 
@@ -45,6 +52,155 @@ internal class WorkspaceFileStore(
         }
         val backend = backendFor(root)
         val resolvedRoot = resolveRoot(backend)
+        listEntries(backend, path, resolvedRoot)
+    }
+
+    /** Builds a bounded filename-only index for chat completion; file contents are never read. */
+    suspend fun listFilesRecursively(
+        maxDepth: Int = MENTION_INDEX_MAX_DEPTH,
+        maxFiles: Int = MENTION_INDEX_MAX_FILES,
+    ): List<WorkspaceEntry> = withContext(Dispatchers.IO) {
+        if (createRootIfMissing && !root.mkdirs() && !root.isDirectory) {
+            throw IOException("WORKSPACE_DIRECTORY_UNAVAILABLE")
+        }
+        val backend = backendFor(root)
+        val resolvedRoot = resolveRoot(backend)
+        val activeJob = currentCoroutineContext()[Job]
+        listReadableHostFiles(
+            rootPath = File(resolvedRoot),
+            maxDepth = maxDepth,
+            maxFiles = maxFiles,
+            activeJob = activeJob,
+        )?.let { return@withContext it }
+
+        if (backend is ShellFileToolBackend) {
+            return@withContext backend.listFilePathsRecursively(
+                absoluteRoot = resolvedRoot,
+                maxDepth = maxDepth,
+                maxFiles = maxFiles,
+                ignoredDirectoryNames = MENTION_INDEX_IGNORED_DIRECTORIES,
+                maxOutputBytes = MENTION_INDEX_MAX_OUTPUT_BYTES,
+            ).map { relativePath ->
+                WorkspaceEntry(
+                    path = relativePath,
+                    name = File(relativePath).name,
+                    directory = false,
+                    size = 0L,
+                )
+            }
+        }
+
+        val result = mutableListOf<WorkspaceEntry>()
+        var visitedDirectories = 0
+
+        suspend fun visit(path: String, depth: Int) {
+            ensureActive()
+            if (depth > maxDepth || result.size >= maxFiles || visitedDirectories >= MENTION_INDEX_MAX_DIRECTORIES) {
+                return
+            }
+            visitedDirectories++
+            listEntries(backend, path, resolvedRoot).forEach { entry ->
+                ensureActive()
+                if (entry.directory) {
+                    if (entry.name !in MENTION_INDEX_IGNORED_DIRECTORIES) {
+                        visit(entry.path, depth + 1)
+                    }
+                } else {
+                    result += entry
+                    if (result.size >= maxFiles) return
+                }
+            }
+        }
+
+        visit("", 0)
+        result
+    }
+
+    /**
+     * Most Eta/project workspaces are readable by the app UID. Walking those with NIO avoids
+     * turning a filename suggestion into hundreds of shell/stat calls when Root is enabled.
+     * Root-only imported workspaces fall through to ShellFileToolBackend's single bounded find.
+     */
+    private fun listReadableHostFiles(
+        rootPath: File,
+        maxDepth: Int,
+        maxFiles: Int,
+        activeJob: Job?,
+    ): List<WorkspaceEntry>? {
+        if (!rootPath.isDirectory || !rootPath.canRead()) return null
+        val start = rootPath.toPath()
+        val result = mutableListOf<WorkspaceEntry>()
+        var visitedDirectories = 0
+        var rootFailure = false
+        return try {
+            Files.walkFileTree(
+                start,
+                (maxDepth + 1).coerceAtLeast(1),
+                object : SimpleFileVisitor<Path>() {
+                    override fun preVisitDirectory(
+                        dir: Path,
+                        attrs: BasicFileAttributes,
+                    ): FileVisitResult {
+                        activeJob?.ensureActive()
+                        val depth = if (dir == start) 0 else start.relativize(dir).nameCount
+                        if (depth > maxDepth) return FileVisitResult.SKIP_SUBTREE
+                        if (dir != start && dir.fileName?.toString() in MENTION_INDEX_IGNORED_DIRECTORIES) {
+                            return FileVisitResult.SKIP_SUBTREE
+                        }
+                        if (visitedDirectories >= MENTION_INDEX_MAX_DIRECTORIES) {
+                            return FileVisitResult.SKIP_SUBTREE
+                        }
+                        visitedDirectories++
+                        return FileVisitResult.CONTINUE
+                    }
+
+                    override fun visitFile(
+                        file: Path,
+                        attrs: BasicFileAttributes,
+                    ): FileVisitResult {
+                        activeJob?.ensureActive()
+                        if (attrs.isRegularFile) {
+                            val relative = start.relativize(file)
+                            result += WorkspaceEntry(
+                                path = relative.toString(),
+                                name = file.fileName?.toString().orEmpty(),
+                                directory = false,
+                                size = attrs.size(),
+                            )
+                            if (result.size >= maxFiles) return FileVisitResult.TERMINATE
+                        }
+                        return FileVisitResult.CONTINUE
+                    }
+
+                    override fun visitFileFailed(file: Path, exc: IOException): FileVisitResult {
+                        activeJob?.ensureActive()
+                        if (file == start) {
+                            rootFailure = true
+                            return FileVisitResult.TERMINATE
+                        }
+                        return FileVisitResult.CONTINUE
+                    }
+                },
+            )
+            if (rootFailure) {
+                null
+            } else {
+                result.sortedBy { it.path.lowercase() }
+            }
+        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+            throw cancelled
+        } catch (_: IOException) {
+            null
+        } catch (_: SecurityException) {
+            null
+        }
+    }
+
+    private suspend fun listEntries(
+        backend: FileToolBackend,
+        path: String,
+        resolvedRoot: String,
+    ): List<WorkspaceEntry> {
         val directory = resolve(backend, path, resolvedRoot)
         val entries = mutableListOf<WorkspaceEntry>()
         var offset = 0
@@ -66,7 +222,7 @@ internal class WorkspaceFileStore(
             check(page.nextOffset > offset) { "WORKSPACE_INVALID_PAGE" }
             offset = page.nextOffset
         } while (true)
-        entries.sortedWith(compareByDescending<WorkspaceEntry> { it.directory }.thenBy { it.name.lowercase() })
+        return entries.sortedWith(compareByDescending<WorkspaceEntry> { it.directory }.thenBy { it.name.lowercase() })
     }
 
     suspend fun importFile(uri: Uri): Boolean = withContext(Dispatchers.IO) {
@@ -225,6 +381,19 @@ internal class WorkspaceFileStore(
     }
 
     private companion object {
+        const val MENTION_INDEX_MAX_DEPTH = 5
+        const val MENTION_INDEX_MAX_FILES = 400
+        const val MENTION_INDEX_MAX_DIRECTORIES = 256
+        const val MENTION_INDEX_MAX_OUTPUT_BYTES = 1024 * 1024
+        val MENTION_INDEX_IGNORED_DIRECTORIES = setOf(
+            ".git",
+            ".gradle",
+            ".idea",
+            ".cache",
+            "build",
+            "node_modules",
+            "target",
+        )
         const val PREVIEW_MAX_BYTES = 128 * 1024
         const val PREVIEW_CHUNK_BYTES = 16 * 1024
         const val COPY_CHUNK_BYTES = 16 * 1024

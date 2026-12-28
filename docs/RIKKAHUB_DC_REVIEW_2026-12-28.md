@@ -14,6 +14,15 @@
 - [RikkaHub-DC 发布说明](https://github.com/director4168/Rikkahub-DC/releases/tag/DCv3.5.0-beta--3.4.1)
 - [两个 tag 的代码比较](https://github.com/rikkahub/rikkahub/compare/3.4.1...director4168:DCv3.5.0-beta--3.4.1)
 
+## Eta2 实施方案
+
+Eta2 已有并行、可续接的 Subagent 执行基础。按低调用成本、复用现有链路的原则，本次落实两个明确缺口：
+
+1. 保留 RikkaHub-DC 群聊历史中的 `agentName`，导入后在 Eta 原生聊天消息里区分发言 Agent；历史工具调用仍保持不可执行。
+2. 在聊天输入框增加 `@` 工作区文件名补全，使用当前对话/项目的工作区；仅枚举文件名，选中文件走现有附件路径，不提前读取正文或调用模型。
+
+不复制整套群聊计划、审查、返工流程。Eta2 已有 Subagent 时间线、续接、并发限额和只读保护；再建一套会重复执行能力并增加模型请求。后续如要补任务板，应做成复用 Subagent 的可选界面，只在明确拆分任务时运行，默认并行度为 2。
+
 ## 原版已有的基础能力
 
 RikkaHub 3.4.1 已经是多服务商 Android LLM 客户端：支持兼容 API、助手定制、Proot Workspace、Phone Use、图片/视频生成、MCP/Skills、Web 使用、搜索、文件记忆、AI 翻译、Markdown/LaTeX/Mermaid、二维码服务商配置导入导出和 SillyTavern 卡片导入。3.4.1 还补了网络兼容模式、自定义 S3 路径、Workspace 文件夹/批量导入、网页端置顶、数据库损坏保护、Android 10 悬浮窗修复及 Claude Code/Git Workspace 修复。
@@ -27,7 +36,7 @@ RikkaHub 3.4.1 已经是多服务商 Android LLM 客户端：支持兼容 API、
 | 成员和提示词 | 助手/Agent 可定制 | 群成员可选助手或模型；主、子、审查角色有 8 组可编辑提示词，支持成员变量；群聊模板可保存和复用 | Eta2 的 Subagent 目前用一个全局子 Agent 模型/推理设置，缺少按组、按角色的模型和提示词配置 |
 | 执行可见性 | 普通工具活动 | 子 Agent 活动卡片可折叠，显示阶段、状态、耗时、用量；群聊历史/搜索标出发言成员 | Eta2 已有 Subagent 时间线和检查面板，能看步骤、状态、工具调用和 Token；群成员身份、任务板和群聊历史标记仍可补 |
 | 快捷控制 | 普通对话控制 | 增加 `/plan`、`/tasks`、`/retry`、`/pause`、`/resume` 等群聊命令 | Eta2 的普通聊天指令与 subagent `resume` 已有，但没有群聊任务上下文的命令集 |
-| Workspace 文件补全 | Workspace 文件能力 | `@` 文件补全建立全局索引缓存，并在文件变化后失效 | Eta2 有 Workspace 浏览、导入、预览、导出、外部打开和文件/应用附件；输入栏目前没有 Workspace 文件的 `@` 自动补全 |
+| Workspace 文件补全 | Workspace 文件能力 | `@` 文件补全建立全局索引缓存，并在文件变化后失效 | Eta2 4.1.28 增加输入栏 `@` 补全；只建有界文件名索引并复用附件流程，不读正文、不请求模型 |
 | 其它界面 | 原版关于页与反馈 | 二改调整关于/赞助页，增加作者联系和崩溃反馈；长标题可滚动 | 视觉和作者页价值低于群聊、任务管理、文件补全 |
 
 已对照群聊数据模型、工具、提示词、任务管理页与历史整理实现：[GroupChat.kt](https://github.com/director4168/Rikkahub-DC/blob/DCv3.5.0-beta--3.4.1/app/src/main/java/com/re/rikkahub/DCarter/data/model/GroupChat.kt)、[GroupTools.kt](https://github.com/director4168/Rikkahub-DC/blob/DCv3.5.0-beta--3.4.1/app/src/main/java/com/re/rikkahub/DCarter/data/ai/tools/GroupTools.kt)、[GroupPrompts.kt](https://github.com/director4168/Rikkahub-DC/blob/DCv3.5.0-beta--3.4.1/app/src/main/java/com/re/rikkahub/DCarter/data/model/GroupPrompts.kt)、[GroupTasksPicker.kt](https://github.com/director4168/Rikkahub-DC/blob/DCv3.5.0-beta--3.4.1/app/src/main/java/com/re/rikkahub/DCarter/ui/components/ai/GroupTasksPicker.kt)、[GroupHistory.kt](https://github.com/director4168/Rikkahub-DC/blob/DCv3.5.0-beta--3.4.1/app/src/main/java/com/re/rikkahub/DCarter/data/ai/GroupHistory.kt)。
@@ -62,16 +71,14 @@ Eta2 不是从零开始做多 Agent。当前代码已提供：
 
 RikkaHub-DC 将应用包名改为 `com.re.rikkahub.DCarter`，并使用独立签名；它是单独安装的二改应用，不能原位覆盖官方 RikkaHub。它仍使用数据库名 `rikka_hub`，与 Eta2 当前的 RikkaHub 数据库识别名一致。Eta2 的扫描也会对数据库表结构做识别，因此标准数据库名的 DC 安装有机会直接被识别。
 
-Eta2 当前 `readRikkahubMessages()` 只把 UIMessage 的 `role` 和文本 parts 读入会话；DC 群聊另存 `Conversation.group`，消息含 `agentId`/`agentName`。这些群成员元数据当前没有进入 Eta2 的历史记录视图，群聊转入后可能只看到普通 assistant 消息。建议先给来源标签和消息作者补充只读字段映射，再做一次有 Root 的真实数据库导入验证；历史工具调用继续作为惰性文本，不能重放。
+DC 群聊另存 `Conversation.group`，消息含 `agentId`/`agentName`。Eta2 4.1.28 在导入时保留可用的 `agentName`，并在普通聊天消息前显示发言者；历史工具调用继续作为惰性文本，不能重放。实际读取仍要求设备侧授予相应目录权限，当前工作区没有连接手机，未宣称完成真实设备导入验证。
 
 ## 建议优先级
 
-1. **先把 Eta2 现有 Subagent 做成可选的群聊工作流。** 复用现有执行、Room 持久化、并发限制、只读护栏和时间线；新增可保存的成员配置、短角色提示词、任务计划/状态板、失败重试和结果审阅。群聊创建时可以选每名成员使用的助手或模型。
-2. **尊重 Eta2 的授权契约。** 审查 Agent 可以评估计划和结果，不能替用户批准系统操作。`authorize_all` 下，任务范围明确的普通工作可以在计划形成后自动分派；保留用户可见的暂停/修改入口，系统底层操作继续由现有保护层拦截。
-3. **为并行写入加文件隔离。** 独立调研可直接并行；多个 Agent 改同一 Workspace 时使用分支/独立工作区或由主 Agent 串行合并，避免覆盖彼此结果。默认并行度建议先设 2，用户可在设置中提高；显示每个 Agent 和整轮的 Token 费用。
-4. **补 Workspace `@` 文件补全。** 复用 WorkspaceFileStore 的受限根目录和 revision；按当前会话/项目索引文件名，采用缓存和变化失效，不在每次按键时扫描，也不把文件正文预先注入模型。
-5. **改善 DC 群聊历史导入。** 保留 `agentName`/角色标签，继续走 Eta 原生聊天和续聊流程；只导入文本和来源元数据，不恢复为可执行工具调用。
-6. **再审上游单点稳定性修复。** 优先评估特定 429 识别、Diff 超长行、记忆 SAF 导入/导出和 AnySearch。MCP OAuth 已在 Eta2 实现；MCP 服务信息/服务器 Skills 需按现有模型核对后再判断缺口。
+1. **本次先交付历史发言者标记和 `@` 文件补全。** 它们补足明确缺口，不增加对话模型请求。
+2. **后续若增加任务板，复用 Subagent 的持久化、并发限额和只读护栏。** 审查 Agent 只能评估计划与结果，不能替用户批准操作；保留暂停、修改和单任务重试。
+3. **并行写入前先提供隔离。** 独立调研可并行；多个 Agent 改同一 Workspace 时使用独立工作区或由主 Agent 串行合并，避免互相覆盖。
+4. **单独评估上游稳定性改进。** 优先看特定 429 识别、Diff 超长行、记忆 SAF 导入/导出和 AnySearch；MCP OAuth 已有，MCP 服务信息和服务端 Skills 再按 Eta2 模型核对。
 
 ## 风险与采用边界
 

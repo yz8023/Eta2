@@ -1417,6 +1417,7 @@ fun AgentAppRoot(
                                     modelPickerState = agentState.modelPickerState,
                                     isBranching = agentState.isBranchingCurrentConversation,
                                     conversationKey = agentState.conversationPaneState.selectedConversationId,
+                                    activeProjectId = agentState.conversationPaneState.activeProjectId,
                                     topInset = shellPadding.calculateTopPadding(),
                                     onAction = handleChatAction,
                                     availableSkills = skills.skillsState.skills

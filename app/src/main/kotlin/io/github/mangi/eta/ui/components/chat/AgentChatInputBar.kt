@@ -174,6 +174,8 @@ internal fun AgentChatInputBar(
     onOpenConversationGraph: () -> Unit,
     pendingImages: List<PendingImageUi>,
     pendingFileReferences: List<PendingFileReferenceUi>,
+    conversationId: String? = null,
+    activeProjectId: String? = null,
     queuedMessages: List<QueuedMessageUi> = emptyList(),
     inputSyncVersion: Int = 0,
     focusInputOnSync: Boolean = true,
@@ -486,6 +488,14 @@ internal fun AgentChatInputBar(
                     )
                     .padding(horizontal = 10.dp, vertical = 8.dp),
             ) {
+                WorkspaceFileMentionPicker(
+                    textFieldState = textFieldState,
+                    conversationId = conversationId,
+                    activeProjectId = activeProjectId,
+                    onAttachFilePath = onAttachFilePath,
+                    modifier = Modifier.padding(bottom = 6.dp),
+                )
+
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()

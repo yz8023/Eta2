@@ -1281,6 +1281,10 @@
   <string name="chat_edit_replace_message">Sending will replace this message</string>
   <string name="chat_eta_working">Eta is working…</string>
   <string name="chat_input_hint">Ask Eta to do something</string>
+  <string name="chat_workspace_mention_title">Workspace files</string>
+  <string name="chat_workspace_mention_loading">Indexing filenames…</string>
+  <string name="chat_workspace_mention_unavailable">Workspace files are unavailable</string>
+  <string name="chat_workspace_mention_empty">No matching files</string>
   <string name="chat_stop">Stop</string>
   <string name="chat_send">Send</string>
   <string name="chat_reasoning_effort">Reasoning effort: %1$s</string>

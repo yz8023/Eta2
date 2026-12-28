@@ -244,6 +244,8 @@ internal fun AgentChatBody(
     topInset: Dp = 0.dp,
     emptyContent: (@Composable (Modifier) -> Unit)? = null,
     inputPlaceholderOverride: String? = null,
+    conversationId: String? = null,
+    activeProjectId: String? = null,
     modifier: Modifier = Modifier,
 ) {
     val canContinueLastTurn = input.isBlank() && !isStreaming && !isCompacting &&
@@ -1528,6 +1530,8 @@ internal fun AgentChatBottomBar(
                         onAttachApp = onAttachApp,
                         onRemoveFileReference = onRemoveFileReference,
                         onCancelMessageEdit = onCancelMessageEdit,
+                        conversationId = conversationId,
+                        activeProjectId = activeProjectId,
                         glassBackdrop = glassBackdrop,
                         placeholderOverride = placeholderOverride,
                         modifier = Modifier.fillMaxWidth(),

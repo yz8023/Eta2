@@ -144,7 +144,9 @@ reset, clean, or overwrite work that is not part of the current task.
   duplicate selections and filenames must not overwrite one another.
 - **External history:** scanning reads index metadata only. Opening one record may
   read its messages, imports it once into Eta's native conversation store, and
-  opens the regular Eta chat surface. Historical tool calls remain inert text.
+  opens the regular Eta chat surface. Preserve an imported group message's
+  optional `agentName` as a visible speaker label. Historical tool calls remain
+  inert text.
 - **History organization:** flat and organized modes both remain available.
   Organized groups use titles, source/app labels, and project metadata only; do
   not scan every message body to build the outline.
@@ -157,7 +159,10 @@ reset, clean, or overwrite work that is not part of the current task.
   copied to its cache, where files older than two days are pruned the next time
   one is opened. Keep SAF export available and do not require broad storage
   access just to open a file. If Root is required but unavailable, show that
-  reason instead of presenting an inaccessible directory as empty.
+  reason instead of presenting an inaccessible directory as empty. Chat `@`
+  completion indexes filenames only after the user types `@`, uses the current
+  conversation/project workspace, stays bounded and cached, and routes a chosen
+  file through the existing attachment flow without reading its contents.
 - **Linux environment import:** show an estimated source size, preserve the
   existing Eta environment, and provide reversible switches between the saved
   Eta environment and the imported environment. Never overlay two rootfs trees.

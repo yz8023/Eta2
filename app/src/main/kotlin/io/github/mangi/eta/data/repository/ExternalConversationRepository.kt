@@ -55,6 +55,7 @@ internal data class ExternalMessageRow(
     val role: String,
     val content: String,
     val toolName: String? = null,
+    val authorName: String? = null,
 )
 
 internal data class ImportedConversationOrigin(
@@ -161,6 +162,7 @@ internal object ExternalConversationRepository {
     private const val MAX_MESSAGES = 500
     private const val MAX_TEXT_CHUNKS = 2_000
     private const val MAX_EXTERNAL_MESSAGE_CHARS = 500_000
+    private const val MAX_EXTERNAL_AGENT_NAME_CHARS = 80
     private const val MAX_DSH_SESSION_FILE_BYTES = 64L * 1024 * 1024
     private const val MAX_DSH_SESSION_SCAN_BYTES = 512 * 1024
     private const val MAX_DSH_SESSION_TEXT_CHARS = 2_000_000
@@ -1244,6 +1246,12 @@ internal object ExternalConversationRepository {
                         id = message.optString("id").ifBlank { "rikkahub-$index-${text.hashCode()}" },
                         role = role,
                         content = text.trim(),
+                        authorName = sequenceOf(
+                            message.optString("agentName"),
+                            message.optJSONObject("metadata")?.optString("agentName").orEmpty(),
+                        )
+                            .map { it.trim().filterNot(Char::isISOControl).take(MAX_EXTERNAL_AGENT_NAME_CHARS) }
+                            .firstOrNull { it.isNotEmpty() && !it.equals("null", ignoreCase = true) },
                     ),
                 )
             }

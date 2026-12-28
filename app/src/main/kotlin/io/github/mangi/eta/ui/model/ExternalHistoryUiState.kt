@@ -18,4 +18,5 @@ data class ExternalConversationMessageUi(
     val role: String,
     val content: String,
     val toolName: String? = null,
+    val authorName: String? = null,
 )

@@ -63,7 +63,8 @@ exist.
   Manual selection remains mandatory for each selected Skill and stays out of
   the draft. Disabled Skills are not eligible for either path.
 - External conversation indexes stay metadata-only. A tapped record opens as a
-  normal Eta conversation; import is deduplicated and old tool calls are inert.
+  normal Eta conversation; import is deduplicated, available group `agentName`
+  labels stay visible, and old tool calls are inert.
 - Session history offers flat and organized layouts. Organized groups are
   collapsible and derive from titles/project/source metadata, not full transcripts.
 - Workspace files have a direct Home top-bar shortcut. Show and copy the actual
@@ -74,7 +75,9 @@ exist.
   cache only when needed, prune copies older than two days on a later open, and
   retain SAF export without requiring broad storage permission. Root operations
   use the init mount namespace for other-app data; report Root failures instead
-  of presenting an unreadable directory as empty.
+  of presenting an unreadable directory as empty. Chat `@` completion indexes
+  only filenames after `@`, stays bounded/cached, and attaches the selected file
+  through the existing reference flow without reading its body.
 - Linux environment imports display estimated size, preserve the current Eta
   rootfs, and switch/restore through same-filesystem directory moves.
 - Plan mode is read-only at both request construction and runtime tool execution.
@@ -851,6 +854,39 @@ GitHub Actions' clean runner for the authoritative build and verification.
 - Eta2 already has a persistent, resumable, bounded-parallel Subagent engine
   with read-only/tool guards, per-run usage and a live inspector. The largest
   gap is the fork's explicit group workflow, user-visible task board, role
-  selection and per-role prompt/template management; implement that as a layer
-  over the existing engine if selected, preserving Eta2 authorization rules.
+  selection and per-role prompt/template management.
+
+### v4.1.28 RikkaHub-DC comparison additions
+
+- **Implementation choice:** deliver the two focused changes below. Keep the
+  larger group-workflow proposal separate; the user delegated the implementation
+  approach, and the existing Subagent engine is the execution foundation.
+- Do not treat the complete group-chat planner/reviewer/rework pipeline as
+  approved. It can multiply provider requests, while Eta2 already has resumable
+  parallel Subagents and a per-run activity inspector. Keep the task-board and
+  role-template work as candidates for an opt-in layer; preserve the existing
+  single-Agent path for simple chats.
+- **External history symptom:** DC group messages had `agentName`, but Eta2's
+  RikkaHub parser projected only role and text; import therefore made all
+  assistant speakers look identical. Carry the optional name through the
+  read-only message model and mark it in imported assistant text. Tool calls
+  remain inert historical text.
+- **Workspace completion symptom:** the chat had attachments and a Workspace
+  manager but no filename picker from the draft. Add `@` completion against the
+  same conversation/project workspace selection. Index filenames only after
+  `@`, return at most 400 files up to five levels, skip common generated
+  dependency trees, reuse the index for 30 seconds, and route a selected file
+  through the existing attachment controller. App-readable workspaces use a
+  local walk capped at 256 directories; Root-only workspaces use one
+  NUL-delimited `find` with a 1 MiB output bound. No file body or model request
+  is used to build suggestions.
+- **Source path:** `ExternalConversationRepository` → `AgentAppState` import
+  projection for speaker metadata; `AgentHomeScreen` → `AgentChatBody` →
+  `AgentChatInputBar` → `WorkspaceAreaRepository`/`WorkspaceFileStore` for
+  filename suggestions.
+- **Verification:** `git diff --check` passed. GitHub Actions lint, unit tests,
+  signed APK build, signature validation, ZIP verification, and formal release
+  results are recorded below after completion. This workspace has no attached
+  Android device, so device touch behavior and actual cross-app database import
+  remain unverified here.
 

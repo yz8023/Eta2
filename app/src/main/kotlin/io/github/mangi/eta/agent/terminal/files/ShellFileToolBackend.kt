@@ -109,6 +109,61 @@ internal class ShellFileToolBackend(
         return FileToolDirectoryPage(selected, next, next < sorted.size, before.revision)
     }
 
+    /**
+     * Chat @-completion needs names only. A single bounded find avoids spawning several Root
+     * commands for every directory in a breadth-first walk. NUL delimiters preserve unusual names;
+     * the caller drops an incomplete final record if the byte budget ends mid-path.
+     */
+    fun listFilePathsRecursively(
+        absoluteRoot: String,
+        maxDepth: Int,
+        maxFiles: Int,
+        ignoredDirectoryNames: Set<String>,
+        maxOutputBytes: Int,
+    ): List<String> {
+        if (!absoluteRoot.startsWith('/') || maxDepth < 0 || maxFiles <= 0 || maxOutputBytes <= 0) {
+            fail("INVALID_ARGUMENT", "工作区索引参数无效")
+        }
+        val root = absoluteRoot.trimEnd('/').ifEmpty { "/" }
+        val rootPrefix = if (root == "/") "/" else "$root/"
+        val ignoredNames = ignoredDirectoryNames
+            .filter { it.isNotBlank() && '/' !in it && '\u0000' !in it }
+            .sorted()
+        val pruneNames = ignoredNames.joinToString(" -o ") { "-name ${shellQuote(it)}" }
+        val pruneExpression = if (pruneNames.isBlank()) {
+            ""
+        } else {
+            "\\( -mindepth 1 -type d \\( $pruneNames \\) -prune \\) -o "
+        }
+        val command = buildString {
+            append("find ").append(shellQuote(root))
+            append(" -maxdepth ").append(maxDepth + 1)
+            append(' ').append(pruneExpression)
+            append("\\( -type f -print0 \\) 2>/dev/null | head -c ")
+            append(maxOutputBytes)
+        }
+        val result = run(command, maxOutputBytes = maxOutputBytes)
+        val files = ArrayList<String>(minOf(maxFiles, 64))
+        var recordStart = 0
+        for (index in result.output.indices) {
+            if (files.size >= maxFiles) break
+            if (result.output[index] != 0.toByte()) continue
+            if (index > recordStart) {
+                val path = decode(result.output.copyOfRange(recordStart, index))
+                if (!path.startsWith(rootPrefix)) {
+                    fail("INVALID_PATH", "工作区索引返回了根目录之外的路径")
+                }
+                val relative = path.removePrefix(rootPrefix)
+                if (relative.isNotBlank()) files += relative
+            }
+            recordStart = index + 1
+        }
+        if (files.isEmpty() && result.stderr.isNotEmpty()) {
+            fail("FILE_COMMAND_FAILED", "无法索引当前工作区")
+        }
+        return files.distinct().sortedBy { it.lowercase() }.take(maxFiles)
+    }
+
     /** 一页条目的元数据共用一次命名空间；路径经 stdin 传入，避免撑满 exec 参数。 */
     private fun statPage(paths: List<String>): List<FileToolStat> {
         if (paths.isEmpty()) return emptyList()

@@ -1501,6 +1501,7 @@ internal class AgentAppState(
                         role = row.role,
                         content = row.content,
                         toolName = row.toolName,
+                        authorName = row.authorName,
                     )
                 }
                 val externalWorkspacePath = ExternalConversationRepository.workspacePath(
@@ -1588,7 +1589,10 @@ internal class AgentAppState(
                         append("]\n")
                         append(row.content)
                     }
-                    else -> row.content
+                    else -> row.authorName
+                        ?.takeIf { sourceRole == "assistant" && it.isNotBlank() }
+                        ?.let { "【$it】\n${row.content}" }
+                        ?: row.content
                 }
                 if (content.isBlank()) return@mapNotNull null
                 val limit = minOf(content.length, MAX_EXTERNAL_HISTORY_IMPORT_MESSAGE_CHARS, remainingChars)

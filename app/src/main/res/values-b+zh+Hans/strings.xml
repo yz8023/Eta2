@@ -1282,6 +1282,10 @@
   <string name="chat_edit_replace_message">发送后将替换此消息</string>
   <string name="chat_eta_working">Eta 正在执行…</string>
   <string name="chat_input_hint">交给 Eta 去完成</string>
+  <string name="chat_workspace_mention_title">工作区文件</string>
+  <string name="chat_workspace_mention_loading">正在索引文件名…</string>
+  <string name="chat_workspace_mention_unavailable">当前工作区文件不可读取</string>
+  <string name="chat_workspace_mention_empty">没有匹配的文件</string>
   <string name="chat_stop">停止</string>
   <string name="chat_send">发送</string>
   <string name="chat_reasoning_effort">思考强度，当前为 %1$s</string>
