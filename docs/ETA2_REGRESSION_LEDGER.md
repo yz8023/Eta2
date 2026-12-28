@@ -902,6 +902,30 @@ GitHub Actions' clean runner for the authoritative build and verification.
   [52354011284](https://github.com/yz8023/Eta2/actions/runs/52354011284)
   found two remaining wiring issues: conversation/project IDs also had to pass
   through `AgentChatScaffold`, and the picker had shadowed the editable buffer's
-  `selection` property with a local immutable value. Both have been fixed in the
-  next changes. Neither preflight published a Release.
+  `selection` property with a local immutable value. These issues were fixed in
+  follow-up commits ending at `a5d7d3a2`. Neither preflight published a Release.
+
+### v4.1.28 preflight success and release evidence
+
+- Preflight run
+  [52354844529](https://github.com/yz8023/Eta2/actions/runs/52354844529)
+  on commit `a5d7d3a26c5da242104da3a9caa8fe441bdf9337` passed lint/unit tests,
+  signed Debug/Release APK builds, APK verification, ZIP packaging, and artifact
+  upload.
+- Formal release run
+  [52356375226](https://github.com/yz8023/Eta2/actions/runs/52356375226)
+  passed lint/unit tests, signed Debug/Release APK builds, `apksigner verify`,
+  APK/ZIP packaging, tag/version validation, and formal publication.
+- Published Release: https://github.com/yz8023/Eta2/releases/tag/v4.1.28-eta2
+- Release tag `v4.1.28-eta2` points to commit
+  `a5d7d3a26c5da242104da3a9caa8fe441bdf9337`. Version code `2026122804`,
+  version name `4.1.28-eta2`.
+- APK `Eta2-v4.1.28-eta2.apk`: 13,080,671 bytes, SHA-256
+  `a3a08a4024463d93bcfd4757f06e3dc901e39eb4fd695d72aae685c5548cee85`.
+- Release ZIP `Eta2-v4.1.28-eta2-release.zip`: 12,408,853 bytes, SHA-256
+  `2e43c445a112cffff045bf85b120ef6fe0689d34d7a398ec663399b4e14533c1`.
+  Downloaded ZIP integrity passed; its embedded APK hash matches the standalone
+  APK and `SHA256SUMS.txt`.
+- This workspace has no attached Android device. UI touch behavior and actual
+  import from an installed RikkaHub-DC database were not device-verified here.
 
