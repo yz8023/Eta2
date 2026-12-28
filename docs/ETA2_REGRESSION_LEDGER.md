@@ -649,7 +649,7 @@ GitHub Actions' clean runner for the authoritative build and verification.
   new files and the version marker have been installed.
 - [x] Record SymHost's FTS5/CJK recall as a planned local-only history-index
   improvement; defer multi-host synchronization and periodic transcript scans.
-- [ ] GitHub Actions lint, unit-test, signed build and release verification.
+- [x] GitHub Actions lint, unit-test, signed build and release verification.
 
 ### Skill trigger behavior
 
@@ -678,4 +678,35 @@ GitHub Actions' clean runner for the authoritative build and verification.
   and `pipefail` treated the resulting SIGPIPE as a missing entry. The archive
   does contain `scripts/rea.mjs`; the check now consumes the full listing before
   returning. No REA Release was created by the failed run.
+
+### v4.1.26-eta2 release evidence
+
+- Release tag `v4.1.26-eta2` points to commit
+  `2ec88d3c11122ba20fe00490970da3edfbcc2a76`.
+- GitHub Actions run
+  [52219810168](https://github.com/yz8023/Eta2/actions/runs/52219810168):
+  lint and all unit tests passed in 11m52s; signed Debug/Release APK builds,
+  APK verification, REA-archive exclusion check, ZIP packaging, artifact upload,
+  and formal Release publication all succeeded.
+- Published Release:
+  https://github.com/yz8023/Eta2/releases/tag/v4.1.26-eta2
+- APK version code `2026122802`, version name `4.1.26-eta2`.
+  APK size: 13,039,639 bytes; SHA-256:
+  `f3520dd77a086efda94349b925ebeae08ad4c2a2bb6ea41db7a8dbd536330142`.
+  ZIP size: 12,369,393 bytes; SHA-256:
+  `fa63c53f56f104090824d2f0a80e53b76d435ffd775b6fd9d30525863294b272`.
+- `apksigner verify` passed. The signer certificate SHA-256 matches prior
+  Eta2 releases:
+  `70e649e1cc172046822e5f0317562cc058bbe78ef42a60d59e8636c8be3f5094`.
+  ZIP integrity passed; the APK inside the ZIP and `SHA256SUMS.txt` match the
+  standalone APK. No REA runtime archive is present in the APK.
+- APK reduction from v4.1.25 is 19,993,305 bytes (about 60.5%); the REA archive
+  is distributed separately.
+- REA run
+  [52219699489](https://github.com/yz8023/Eta2/actions/runs/52219699489)
+  successfully published
+  https://github.com/yz8023/Eta2/releases/tag/rea-v6.10.1. The 20,024,248-byte
+  runtime archive, manifest, SHA256SUMS and MIT license were verified after
+  download. Its SHA-256 is
+  `b8f9e923d82fe7e2aeb4160eb3d63ddf28474db5b02da84e2143976a02d6cbc1`.
 
