@@ -129,7 +129,9 @@ reset, clean, or overwrite work that is not part of the current task.
   selected Debian or Alpine rootfs, keep PostgreSQL/app data outside the versioned runtime,
   bind ARTEX to `127.0.0.1`, and never start scans automatically. Leave ARTEX's
   own login, intercept rules, and authorized-scope workflow intact; do not copy
-  Eta provider credentials into it.
+  Eta provider credentials into it. The ARTEX Go/runtime Action does not compile
+  Eta's Android installer or manager; any change to those Kotlin paths requires
+  the Eta Build Action to pass before the app Release can publish.
 - **Generated app modules:** the one-click slimming workflow targets an installed
   app through an isolated conversation and attached APK reference. Generated
   LSPosed modules use `io.github.libxposed:api:102.0.0` and default to a

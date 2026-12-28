@@ -740,9 +740,9 @@ GitHub Actions' clean runner for the authoritative build and verification.
   proxy on loopback; do not start tests or copy Eta provider secrets.
 - [x] Add release-metadata, source-asset, version-ordering, installer-layout
   and loopback-bind tests.
-- [ ] ARTEX build/test and separate runtime GitHub Release succeed; download
+- [x] ARTEX build/test and separate runtime GitHub Release succeed; download
   the runtime and source assets and verify both checksums and license files.
-- [ ] Eta2 Actions lint/unit tests, signed build, APK/ZIP checks, and formal
+- [x] Eta2 Actions lint/unit tests, signed build, APK/ZIP checks, and formal
   `v4.1.27-eta2` Release publication succeed.
 
 ### ARTEX runtime preflight
@@ -761,6 +761,26 @@ GitHub Actions' clean runner for the authoritative build and verification.
   and packages the matching
   Eta2-derived source alongside the binary. No runtime Release was created by
   either failed attempt.
+
+### ARTEX runtime release evidence
+
+- Runtime Action [52284422395](https://github.com/yz8023/Eta2/actions/runs/52284422395)
+  passed source validation, Eta2 scope patch, static Web UI build, the full Go
+  test suite against temporary PostgreSQL, ARM64 compilation, archive/manifest
+  creation, and publishing.
+- Published Release:
+  https://github.com/yz8023/Eta2/releases/tag/artex-v0.3.15
+- Runtime `artex-runtime-0.3.15-linux-arm64.tar.xz`: 9,306,596 bytes,
+  SHA-256 `a5957232913557fe0d8cb269452e6336df3ef281d6db3cf72435f4fafaae5221`.
+  The extracted ELF header reports AArch64.
+- Matching Eta2-derived source `artex-source-0.3.15-eta2.zip`: 11,421,784
+  bytes, SHA-256
+  `6ff307af8d6839cb2618f539606c02c3532002c2d5f3cc1de411aec927049fa3`.
+  ZIP integrity passed; it includes the patched Go source, `ETA2-PATCHES.md`,
+  compiled embedded Web UI, AGPL source license and Web UI MIT license.
+- Manifest sizes and SHA-256 values match both downloaded assets and
+  `SHA256SUMS.txt`. The release contains the runtime, matching source, manifest,
+  checksum file and both licenses; none are stored in the APK.
 
 ### Integration limits
 
@@ -788,6 +808,49 @@ GitHub Actions' clean runner for the authoritative build and verification.
   panel.
 - [x] Standardize the main touch targets at 44dp, remove stale chip outlines,
   and use neutral gray versus muted green to show authorization state.
-- [ ] GitHub Actions confirms lint/tests/build, and the published APK opens the
-  plus menu, Chat options panel, statistics popover, and microphone control.
+- [x] Eta Build compiles the updated input bar; Lint/unit tests pass in the
+  release run.
+- [ ] Device interaction/visual verification of the plus menu, Chat options
+  panel, statistics popover, and microphone remains unperformed because no
+  Android device is attached to this workspace.
+
+### Eta2 app release preflight and evidence
+
+- The first app run [52284441013](https://github.com/yz8023/Eta2/actions/runs/52284441013)
+  exposed two existing ARTEX integration compile errors: the release client
+  referenced an Installer-nested exception, and the Root installer omitted
+  `Context`.
+- The next run [52285409892](https://github.com/yz8023/Eta2/actions/runs/52285409892)
+  exposed additional unfinished ARTEX manager wiring: wrong `LinuxDistribution`
+  package, missing task-stop helper, treating the JSON string returned by
+  `jobs.read()` as a JSONObject, unqualified runtime paths, and a nonexistent
+  state-reader call. These were fixed in commit `fe5e2c8c`. The failures came
+  from validating the separate ARTEX Go build without compiling Eta's Android
+  installer/manager; `AGENTS.md` now explicitly requires the Eta Build Action
+  for those Kotlin changes.
+- Eta2 run [52286447979](https://github.com/yz8023/Eta2/actions/runs/52286447979)
+  passed lint/unit tests, signed Debug/Release APK builds, APK verification,
+  ZIP packaging, and formal Release publication at commit
+  `fe5e2c8c6ff9093fcc2eb54c49c531fc2b60a68b`.
+- Published Release:
+  https://github.com/yz8023/Eta2/releases/tag/v4.1.27-eta2
+- Version code `2026122803`, version name `4.1.27-eta2`. APK:
+  13,072,131 bytes, SHA-256
+  `ea51f87766e171bdab419d16216d7556ee8da99262a1e6e755cb1466464e660b`.
+  Release ZIP: 12,400,812 bytes, SHA-256
+  `dd38d412137270eea360b56171b8fcea46888afa58091bed659b18284923a878`.
+  `apksigner verify` passed; ZIP integrity passed and its embedded APK hash
+  equals the standalone APK and `SHA256SUMS.txt`.
+
+### RikkaHub-DC feature comparison
+
+- Reviewed the upstream RikkaHub `3.4.1` tag and RikkaHub-DC
+  `DCv3.5.0-beta--3.4.1` release/tag, its group-chat model/tools/prompts/task UI,
+  and the source diff. The fork's changes and feature candidates are recorded in
+  [RIKKAHUB_DC_REVIEW_2026-12-28.md](RIKKAHUB_DC_REVIEW_2026-12-28.md).
+- Eta2 already has a persistent, resumable, bounded-parallel Subagent engine
+  with read-only/tool guards, per-run usage and a live inspector. The largest
+  gap is the fork's explicit group workflow, user-visible task board, role
+  selection and per-role prompt/template management; implement that as a layer
+  over the existing engine if selected, preserving Eta2 authorization rules.
 
