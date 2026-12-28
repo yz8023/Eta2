@@ -304,7 +304,7 @@ internal fun SpeechDictationButton(
 
     Box(
         modifier = modifier
-            .size(34.dp)
+            .size(44.dp)
             .graphicsLayer {
                 val scale = pressScale.value * (1f + 0.18f * holdProgress - 0.06f * cancelProgress)
                 scaleX = scale

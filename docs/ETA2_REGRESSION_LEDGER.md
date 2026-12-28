@@ -752,6 +752,15 @@ GitHub Actions' clean runner for the authoritative build and verification.
   tests because several server tests require `ARTEX_PG_DSN`. No runtime Release
   was created. The build job now provisions an isolated PostgreSQL 16 service
   for those tests; the test database is not part of the phone runtime package.
+- The second run [52227602645](https://github.com/yz8023/Eta2/actions/runs/52227602645)
+  reached Go tests with PostgreSQL but failed `TestGraphOverviewExpandsAssociatedCompanyScope`:
+  `graph_overview` omitted task scope, expanded company rules, and keywords that
+  the existing test expects in the planner context. The release build now adds a
+  bounded summary (40 task rows, at most 8 distinct company expansions, 12 rules
+  per company, 180 code points per field and 6,000 scope-text code points total)
+  and packages the matching
+  Eta2-derived source alongside the binary. No runtime Release was created by
+  either failed attempt.
 
 ### Integration limits
 
@@ -765,4 +774,20 @@ GitHub Actions' clean runner for the authoritative build and verification.
   still verifies and replaces the full package through its own GitHub Release.
 - This workspace has no attached Android device. Build/test evidence does not
   claim the local PostgreSQL startup and ARTEX browser flow passed on a phone.
+
+### Input bar follow-up
+
+- The previous row placed authorization, collaboration, graph, Skills, and
+  reasoning chips together above a separate statistics/microphone/send row.
+  The latest layout keeps attachment, execution mode, context statistics,
+  microphone, and send/stop in one main row. Authorization, conversation-cloud
+  selection, Skills, and reasoning remain available from the plus menu's
+  “Chat options” panel.
+- [x] Preserve the existing authorization persistence, graph route, multi-select
+  Skills callback, one-shot injection, and reasoning callbacks in the secondary
+  panel.
+- [x] Standardize the main touch targets at 44dp, remove stale chip outlines,
+  and use neutral gray versus muted green to show authorization state.
+- [ ] GitHub Actions confirms lint/tests/build, and the published APK opens the
+  plus menu, Chat options panel, statistics popover, and microphone control.
 

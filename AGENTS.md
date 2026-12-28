@@ -99,14 +99,18 @@ reset, clean, or overwrite work that is not part of the current task.
   selections are paused with a visible reason. Selected excerpts are one-shot
   and never enter the draft. Keep its touch target large and test the onClick
   callback.
-- **Chat action rail and statistics:** place the attachment plus at the left of
-  the action row, followed by authorization, execution mode, graph, and Skills
-  controls; keep these four common controls first and directly reachable. Keep
-  at least 44 dp touch targets, and allow horizontal browsing on narrow screens.
-  Put context statistics, dictation, and send in the next utility row. Statistics
-  popovers use at most half the screen width, align values at the trailing edge,
-  reduce row spacing, cap their height, and retain scrolling as a fallback
-  without losing exact/K/M switching or context compaction.
+- **Chat action rail and statistics:** the main input row contains the attachment
+  plus, execution-mode switch, context statistics, microphone, and send/stop
+  actions. Keep authorization, conversation-cloud memory, Skills selection, and
+  reasoning controls reachable from the plus menu's Chat options entry; moving
+  them must not remove their callbacks or change their persistence/injection
+  rules. Use at least 44 dp touch targets, balanced spacing, and the clean
+  plus/microphone surface style without stale gray outlines. Keep the send action
+  theme-colored and the idle microphone neutral; show authorization state as
+  neutral gray for Ask and muted green for Authorize all. Statistics popovers use
+  at most half the screen width, align values at the trailing edge, reduce row
+  spacing, cap their height, and retain scrolling as a fallback without losing
+  exact/K/M switching or context compaction.
   The statistics dashboard keeps request counts distinct from token counts,
   reports the selected time bucket, and renders input/output with a visible legend.
 - **MCP exposure choices:** Direct, Search, and Auto are one equal-width radio

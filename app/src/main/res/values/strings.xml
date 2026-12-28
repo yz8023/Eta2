@@ -1165,6 +1165,12 @@
   <string name="skills_delete_all_success_summary">Deleted %1$d user Skills.</string>
   <string name="chat_skills_button">Skills</string>
   <string name="chat_skills_button_with_count">Skills · %1$d</string>
+  <string name="chat_more_options">Chat options</string>
+  <string name="chat_more_options_summary">Authorization, conversation memory, Skills, and reasoning</string>
+  <string name="chat_option_authorization">Authorization mode</string>
+  <string name="chat_option_graph">Conversation cloud memory</string>
+  <string name="chat_option_skills">Skills for this conversation</string>
+  <string name="chat_option_reasoning">Reasoning effort</string>
   <string name="chat_authorization_mode_all">Authorize all</string>
   <string name="chat_authorization_mode_ask">Ask every time</string>
   <string name="chat_authorization_mode_accessibility">Agent authorization mode: %1$s</string>

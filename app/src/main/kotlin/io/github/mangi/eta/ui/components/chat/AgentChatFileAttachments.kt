@@ -89,6 +89,7 @@ import top.yukonga.miuix.kmp.icon.symbol.File
 import top.yukonga.miuix.kmp.icon.symbol.Folder
 import top.yukonga.miuix.kmp.icon.symbol.Image
 import top.yukonga.miuix.kmp.icon.symbol.Phone
+import top.yukonga.miuix.kmp.icon.symbol.Settings
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.squircle.squircleBorder
 import top.yukonga.miuix.kmp.squircle.squircleSurface
@@ -103,7 +104,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 
 internal val ChatInputPopupMargin = 8.dp
-internal val ChatInputActionSize = 40.dp
+internal val ChatInputActionSize = 44.dp
 internal val ChatInputActionIconSize = 24.dp
 
 internal data class InputBarPopupLayout(
@@ -200,6 +201,7 @@ internal fun AgentAttachmentPickerButton(
     onAttachFolder: (String) -> Unit,
     onAttachFilePath: (String) -> Unit,
     onAttachApp: (AgentFileReference) -> Unit,
+    onOpenChatOptions: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
@@ -241,6 +243,7 @@ internal fun AgentAttachmentPickerButton(
         stringResource(R.string.attachment_folder),
         stringResource(R.string.attachment_app),
         stringResource(R.string.attachment_enter_path),
+        stringResource(R.string.chat_more_options),
     )
     val onSelectOption: (Int) -> Unit = { index ->
         when (index) {
@@ -254,6 +257,7 @@ internal fun AgentAttachmentPickerButton(
                 pathInputState.clearText()
                 showPathDialog = true
             }
+            5 -> onOpenChatOptions()
         }
     }
 
@@ -266,8 +270,8 @@ internal fun AgentAttachmentPickerButton(
     Box(modifier = modifier) {
         IconButton(
             onClick = { showPopup = true },
-            minWidth = 34.dp,
-            minHeight = 34.dp,
+            minWidth = ChatInputActionSize,
+            minHeight = ChatInputActionSize,
             modifier = Modifier
                 .glassPopupAnchor(
                     anchor = popupAnchor,
@@ -283,7 +287,7 @@ internal fun AgentAttachmentPickerButton(
                 painter = rememberSymbolPainter(MiuixIcons.Symbol.Add),
                 contentDescription = stringResource(R.string.ui_add_attachment_dba9e8),
                 modifier = Modifier
-                    .size(23.dp)
+                    .size(22.dp)
                     .glassPopupAnchorContent(popupAnchor),
                 tint = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.72f),
             )
@@ -295,6 +299,7 @@ internal fun AgentAttachmentPickerButton(
             rememberSymbolVector(MiuixIcons.Symbol.Folder),
             rememberSymbolVector(MiuixIcons.Symbol.Phone),
             rememberSymbolVector(MiuixIcons.Symbol.Edit),
+            rememberSymbolVector(MiuixIcons.Symbol.Settings),
         )
         TopLayer {
             GlassTransformPopup(
@@ -309,7 +314,7 @@ internal fun AgentAttachmentPickerButton(
                     Icon(
                         painter = rememberSymbolPainter(MiuixIcons.Symbol.Add),
                         contentDescription = null,
-                        modifier = Modifier.size(23.dp),
+                        modifier = Modifier.size(22.dp),
                         tint = MiuixTheme.colorScheme.onSurface.copy(alpha = 0.72f),
                     )
                 },

@@ -1,7 +1,6 @@
 package io.github.mangi.eta.ui.components.chat
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Row
@@ -54,15 +53,6 @@ internal fun ConversationKnowledgeGraphChip(
             .background(
                 if (selectedNodeCount <= 0) colors.onSurface.copy(alpha = if (isDark) 0.06f else 0.038f)
                 else colors.primary.copy(alpha = if (isDark) 0.18f else 0.10f),
-            )
-            .border(
-                width = 0.5.dp,
-                color = if (selectedNodeCount <= 0) {
-                    colors.onSurface.copy(alpha = if (isDark) 0.10f else 0.065f)
-                } else {
-                    colors.primary.copy(alpha = if (isDark) 0.30f else 0.22f)
-                },
-                shape = CircleShape,
             )
             .clickable(
                 enabled = enabled,

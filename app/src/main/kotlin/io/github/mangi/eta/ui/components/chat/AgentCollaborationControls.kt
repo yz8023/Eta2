@@ -1,7 +1,6 @@
 package io.github.mangi.eta.ui.components.chat
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -26,6 +25,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
@@ -85,18 +85,14 @@ internal fun AgentCollaborationModeChip(
     val colors = MiuixTheme.colorScheme
     val selected = mode != AgentCollaborationMode.DEFAULT
     val isDark = colors.surface.luminance() < 0.5f
-    val contentColor = if (selected) colors.primary else {
+    val activeColor = if (isDark) Color(0xFF9BBBA2) else Color(0xFF557D61)
+    val contentColor = if (selected) activeColor else {
         colors.onSurface.copy(alpha = if (isDark) 0.66f else 0.62f)
     }
     val backgroundColor = if (selected) {
-        colors.primary.copy(alpha = if (isDark) 0.18f else 0.10f)
+        activeColor.copy(alpha = if (isDark) 0.18f else 0.11f)
     } else {
         colors.onSurface.copy(alpha = if (isDark) 0.06f else 0.038f)
-    }
-    val borderColor = if (selected) {
-        colors.primary.copy(alpha = if (isDark) 0.30f else 0.22f)
-    } else {
-        colors.onSurface.copy(alpha = if (isDark) 0.10f else 0.065f)
     }
     val label = stringResource(mode.labelResource())
     val accessibilityLabel = stringResource(R.string.chat_collaboration_mode_accessibility, label)
@@ -137,7 +133,6 @@ internal fun AgentCollaborationModeChip(
             .heightIn(min = 44.dp)
             .clip(CircleShape)
             .background(backgroundColor, CircleShape)
-            .border(0.5.dp, borderColor, CircleShape)
             .clickable(
                 enabled = enabled,
                 role = Role.Button,
@@ -164,7 +159,6 @@ internal fun AgentCollaborationModeChip(
                         .heightIn(min = 44.dp)
                         .clip(CircleShape)
                         .background(backgroundColor, CircleShape)
-                        .border(0.5.dp, borderColor, CircleShape)
                         .padding(horizontal = 10.dp, vertical = 5.dp),
                 ) {
                     chipContent()

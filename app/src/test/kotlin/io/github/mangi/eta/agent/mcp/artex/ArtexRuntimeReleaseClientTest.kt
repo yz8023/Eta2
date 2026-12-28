@@ -12,7 +12,7 @@ class ArtexRuntimeReleaseClientTest {
     private val runtimeHash = "a".repeat(64)
     private val sourceHash = "b".repeat(64)
     private val runtimeName = "artex-runtime-0.3.15-linux-arm64.tar.xz"
-    private val sourceName = "artex-source-0.3.15.zip"
+    private val sourceName = "artex-source-0.3.15-eta2.zip"
     private val runtimeSize = 41_000_000L
     private val sourceSize = 7_535_924L
 

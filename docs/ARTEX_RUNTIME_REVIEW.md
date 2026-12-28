@@ -14,6 +14,14 @@
   Docker is not a reliable Android PRoot prerequisite, and building Next/Go on a
   phone would repeat large downloads. Eta2's release build embeds the static Web
   UI in a Linux ARM64 Go binary and distributes the matching AGPL source archive.
+- The source contains a regression test for `graph_overview`'s associated-company
+  scope, but the 0.3.15 implementation omitted those rows from the planner
+  snapshot. The runtime build now adds bounded task-scope and company-rule
+  details (40 task rows, at most 8 distinct company expansions, 12 rules per
+  company, 180 code points per field, 6,000 code points total).
+  The derived AGPL source ZIP is built from that patched tree and the exact
+  embedded Web UI; the original uploaded archive remains the unmodified build
+  input.
 
 ## Eta2 integration boundary
 
@@ -37,8 +45,11 @@
 
 ## Release-source checks
 
-The packaging script rejects path traversal and symlinks, bounds archive
+The extraction script rejects path traversal and symlinks, bounds archive
 expansion, checks the upstream module/changelog version, and requires the
-AGPL-3.0 license. The build job executes the supplied source without a
-`contents:write` token; a separate publisher job uploads only the built runtime,
-manifest, checksum file, source ZIP and license.
+AGPL-3.0 license. The derived-source packager excludes downloaded dependency and
+build-cache directories, rejects environment files other than documented
+examples, and includes the built embedded Web UI. The build job executes the
+supplied source without a `contents:write` token; a separate publisher job
+uploads only the built runtime, manifest, checksum file, matching source ZIP
+and both license texts.

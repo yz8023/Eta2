@@ -192,7 +192,7 @@ internal object ArtexRuntimeReleaseClient {
         val sha256 = manifest.optString("sha256").lowercase()
         val sizeBytes = manifest.optLong("sizeBytes", -1L)
         val sourceArchiveName = manifest.optString("sourceArchive")
-        val expectedSourceName = "artex-source-$version.zip"
+        val expectedSourceName = "artex-source-$version-eta2.zip"
         if (sourceArchiveName != expectedSourceName) throw IOException("ARTEX 源码文件名无效")
         val sourceAsset = findAsset(assets, sourceArchiveName) ?: throw IOException("ARTEX 发布缺少对应源码包")
         val sourceSha256 = manifest.optString("sourceSha256").lowercase()
@@ -278,7 +278,7 @@ internal object ArtexRuntimeReleaseClient {
         }.getOrNull()?.takeIf {
             parseVersion(it.version) != null &&
                 it.archiveName == "artex-runtime-${it.version}-linux-arm64.tar.xz" &&
-                it.sourceArchiveName == "artex-source-${it.version}.zip" &&
+                it.sourceArchiveName == "artex-source-${it.version}-eta2.zip" &&
                 it.sha256.matches(Regex("[a-f0-9]{64}")) &&
                 it.sourceSha256.matches(Regex("[a-f0-9]{64}")) &&
                 it.sizeBytes in 1..MAX_ARCHIVE_BYTES &&

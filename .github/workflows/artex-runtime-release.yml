@@ -71,7 +71,15 @@ jobs:
             --destination "$RUNNER_TEMP/artex-source" \
             --version "$version"
           echo "version=$version" >> "$GITHUB_OUTPUT"
-          echo "source_archive=$source_archive" >> "$GITHUB_OUTPUT"
+          echo "source_archive_name=artex-source-${version}-eta2.zip" >> "$GITHUB_OUTPUT"
+
+      - name: Add bounded task scope to ARTEX graph overview
+        env:
+          ARTEX_SOURCE_DIR: ${{ runner.temp }}/artex-source/ARTEX-main
+        run: |
+          set -euo pipefail
+          python3 scripts/patch_artex_source.py --source-root "$ARTEX_SOURCE_DIR"
+          gofmt -w "$ARTEX_SOURCE_DIR/agent/tools.go"
 
       - name: Build embedded ARTEX Web UI
         env:
@@ -116,13 +124,17 @@ jobs:
       - name: Create runtime archive and manifest
         env:
           VERSION: ${{ steps.source.outputs.version }}
-          SOURCE_ARCHIVE: ${{ steps.source.outputs.source_archive }}
+          SOURCE_ARCHIVE_NAME: ${{ steps.source.outputs.source_archive_name }}
         run: |
           set -euo pipefail
           stage="$RUNNER_TEMP/artex-runtime"
           source_root="$RUNNER_TEMP/artex-source/ARTEX-main"
           archive_name="artex-runtime-${VERSION}-linux-arm64.tar.xz"
           runtime_archive="$RUNNER_TEMP/$archive_name"
+          source_archive="$RUNNER_TEMP/$SOURCE_ARCHIVE_NAME"
+          python3 scripts/package_artex_source.py \
+            --source-root "$source_root" \
+            --output "$source_archive"
           cp -a "$source_root/skills" "$stage/skills"
           cp "$source_root/LICENSE" "$stage/LICENSE"
           cp "$source_root/web/LICENSE" "$stage/ARTEX-WEB-MIT-LICENSE.txt"
@@ -134,14 +146,14 @@ jobs:
             -C "$stage" .
           sha256="$(sha256sum "$runtime_archive" | cut -d ' ' -f 1)"
           size_bytes="$(stat -c '%s' "$runtime_archive")"
-          source_sha256="$(sha256sum "$SOURCE_ARCHIVE" | cut -d ' ' -f 1)"
-          source_size_bytes="$(stat -c '%s' "$SOURCE_ARCHIVE")"
+          source_sha256="$(sha256sum "$source_archive" | cut -d ' ' -f 1)"
+          source_size_bytes="$(stat -c '%s' "$source_archive")"
           manifest="$RUNNER_TEMP/artex-runtime-manifest.json"
           jq -n \
             --arg version "$VERSION" \
             --arg archive "$archive_name" \
             --arg sha256 "$sha256" \
-            --arg sourceArchive "$(basename "$SOURCE_ARCHIVE")" \
+            --arg sourceArchive "$SOURCE_ARCHIVE_NAME" \
             --arg sourceSha256 "$source_sha256" \
             --arg license "AGPL-3.0-only" \
             --arg webLicense "MIT" \
@@ -152,7 +164,7 @@ jobs:
             > "$manifest"
           {
             printf '%s  %s\n' "$sha256" "$archive_name"
-            printf '%s  %s\n' "$source_sha256" "$(basename "$SOURCE_ARCHIVE")"
+            printf '%s  %s\n' "$source_sha256" "$SOURCE_ARCHIVE_NAME"
           } > "$RUNNER_TEMP/SHA256SUMS.txt"
           cp "$source_root/LICENSE" "$RUNNER_TEMP/ARTEX-AGPL-LICENSE.txt"
           cp "$source_root/web/LICENSE" "$RUNNER_TEMP/ARTEX-WEB-MIT-LICENSE.txt"
@@ -176,6 +188,7 @@ jobs:
           name: artex-runtime-${{ github.ref_name }}
           path: |
             ${{ runner.temp }}/artex-runtime-*-linux-arm64.tar.xz
+            ${{ runner.temp }}/artex-source-*-eta2.zip
             ${{ runner.temp }}/artex-runtime-manifest.json
             ${{ runner.temp }}/SHA256SUMS.txt
             ${{ runner.temp }}/ARTEX-AGPL-LICENSE.txt
@@ -192,11 +205,6 @@ jobs:
     permissions:
       contents: write
     steps:
-      - name: Checkout source archive and tag
-        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
-        with:
-          persist-credentials: false
-
       - name: Download verified build artifacts
         uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
         with:
@@ -211,7 +219,7 @@ jobs:
           set -euo pipefail
           version="${RELEASE_TAG#artex-v}"
           runtime_archive="$RUNNER_TEMP/artex-release/artex-runtime-${version}-linux-arm64.tar.xz"
-          source_archive="release/artex/artex-source-${version}.zip"
+          source_archive="$RUNNER_TEMP/artex-release/artex-source-${version}-eta2.zip"
           for required in \
             "$runtime_archive" \
             "$RUNNER_TEMP/artex-release/artex-runtime-manifest.json" \

@@ -1158,6 +1158,12 @@
   <string name="skills_delete_all_success_summary">已删除 %1$d 个用户 Skills。</string>
   <string name="chat_skills_button">Skills</string>
   <string name="chat_skills_button_with_count">Skills · %1$d</string>
+  <string name="chat_more_options">对话选项</string>
+  <string name="chat_more_options_summary">设置授权方式、云图记忆、Skills 和推理强度</string>
+  <string name="chat_option_authorization">操作授权</string>
+  <string name="chat_option_graph">本对话云图</string>
+  <string name="chat_option_skills">本轮使用的 Skills</string>
+  <string name="chat_option_reasoning">推理强度</string>
   <string name="chat_authorization_mode_all">授权全部</string>
   <string name="chat_authorization_mode_ask">每次询问</string>
   <string name="chat_authorization_mode_accessibility">操作授权模式：%1$s</string>
