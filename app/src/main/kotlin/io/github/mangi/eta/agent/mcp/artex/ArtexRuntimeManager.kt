@@ -31,6 +31,7 @@ internal object ArtexRuntimeManager {
     private const val CONFIG_RELATIVE = "$PROFILE_DIR/config.json"
     private const val BOOTSTRAP_SQL_RELATIVE = "$PROFILE_DIR/bootstrap-role.sql"
     private const val STATE_RELATIVE = "$PROFILE_DIR/eta-state.json"
+    private const val TEMP_SERVICE_POLICY_RELATIVE = "$PROFILE_DIR/.policy-rc.d-eta2"
     private const val SERVER_DESCRIPTION_PREFIX = "Eta ARTEX service "
     private const val POSTGRES_DESCRIPTION_PREFIX = "Eta ARTEX PostgreSQL "
     private const val LOOPBACK_HOST = "127.0.0.1"
@@ -137,11 +138,12 @@ internal object ArtexRuntimeManager {
     suspend fun start(context: Context): Status = withContext(Dispatchers.IO) {
         val executionContext = captureContext(context)
         val rootfs = requireSupportedRootfs(executionContext)
-        val version = ArtexRuntimeInstaller.installedVersion(rootfs)
-            ?: throw ArtexNotReadyException(
+        if (ArtexRuntimeInstaller.installedVersion(rootfs) == null) {
+            throw ArtexNotReadyException(
                 "ARTEX_RUNTIME_NOT_INSTALLED",
                 "请先在 MCP 设置的 ARTEX 卡片中点击“安装 / 更新”。",
             )
+        }
         if (!hasPostgresPackages(rootfs)) {
             ensureLinuxPackages(executionContext)
         }
@@ -190,7 +192,7 @@ internal object ArtexRuntimeManager {
             }
             waitForServer(executionContext, state, jobs)
         }
-        refreshStatus(context).copy(runtimeVersion = version)
+        refreshStatus(context)
     }
 
     suspend fun stop(context: Context): Status = withContext(Dispatchers.IO) {
@@ -259,6 +261,19 @@ internal object ArtexRuntimeManager {
             )
         }
 
+        if (distribution == LinuxDistribution.DEBIAN) {
+            val cleanup = runShell(
+                executionContext,
+                restoreTemporaryServicePolicyCommand(),
+                timeoutSeconds = 10,
+            )
+            if (cleanup.exitCode != 0) {
+                throw ArtexNotReadyException(
+                    "ARTEX_POLICY_RESTORE_FAILED",
+                    "无法恢复 Debian 服务启动策略；为避免改变系统服务状态，已停止 ARTEX 安装。",
+                )
+            }
+        }
         val packageCheck = runShell(
             executionContext,
             "command -v psql >/dev/null 2>&1 && " +
@@ -272,30 +287,7 @@ internal object ArtexRuntimeManager {
         if (packageCheck.exitCode == 0) return
 
         val installCommand = if (distribution == LinuxDistribution.DEBIAN) {
-            """
-                set -e
-                policy=/usr/sbin/policy-rc.d
-                backup=/tmp/eta2-policy-rc.d.${'$'}${'$'}
-                had_policy=0
-                if [ -e "${'$'}policy" ] || [ -L "${'$'}policy" ]; then
-                    cp -a "${'$'}policy" "${'$'}backup"
-                    had_policy=1
-                fi
-                restore_policy() {
-                    if [ "${'$'}had_policy" = 1 ]; then
-                        rm -f "${'$'}policy"
-                        mv "${'$'}backup" "${'$'}policy"
-                    else
-                        rm -f "${'$'}policy"
-                    fi
-                }
-                trap restore_policy EXIT
-                printf '#!/bin/sh\nexit 101\n' > "${'$'}policy"
-                chmod 0755 "${'$'}policy"
-                apt-get update
-                DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends \
-                    postgresql postgresql-client util-linux curl ripgrep jq nmap dnsutils whois netcat-openbsd
-            """.trimIndent()
+            debianPackagesInstallCommand()
         } else {
             "apk update && apk add --no-cache postgresql16 postgresql16-client util-linux " +
                 "curl ripgrep jq nmap bind-tools whois netcat-openbsd"
@@ -311,6 +303,45 @@ internal object ArtexRuntimeManager {
                 "无法在当前 Linux 环境中安装 PostgreSQL 和 ARTEX 基础命令（exit=${install.exitCode}）。${install.output.takeLast(2_000)}",
             )
         }
+    }
+
+    private fun restoreTemporaryServicePolicyCommand(): String {
+        val policy = "/usr/sbin/policy-rc.d"
+        val marker = "/$TEMP_SERVICE_POLICY_RELATIVE"
+        return """
+            set -e
+            if [ -f ${shellQuote(marker)} ]; then
+                if [ -f ${shellQuote(policy)} ] && cmp -s ${shellQuote(marker)} ${shellQuote(policy)}; then
+                    rm -f ${shellQuote(policy)}
+                fi
+                rm -f ${shellQuote(marker)}
+            fi
+        """.trimIndent()
+    }
+
+    private fun debianPackagesInstallCommand(): String {
+        val policy = "/usr/sbin/policy-rc.d"
+        val marker = "/$TEMP_SERVICE_POLICY_RELATIVE"
+        val packages = "postgresql postgresql-client util-linux curl ripgrep jq nmap dnsutils whois netcat-openbsd"
+        return """
+            set -e
+            cleanup_policy() {
+                if [ -f ${shellQuote(marker)} ]; then
+                    if [ -f ${shellQuote(policy)} ] && cmp -s ${shellQuote(marker)} ${shellQuote(policy)}; then
+                        rm -f ${shellQuote(policy)}
+                    fi
+                    rm -f ${shellQuote(marker)}
+                fi
+            }
+            trap cleanup_policy EXIT HUP INT TERM
+            if [ ! -e ${shellQuote(policy)} ] && [ ! -L ${shellQuote(policy)} ]; then
+                printf '%s\n' '#!/bin/sh' '# Eta2 ARTEX temporary policy' 'exit 101' > ${shellQuote(marker)}
+                cp ${shellQuote(marker)} ${shellQuote(policy)}
+                chmod 0755 ${shellQuote(policy)}
+            fi
+            apt-get update
+            DEBIAN_FRONTEND=noninteractive apt-get install -y --no-install-recommends $packages
+        """.trimIndent()
     }
 
     private suspend fun ensureNode(
