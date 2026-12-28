@@ -666,6 +666,8 @@ private fun AgentChatScaffold(
                 isKeyboardVisible = isKeyboardVisible,
                 suppressedByCompanionPane = suppressedByCompanionPane,
                 onOpenBrowser = onOpenBrowser,
+                conversationId = conversationId,
+                activeProjectId = activeProjectId,
                 placeholderOverride = inputPlaceholderOverride,
             )
         },
@@ -1412,6 +1414,8 @@ internal fun AgentChatBottomBar(
     isKeyboardVisible: Boolean = false,
     suppressedByCompanionPane: Boolean = false,
     onOpenBrowser: () -> Unit = {},
+    conversationId: String? = null,
+    activeProjectId: String? = null,
     placeholderOverride: String? = null,
 ) {
     val surface = MiuixTheme.colorScheme.surface

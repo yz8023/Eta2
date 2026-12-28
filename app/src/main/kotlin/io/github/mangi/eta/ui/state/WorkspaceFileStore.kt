@@ -16,6 +16,7 @@ import java.io.File
 import java.io.IOException
 import java.nio.ByteBuffer
 import java.nio.charset.CodingErrorAction
+import java.nio.file.FileVisitOption
 import java.nio.file.FileVisitResult
 import java.nio.file.Files
 import java.nio.file.Path
@@ -94,13 +95,13 @@ internal class WorkspaceFileStore(
         var visitedDirectories = 0
 
         suspend fun visit(path: String, depth: Int) {
-            ensureActive()
+            activeJob?.ensureActive()
             if (depth > maxDepth || result.size >= maxFiles || visitedDirectories >= MENTION_INDEX_MAX_DIRECTORIES) {
                 return
             }
             visitedDirectories++
             listEntries(backend, path, resolvedRoot).forEach { entry ->
-                ensureActive()
+                activeJob?.ensureActive()
                 if (entry.directory) {
                     if (entry.name !in MENTION_INDEX_IGNORED_DIRECTORIES) {
                         visit(entry.path, depth + 1)
@@ -135,6 +136,7 @@ internal class WorkspaceFileStore(
         return try {
             Files.walkFileTree(
                 start,
+                emptySet<FileVisitOption>(),
                 (maxDepth + 1).coerceAtLeast(1),
                 object : SimpleFileVisitor<Path>() {
                     override fun preVisitDirectory(
@@ -206,7 +208,7 @@ internal class WorkspaceFileStore(
         var offset = 0
         var revision: String? = null
         do {
-            ensureActive()
+            currentCoroutineContext().ensureActive()
             val page = backend.list(directory, offset, 200, revision)
             revision = page.revision
             page.entries.forEach { entry ->

@@ -890,3 +890,14 @@ GitHub Actions' clean runner for the authoritative build and verification.
   Android device, so device touch behavior and actual cross-app database import
   remain unverified here.
 
+### v4.1.28 preflight
+
+- First preflight run
+  [52353068632](https://github.com/yz8023/Eta2/actions/runs/52353068632)
+  stopped in Kotlin compilation before tests or APK packaging. The log exposed
+  three wiring/API mistakes: conversation/project IDs were not forwarded to
+  `AgentChatBottomBar`, the picker imported `TextFieldState` from the old UI
+  package, and the NIO walk omitted its `FileVisitOption` set. It also found an
+  `ensureActive()` call outside a coroutine receiver. These are being corrected
+  in the follow-up commit; the preflight did not publish a Release.
+
