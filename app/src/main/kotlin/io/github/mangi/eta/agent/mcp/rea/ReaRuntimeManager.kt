@@ -63,7 +63,7 @@ internal object ReaRuntimeManager {
     suspend fun prepare(context: Context): Status {
         val executionContext = captureContext(context)
         val rootfs = requireRootfs(executionContext)
-        ReaRuntimeInstaller.install(context, rootfs, force = true)
+        ReaRuntimeInstaller.install(context, rootfs, checkForUpdates = true)
         ensureNode(context, executionContext, rootfs)
         return status(context)
     }
@@ -76,7 +76,12 @@ internal object ReaRuntimeManager {
         }
         val executionContext = captureContext(context)
         val rootfs = requireRootfs(executionContext)
-        ReaRuntimeInstaller.install(context, rootfs)
+        if (ReaRuntimeInstaller.installedVersion(rootfs) == null) {
+            throw ReaNotReadyException(
+                "REA_RUNTIME_NOT_INSTALLED",
+                "REA 运行时尚未安装。请到 MCP 设置的「REA 运行时」卡片点击「安装 / 更新」；运行时从 Eta2 GitHub 单独下载，不包含在 APK 中。",
+            )
+        }
         ensureNode(context, executionContext, rootfs)
         val jadxReady = if (androidTools) {
             ReaJadxProvider.ensure(context, rootfs) != null
@@ -333,7 +338,7 @@ internal object ReaRuntimeManager {
             runCatching { started.close() }
             if (throwable is McpStdioException) {
                 val nodeHint = if (managedNodeVersion(rootfs) == null) {
-                    "；未检测到 Eta2 安装的 Node 24.22.1，请检查网络后在「Linux 环境」中重新安装 Node"
+                    "；未检测到符合 REA 引擎范围（Node 22.23.4、24.22.1 或 26.12.1+）的 Node.js，请检查「Linux 环境」中的 Node 工具"
                 } else {
                     ""
                 }
@@ -341,7 +346,9 @@ internal object ReaRuntimeManager {
             }
             throw throwable
         }
-        AndroidAgentLogger.info("REA runtime started version=${ReaRuntimeInstaller.VERSION}")
+        AndroidAgentLogger.info(
+            "REA runtime started version=${ReaRuntimeInstaller.installedVersion(rootfs) ?: "unknown"}",
+        )
         return started
     }
 }

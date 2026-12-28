@@ -471,7 +471,9 @@ internal object AgentPromptBuilder {
         if (installed.isEmpty()) return null
         val body = buildString {
             appendLine("<available_skills>")
-            appendLine("以下为已启用 Skills 索引（仅元信息，正文按需加载）。任务匹配某个 Skill 时，先调用 skills_read 读取其 SKILL.md，正文引用附属文本时再调用 skills_read_resource；不要为了读取 Skill 资源开启终端，也不要凭索引臆测正文细节。")
+            appendLine(
+                "以下为已启用 Skills 索引（仅元信息，正文按需加载）。每轮先将当前请求与描述比对：有明确匹配时，自动读取最相关的 1 个 Skill；跨领域任务最多再读 1 个。先调用 skills_read 读取 SKILL.md，再按正文需要读取 references。不要等用户手动选择才使用，也不要读取无关 Skill。若用户手动标记了 Skill，优先读取所有标记项；不要为了读取 Skill 资源开启终端，也不要凭索引臆测正文细节。",
+            )
             installed.forEach { skill ->
                 val capabilities = buildList {
                     if (skill.hasScripts) add("scripts")

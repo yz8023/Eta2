@@ -1,5 +1,13 @@
 # Eta2 REA MCP 与工具调用优化计划
 
+## 运行时分发变更（2026-12-28）
+
+从 Eta2 `v4.1.26` 起，REA 运行时压缩包不再放进 APK。MCP 设置页的「安装 / 更新」按钮查询 `yz8023/Eta2` 的 `rea-v*` GitHub Releases，读取小型版本清单，校验版本、文件大小与 SHA-256 后才解压到当前 Linux rootfs 的 `/opt/eta-rea`。已安装且未点击更新时，日常调用不查询 GitHub；新安装/升级只下载运行时归档，Eta2 APK 与 ZIP 不重复携带这 20 MB 资产。
+
+发布运行时独立标签（例如 `rea-v6.10.1`）会触发 `.github/workflows/rea-runtime-release.yml`，附上归档、manifest、校验清单和 MIT 许可。更新工作流时仍需确认 REA 包内 `package.json` 的 Node engines 与 `ReaNodeRequirement`、当前 Debian/Alpine Node 安装方案兼容；仅改变标签而未验证 ARM64 Android rootfs 不代表运行成功。
+
+下文记录的是 2026-12-15 初次接入决策；其中“APK 内打包运行时”已被上面的独立分发方案替代。
+
 > 参考项目：Melon Code 1.0.9（包名 `com.acaicode.app`）
 > 分析方式：APK 静态分析（未运行第三方代码）
 > 日期：2026-12-15

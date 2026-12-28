@@ -70,6 +70,13 @@ reset, clean, or overwrite work that is not part of the current task.
   selected skills into the current run. A Skill may provide a localized
   `display-name` for UI labels; this must never replace its stable `name`/ID,
   trigger description, or runtime selection key.
+  For enabled Skills, give the model the bounded metadata index and direct it to
+  use `skills_read` for the clearest one or two description matches before
+  planning. This is model-directed on-demand loading, not a deterministic
+  client-side semantic classifier; do not claim a match was loaded unless the
+  tool trace confirms it. A manual selection adds a system directive requiring
+  the selected Skill bodies for that run, while keeping selection out of draft
+  text. Keep references on-demand and never load unrelated Skill bodies.
 - **Plan and Goal modes:** Plan mode exposes an allowlisted read-only tool set at
   request construction and runtime execution. Goal mode stores its objective,
   checkpoint, and status on the conversation row; it remains separate from
@@ -105,6 +112,12 @@ reset, clean, or overwrite work that is not part of the current task.
 - **MCP exposure choices:** Direct, Search, and Auto are one equal-width radio
   group with a shared surface and selected-state outline; avoid independent gray
   Card backgrounds or content-dependent option heights.
+- **REA runtime distribution:** the 20 MiB REA archive is not an APK asset. Host
+  versioned archives as separate Eta2 GitHub Releases. The MCP settings action
+  explicitly checks/installs updates; normal tool calls use an installed runtime
+  without checking GitHub on every run. Verify the release manifest, version,
+  archive size and SHA-256 before extraction, stage updates, and preserve the
+  previous runtime until the new runtime and version marker are in place.
 - **Generated app modules:** the one-click slimming workflow targets an installed
   app through an isolated conversation and attached APK reference. Generated
   LSPosed modules use `io.github.libxposed:api:102.0.0` and default to a

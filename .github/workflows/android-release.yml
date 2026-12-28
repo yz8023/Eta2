@@ -116,6 +116,10 @@ jobs:
           fi
 
           "$apksigner_path" verify "${release_apks[0]}"
+          if unzip -Z1 "${release_apks[0]}" | grep -Eiq '(^|/)rea-runtime-[^/]+\.tar\.xz$'; then
+            echo "::error::REA runtime archive must remain a separate GitHub Release asset, not an APK asset."
+            exit 1
+          fi
 
           # 发版标签必须与 versionName 一致，避免标签与安装包版本错位
           if [[ "$GITHUB_REF_TYPE" == "tag" ]]; then

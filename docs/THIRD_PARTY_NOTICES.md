@@ -127,9 +127,9 @@ SOFTWARE.
 
 OpenAI、Anthropic、Claude、阿里云百炼、Qwen、DeepSeek、Kimi、Xiaomi MiMo、MiniMax、StepFun、Z.ai、ChatGLM、Gemini、Gemma、Grok、Meta、Mistral、豆包、混元、Yi、硅基流动和 OpenRouter 的名称、图标及其他品牌标识归各自权利人所有。Eta 展示这些图标仅用于准确标识用户正在配置的模型服务，不表示这些厂商对 Eta 的赞助、认可或合作关系。OpenAI 图标的使用还应遵循其[品牌规范](https://openai.com/brand/)。
 
-## 内置 REA 逆向分析运行时
+## 独立下载的 REA 逆向分析运行时
 
-Eta2 随 APK 内置 [REA（Reverse Engineer Anything）](https://github.com/morluto/rea) 6.10.1 的运行时归档 `assets/rea/rea-runtime-6.10.1.tar.xz`，首次使用时解压到用户当前 Linux 环境的 `/opt/eta-rea/runtime`。REA 采用 [MIT License](https://github.com/morluto/rea/blob/main/LICENSE)，版权归 © 2026 morluto；许可全文随 APK 保存在 [`assets/rea/LICENSE`](../app/src/main/assets/rea/LICENSE)。REA 仅在用户设备本地执行静态分析，不运行被分析的应用。
+Eta2 的 APK 不包含 [REA（Reverse Engineer Anything）](https://github.com/morluto/rea) 运行时归档。用户在 MCP 设置中手动安装或检查更新时，Eta2 从 `yz8023/Eta2` 的 `rea-v*` GitHub Release 拉取单独资产，先验证版本清单与 SHA-256，再安装到当前 Linux 环境 `/opt/eta-rea/runtime`。每个运行时 Release 附带 MIT 许可证、版本/Node engines/大小/SHA-256 清单；安装器保留旧运行时，只有新版本校验并替换成功后才清理旧副本。许可全文仍随 APK 的 [`assets/rea/LICENSE`](../app/src/main/assets/rea/LICENSE) 一并分发。REA 仅在用户设备本地执行静态分析，不运行被分析的应用。
 
 ## 可选 Android 分析组件
 

@@ -111,6 +111,17 @@
       "displayName": "安卓应用发布"
     },
     {
+      "id": "android-rust-dev",
+      "name": "android-rust-dev",
+      "description": "Android 项目编写或集成 Rust 原生库，涵盖 Cargo/NDK/cargo-ndk、JNI、UniFFI、Gradle 接入、ABI 打包、native 加载和跨语言测试。",
+      "assetPath": "builtin_skills/android-rust-dev",
+      "hasScripts": false,
+      "hasReferences": true,
+      "hasAssets": false,
+      "hasEvals": false,
+      "displayName": "安卓 Rust 与 JNI/UniFFI 开发"
+    },
+    {
       "id": "android-reverse-engineering",
       "name": "android-reverse-engineering",
       "description": "使用 jadx 或 Vineflower 反编译 APK/XAPK/JAR/AAR，分析 HTTP 接口、调用链、Frida 运行时行为、JNI/SO 与签名逻辑。",
@@ -285,6 +296,17 @@
       "hasAssets": false,
       "hasEvals": false,
       "displayName": "内存完整性分析"
+    },
+    {
+      "id": "modern-web-guidance",
+      "name": "modern-web-guidance",
+      "description": "现代 Web UI、HTML/CSS、浏览器 JavaScript 与 H5/WebView 前端实践。涉及表单、对话框、布局、动画、可访问性、安全、性能、Passkey 或浏览器新 API 时按需检索指南；不用于原生 Compose、后端、CI 或纯构建配置。",
+      "assetPath": "builtin_skills/modern-web-guidance",
+      "hasScripts": false,
+      "hasReferences": true,
+      "hasAssets": false,
+      "hasEvals": false,
+      "displayName": "现代 Web 平台指南"
     },
     {
       "id": "mt-mcp-apk-analyzer",

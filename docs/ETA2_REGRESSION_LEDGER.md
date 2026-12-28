@@ -58,6 +58,10 @@ exist.
   exact/K/M output.
 - Skills remain selectable from chat at any time. Selection is out-of-band from
   the draft text and affects only the current run.
+- Enabled Skills can also auto-trigger from a clear task/description match;
+  the runtime asks the model to read only the best one or two matching bodies.
+  Manual selection remains mandatory for each selected Skill and stays out of
+  the draft. Disabled Skills are not eligible for either path.
 - External conversation indexes stay metadata-only. A tapped record opens as a
   normal Eta conversation; import is deduplicated and old tool calls are inert.
 - Session history offers flat and organized layouts. Organized groups are
@@ -96,6 +100,10 @@ exist.
   verified-version fallback. Build, static artifact checks, and target-app
   runtime verification are reported separately; compile/install success alone
   never marks the requested hook behavior as passed.
+- REA runtime archives stay out of the APK. The user-facing install/update action
+  pulls a versioned GitHub Release, checks manifest/version/size/SHA-256, stages
+  the new runtime and keeps the previous one until the new install is complete.
+  Ordinary tool calls never check GitHub when an installed runtime is present.
 - Before editing, inspect Git status. Keep user changes. Update the release
   checklist and changelog. A release is complete only after Actions and its
   published APK/ZIP assets are verified.
@@ -572,7 +580,7 @@ GitHub Actions' clean runner for the authoritative build and verification.
   matches the standalone APK and `SHA256SUMS.txt`, and Actions signature
   verification succeeded.
 
-## v4.1.26-eta2: Workspace routing, chat toolbar, graph and ad-skill refresh
+## v4.1.26-eta2: Workspace, Skills, Rust, REA and chat refinement
 
 ### Findings
 
@@ -590,6 +598,18 @@ GitHub Actions' clean runner for the authoritative build and verification.
 - The supplied Qingshui APK page identified `清水_1.4.1.apk`, but its download
   endpoint timed out. The linked GitHub repository documents a RikkaHub prompt
   adaptation package, not a graph UI implementation.
+- Modern Web Guidance v1.0.5 uses targeted guide search/retrieval and requires
+  Node 22+ for its CLI; its full guide corpus is too large to inject into every
+  web task. SymHost v1.0.1 has a local SQLite FTS5/CJK Bigram recall engine, a
+  multi-host console, three-pane workbench and token ledger. The search index
+  is a high-value Eta candidate; multi-host control plane does not directly map
+  to the single-device Android app.
+- The four Rust skill sources overlap substantially. The useful compact blend
+  is error/workspace routing, tested offline checks, progressive references,
+  and UniFFI/JNI boundary validation; Eta adds one Android-focused skill rather
+  than importing all 100+ source skills.
+- REA's 20 MiB archive was inside `app/src/main/assets`, so it inflated every
+  APK even when the user never enabled REA.
 - The first local Kotlin compile found unescaped Shell variable names in the
   generated Root path-check command; that source error was corrected. The next
   compile reached Kotlin warnings but the Gradle daemon disappeared under this
@@ -614,5 +634,43 @@ GitHub Actions' clean runner for the authoritative build and verification.
 - [x] Add SDK initialization fingerprints as an on-demand `ad-removal` Skill
   reference, label candidate descriptors unverified, and require DEX/docs/call
   chain confirmation before changing an SDK path.
+- [x] Add an on-demand Modern Web Guidance skill based on the v1.0.5
+  search/retrieve workflow; native Compose and backend work do not trigger it.
+- [x] Add a compact Android Rust development skill covering Cargo/NDK,
+  `cargo-ndk`, JNI/UniFFI, Gradle integration, ABI packaging and runtime gates.
+- [x] Strengthen Skill selection: each turn supplies enabled Skill metadata and
+  directs the model to read at most two clear matches; manual selection adds a
+  system directive requiring the marked Skills for that run. Both paths load
+  Skill bodies on demand, not into draft text.
+- [x] Remove the REA archive from APK assets. Install/update explicitly fetches
+  versioned REA assets from Eta2 GitHub Releases and verifies manifest, version,
+  archive size and SHA-256; normal calls do not query GitHub if runtime exists.
+- [x] Update REA install rollback so the previous runtime stays available until
+  new files and the version marker have been installed.
+- [x] Record SymHost's FTS5/CJK recall as a planned local-only history-index
+  improvement; defer multi-host synchronization and periodic transcript scans.
 - [ ] GitHub Actions lint, unit-test, signed build and release verification.
+
+### Skill trigger behavior
+
+- Automatic matching is model-directed: the available Skill index is included
+  in the request and the model is instructed to call `skills_read` for a clear
+  match. Eta2 does not currently run a local semantic classifier, so a matching
+  description alone is not proof of a Skill read; verify the tool trace.
+- Manual selection adds an explicit per-run system directive. The selected
+  Skill IDs remain outside the input draft; the model reads their bodies through
+  `skills_read` before acting. References remain on-demand.
+
+### v4.1.26 preflight note
+
+- GitHub Actions run [52203331360](https://github.com/yz8023/Eta2/actions/runs/52203331360)
+  completed successfully after a rerun: lint/unit tests, signed Debug/Release APK
+  builds and ZIP packaging all passed. It was a `workflow_dispatch` run on
+  `a4bfa26`, so it did not publish a Release. This preflight predates the Modern
+  Web, Rust and REA download changes and is not final release evidence.
+- The focused local run for this workspace used JDK 25, one Gradle worker, and a
+  2 GiB Gradle heap. It remained in `compileDebugKotlin` for more than 15 minutes
+  without reporting an error, so it was interrupted before tests ran. This is
+  recorded as incomplete, not passed or failed; the tagged Actions run must
+  provide the final lint, unit-test, signed APK and ZIP evidence.
 

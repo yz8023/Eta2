@@ -118,6 +118,34 @@ class SkillRuntimeTest {
     }
 
     @Test
+    fun modernWebAndAndroidRustSkillsArePackagedWithStableIdsAndChineseLabels() {
+        val workingDirectory = File(requireNotNull(System.getProperty("user.dir")))
+        val assetsRoot = listOf(
+            File(workingDirectory, "app/src/main/assets"),
+            File(workingDirectory, "src/main/assets"),
+        ).first { it.isDirectory }
+        val manifest = JSONObject(File(assetsRoot, "builtin_skills/manifest.json").readText())
+        val skills = manifest.getJSONArray("skills")
+
+        listOf(
+            "android-rust-dev" to "安卓 Rust 与 JNI/UniFFI 开发",
+            "modern-web-guidance" to "现代 Web 平台指南",
+        ).forEach { (id, expectedDisplayName) ->
+            val entry = (0 until skills.length())
+                .map { skills.getJSONObject(it) }
+                .single { it.getString("id") == id }
+            val skillFile = File(assetsRoot, "${entry.getString("assetPath")}/SKILL.md")
+            val parsed = SkillParser.parseSkillFile(skillFile)
+
+            assertEquals(id, parsed?.frontmatter?.get("name"))
+            assertEquals(expectedDisplayName, entry.getString("displayName"))
+            assertTrue(entry.getBoolean("hasReferences"))
+            assertTrue(parsed?.frontmatter?.get("description").orEmpty().isNotBlank())
+            assertTrue(File(skillFile.parentFile, "references").listFiles().orEmpty().isNotEmpty())
+        }
+    }
+
+    @Test
     fun scanAndDeleteNeverFollowSkillDirectorySymlinkOutsideRoot() {
         val skillsRoot = temporaryFolder.newFolder("symlink-skills")
         val externalRoot = temporaryFolder.newFolder("external-skill")

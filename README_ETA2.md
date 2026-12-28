@@ -2,19 +2,20 @@
 
 Eta2 是 [Mangi-11/Eta](https://github.com/Mangi-11/Eta) 的增强分支，包名为 `io.github.mangi.eta2`，可与原版 Eta 同时安装。
 
-当前发布版本：[`v4.1.19-eta2`](https://github.com/yz8023/Eta2/releases/tag/v4.1.19-eta2)
+当前发布版本：[`v4.1.26-eta2`](https://github.com/yz8023/Eta2/releases/tag/v4.1.26-eta2)
 
 ## 主要改动
 
 - **“授权全部”真正控制任务决策**：任务范围内的常规读取、修改、构建、安装/替换、调试和设备操作直接执行；常规技术路线由 Agent 自行选择。只在系统底层文件/分区/引导/固件变更及整机电源、重置、清除数据等保护动作前停下确认。
 - **后台应用操作保护前台**：应用、URI 和时钟 Intent 使用后台虚拟屏与独立任务；虚拟屏或 Root/LSPosed 后端不可用时明确失败，不偷偷切到主屏。
 - **历史记录按 Eta 原生方式续聊**：扫描仍仅读取索引；点击外部记录后才读取正文，去重导入并进入 Eta 聊天页。侧栏可在平铺与整理视图间切换，按标题、项目和来源元数据折叠分组。
+- **会话工作区文件**：Workspace 可切换到当前对话、项目、Root/CHROOT、公用工作区，以及来源应用记录的外部会话目录。外部文件留在原位置；Root 浏览使用系统挂载命名空间，权限缺失会显示原因而非空目录。
 - **Linux 环境可切换**：导入前显示来源 rootfs 大小，保留 Eta 当前环境，可在 Eta 环境和导入环境之间切换。
 - **修复聊天常用控制**：Token 统计整行可点切换精确值/K/M；聊天中的 Skills 多选状态完整传到输入栏，只标记本轮调用、不改草稿，空列表时仍可跳转 Skills 管理。
 - **MCP 工具暴露方式**：MCP 设置页新增「直接暴露 / 仅搜索 / 自动（默认）」三种模式。自动模式下工具不超过 16 个时直接暴露，超过后只向模型暴露 `mcp_search_tools` 与 `mcp_call_tool`，先检索准确名称与 Schema 再调用，避免大型 MCP 目录被 64 个工具上限截断。
-- **内置 REA 逆向分析**：随包内置 REA 6.10.1（MIT，约 20 MB），首次使用自动解压到 Linux 环境的 `/opt/eta-rea`，通过 stdio MCP 启动并向模型提供 `rea_search_tools` / `rea_call_tool`，覆盖 APK、DEX、ELF、JavaScript 与 Web 静态分析；Android 分析工具按需下载 JADX 0.7.1 并自动配置 `JAVA_HOME`。REA 只做静态分析，不会运行目标应用。
+- **REA 逆向分析（独立运行时包）**：REA 6.10.1（MIT，压缩约 20 MB）不再放进 Eta2 APK；在 MCP 设置的「REA 运行时」卡片点「安装 / 更新」后，Eta2 从自己的 GitHub Release 拉取、校验 SHA-256 并安装到当前 Linux 环境的 `/opt/eta-rea`。只有首次安装或运行时有更新时下载，不会随每个 APK 重复消耗流量。REA 通过 stdio MCP 提供 `rea_search_tools` / `rea_call_tool`，覆盖 APK、DEX、ELF、JavaScript 与 Web 静态分析；Android 分析工具按需下载 JADX 0.7.1 并自动配置 `JAVA_HOME`。REA 只做静态分析，不会运行目标应用。
 - **Root/chroot 兼容**：Root 环境的 rootfs 由 root 解压，App 无权直接写入；REA 与 JADX 会先在 App 缓存中解压，再通过 su 复制到 `/opt/eta-rea`，PRoot 环境仍直接写入。
-- **Node 版本升级**：固定 Node 从 26.8.1 调整为 24.22.1，满足 REA 6.10.1 的版本要求；Debian 与 Alpine 都会自动安装（Alpine 使用 musl 构建），REA 启动时优先使用该版本。
+- **Node 版本升级**：REA 6.10.1 要求 Node `^22.23.4 || ^24.22.1 || >=26.12.1`；Eta2 当前管理版本为 24.22.1，Debian 与 Alpine 都会自动安装并检查兼容性（Alpine 使用 musl 构建），REA 启动时优先使用该版本。
 - **中转站客户端身份**：服务商设置中新增「客户端身份」预设，覆盖 Codex Desktop/TUI/VSCode/CLI、OpenCode、DeepSeek Harness、ZCode、pi、omp、Cursor、Cline、Roo Code、Kilo Code、Trae、GitHub Copilot、Grok CLI。选择后自动配置对应的 User-Agent、身份请求头与线协议（Responses / Chat Completions），并按会话生成 `session_id`、`x-opencode-session` 等动态请求头；适用于只允许特定编程客户端的中转站（例如 `api.keyruo.com`）。
 - **客户端身份与额外请求头**：身份选项一次性显示，不再折叠。选择身份会自动设置协议、User-Agent、身份请求头与会话头；「额外请求头」通常留空，只填服务商明确要求的其它字段。身份管理的请求头不会在编辑器中重复出现；若单个模型覆盖接口类型，则以模型设置优先。
 - **Keyruo 等严格中转站**：Keyruo 从 2026-12-14 起只放行「最新官方 Codex 客户端」，`codex_cli_rs/0.150.x` 会返回 `403 client_not_allowed`。Eta2 的 Codex 身份使用 `0.178.0` 基线，并在后台向 npm registry 协商最新版本；「Codex CLI 兼容（旧版单请求头）」保存时仍只保留 `originator: codex_cli_rs`，请求时自动补齐最新版 User-Agent 与 `session_id`。
@@ -29,6 +30,7 @@ Eta2 是 [Mangi-11/Eta](https://github.com/Mangi-11/Eta) 的增强分支，包�
 - **计划/目标协作模式**：聊天输入栏可选执行、只读计划或持续目标。计划模式只开放明确的只读工具；目标模式按会话保存目标、进度检查点与状态，和操作授权分开。
 - **会话批量导出**：历史多选后可将所选对话分别导出成 Markdown，并打成 ZIP 保存到用户选择的位置。
 - **本地知识云图**：记忆页按 MEMORY.md 标题显示节点和层级关系，使用 `[[主题]]` 表示明确引用并保留来源行号。聊天中可选多条云图记忆，仅供下一次发送参考；图谱构建和浏览不发模型请求，也不扫描会话正文。
+- **Skills 自动与手动调用**：启用 Skill 的描述会随请求作为轻量索引提供给模型；系统提示模型在匹配时调用 `skills_read` 读取最相关的 1–2 项。聊天栏手动多选会写入本轮系统指令，要求读取所有标记项，不写进草稿。正文和 references 按需加载；自动匹配由模型决定，工具轨迹能确认是否真的读取。新增现代 Web 与 Android Rust/JNI/UniFFI Skills。
 - **结构化用户选择**：需要批准或补充关键范围时，Eta 显示允许、拒绝、修改范围等可点选选项，选择后回到当前运行继续；超时按未授权处理。
 - **上游断流恢复**：HTTP/2 SSE 上游流错误进入有限次数自动重试，失败尝试的半截回复会丢弃，避免重试时重复显示。
 - **Android Root 挂载命名空间**：`terminal` 单次执行可选择 `mount_namespace="init"` 访问 PID 1 全局挂载视图，适用于 Eta App 的 Root 命名空间看不到的系统应用路径。
