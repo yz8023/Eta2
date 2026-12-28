@@ -5,6 +5,7 @@ import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.accessibility.AgentAccessibilityKeeper
 import io.github.mangi.eta.agent.browser.BrowserSessionRegistry
 import io.github.mangi.eta.agent.device.AgentDeviceProfile
+import io.github.mangi.eta.agent.device.RootAccess
 import io.github.mangi.eta.agent.model.AgentConversationCodec
 import io.github.mangi.eta.agent.model.catalog.AgentConversationToolCatalog
 import io.github.mangi.eta.agent.model.catalog.AgentUserQuestionToolCatalog
@@ -52,6 +53,7 @@ import io.github.mangi.eta.core.AndroidAgentLogger
 import io.github.mangi.eta.core.AppStrings
 import io.github.mangi.eta.core.safeLogType
 import io.github.mangi.eta.data.repository.AgentMemoryRepository
+import io.github.mangi.eta.data.repository.ExternalConversationRepository
 import io.github.mangi.eta.data.repository.ImageGenSettingsRepository
 import io.github.mangi.eta.data.repository.RuntimeConfigRepository
 import java.util.concurrent.atomic.AtomicReference
@@ -160,14 +162,32 @@ internal class AgentRuntimeRunExecutor(
             val projectContext = conversationId?.let { id ->
                 runBlocking { ProjectRunContext.resolve(appContext, id, baseTerminalContext) }
             }
+            val importedOrigin = conversationId?.let {
+                ExternalConversationRepository.importedConversationOrigin(appContext, it)
+            }
+            val importedWorkspacePath = importedOrigin?.workspacePath
+                ?.takeIf { RootAccess.isGranted }
+            val hasProjectWorkingDirectory = projectContext?.workingDir != null
             val workspaceOwnerId = conversationId
                 ?: scheduledRunContext?.let { "task-${it.taskId}" }
-            val conversationWorkspace = if (projectContext == null && workspaceOwnerId != null) {
+            val conversationWorkspace = if (
+                !hasProjectWorkingDirectory &&
+                importedWorkspacePath == null &&
+                workspaceOwnerId != null
+            ) {
                 ConversationWorkspace.resolve(baseTerminalContext, workspaceOwnerId)
             } else {
                 null
             }
-            val effectiveTerminalContext = projectContext?.applyTo(baseTerminalContext)
+            val effectiveTerminalContext = projectContext
+                ?.takeIf { hasProjectWorkingDirectory }
+                ?.applyTo(baseTerminalContext)
+                ?: importedWorkspacePath?.let { path ->
+                    baseTerminalContext.copy(
+                        projectAndroidCwd = path,
+                        externalWorkspaceSourceLabel = importedOrigin?.sourceLabel,
+                    )
+                }
                 ?: conversationWorkspace?.let { workspace ->
                     baseTerminalContext.copy(
                         projectAndroidCwd = workspace.androidCwd,

@@ -89,14 +89,19 @@ internal data class StatsPopoverWidthBounds(
 )
 
 internal fun statsPopoverWidthBounds(screenWidthDp: Int): StatsPopoverWidthBounds {
-    val maxWidth = (screenWidthDp - 24).coerceAtLeast(160).coerceAtMost(304)
+    val safeScreenWidth = screenWidthDp.coerceAtLeast(1)
+    val maxWidth = minOf(
+        safeScreenWidth / 2,
+        (safeScreenWidth - 24).coerceAtLeast(1),
+        240,
+    ).coerceAtLeast(1)
     return StatsPopoverWidthBounds(
-        minWidthDp = minOf(248, maxWidth),
+        minWidthDp = minOf(160, maxWidth),
         maxWidthDp = maxWidth,
     )
 }
 
-private val MaxStatsPopoverHeight = 440.dp
+private val MaxStatsPopoverHeight = 520.dp
 
 /**
  * 单轮回答底部的轻量性能统计胶囊：
@@ -303,7 +308,7 @@ internal fun ContextUsageStatsPopoverPopup(
                     modifier = Modifier.padding(bottom = 4.dp),
                 )
             }
-            Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+            Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                 if (usage.contextTokens != null && usage.contextWindow != null && usage.contextWindow > 0) {
                     StatsDetailRow(
                         label = stringResource(R.string.ui_contextual_usage_d12810),
@@ -437,7 +442,7 @@ internal fun ContextUsageStatsPopoverPopup(
                     onValueClick = toggleTokenDisplay,
                 )
                 StatsSectionDivider()
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
                     if (stats.llmMs > 0L) {
                         StatsDetailRow(
                             label = stringResource(R.string.stats_llm_time),
@@ -531,7 +536,7 @@ internal fun ChatStatsPopoverPopup(
             modifier = cardModifier
                 .heightIn(max = maxHeight.coerceAtMost(MaxStatsPopoverHeight))
                 .verticalScroll(rememberScrollState())
-                .padding(horizontal = 12.dp, vertical = 10.dp),
+                .padding(horizontal = 8.dp, vertical = 6.dp),
             content = content,
         )
     }
@@ -548,7 +553,7 @@ private fun StatsSectionHeader(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = if (onValueClick != null) 40.dp else 24.dp)
+            .heightIn(min = if (onValueClick != null) 34.dp else 22.dp)
             .then(
                 onValueClick?.let { click ->
                     Modifier
@@ -558,11 +563,11 @@ private fun StatsSectionHeader(
             )
             .padding(horizontal = if (onValueClick != null) 6.dp else 0.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Row(
             verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier.weight(1f, fill = false),
+            modifier = Modifier.weight(if (value.isNullOrBlank()) 1f else 0.40f),
         ) {
             Icon(
                 imageVector = icon,
@@ -581,20 +586,23 @@ private fun StatsSectionHeader(
                 color = primaryColor,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
+                modifier = Modifier.weight(1f),
             )
         }
         if (!value.isNullOrBlank()) {
-            Spacer(Modifier.width(16.dp))
             Text(
                 text = value,
                 style = MiuixTheme.textStyles.footnote1.copy(
-                    fontSize = 13.sp,
-                    lineHeight = 18.sp,
+                    fontSize = 11.sp,
+                    lineHeight = 15.sp,
                     fontWeight = FontWeight.Medium,
                     fontFeatureSettings = "tnum",
                 ),
                 color = primaryColor,
                 maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.End,
+                modifier = Modifier.weight(0.60f),
             )
         }
     }
@@ -605,7 +613,7 @@ private fun StatsSectionDivider() {
     Box(
         modifier = Modifier
             .fillMaxWidth()
-            .padding(top = 8.dp, bottom = 10.dp)
+            .padding(top = 4.dp, bottom = 6.dp)
             .height(0.5.dp)
             .background(MiuixTheme.colorScheme.dividerLine),
     )
@@ -622,7 +630,7 @@ private fun StatsDetailRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = if (onValueClick != null) 36.dp else 22.dp)
+            .heightIn(min = if (onValueClick != null) 30.dp else 20.dp)
             .then(
                 onValueClick?.let { click ->
                     Modifier
@@ -630,32 +638,33 @@ private fun StatsDetailRow(
                         .clickable(role = Role.Button, onClick = click)
                 } ?: Modifier
             )
-            .padding(horizontal = if (onValueClick != null) 6.dp else 0.dp),
+            .padding(horizontal = if (onValueClick != null) 4.dp else 0.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Text(
             text = label,
             style = MiuixTheme.textStyles.footnote1.copy(
-                fontSize = 12.sp,
-                lineHeight = 18.sp,
+                fontSize = 11.sp,
+                lineHeight = 15.sp,
             ),
             color = labelColor,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
-            modifier = Modifier.weight(1f, fill = false),
+            modifier = Modifier.weight(0.40f),
         )
-        Spacer(Modifier.width(16.dp))
         Text(
             text = value,
             style = MiuixTheme.textStyles.footnote1.copy(
-                fontSize = 12.sp,
-                lineHeight = 18.sp,
+                fontSize = 11.sp,
+                lineHeight = 15.sp,
                 fontFeatureSettings = "tnum",
             ),
             color = valueColor,
             textAlign = TextAlign.End,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(0.60f),
         )
     }
 }
@@ -672,7 +681,7 @@ private fun StatsOutputRow(
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .heightIn(min = if (onValueClick != null) 36.dp else 22.dp)
+            .heightIn(min = if (onValueClick != null) 30.dp else 20.dp)
             .then(
                 onValueClick?.let { click ->
                     Modifier
@@ -680,9 +689,9 @@ private fun StatsOutputRow(
                         .clickable(role = Role.Button, onClick = click)
                 } ?: Modifier
             )
-            .padding(horizontal = if (onValueClick != null) 6.dp else 0.dp),
+            .padding(horizontal = if (onValueClick != null) 4.dp else 0.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.SpaceBetween,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Text(
             text = stringResource(R.string.stats_output),
@@ -691,8 +700,10 @@ private fun StatsOutputRow(
                 lineHeight = 18.sp,
             ),
             color = labelColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(0.40f),
         )
-        Spacer(Modifier.width(16.dp))
         val reasoningSuffix = if (reasoningTokens > 0L) {
             stringResource(R.string.stats_output_reasoning_suffix, formatTokenCount(reasoningTokens))
         } else {
@@ -717,6 +728,8 @@ private fun StatsOutputRow(
             ),
             textAlign = TextAlign.End,
             maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+            modifier = Modifier.weight(0.60f),
         )
     }
 }

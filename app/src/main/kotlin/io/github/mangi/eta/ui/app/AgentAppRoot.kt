@@ -1474,7 +1474,11 @@ fun AgentAppRoot(
                         }
                     }
                     entry<AppRoute.Workspace>(swipeDismiss = activeSwipeDismiss) {
-                        WorkspaceScreen(onBack = ::popRoute)
+                        WorkspaceScreen(
+                            onBack = ::popRoute,
+                            conversationId = agentState.conversationPaneState.selectedConversationId,
+                            activeProjectId = agentState.conversationPaneState.activeProjectId,
+                        )
                     }
                     entry<AppRoute.Settings>(swipeDismiss = settingsEntrySwipeDismiss) {
                         // 待设置页退栈转场彻底卸载后再清空右栏栈，避免滑出动画期间闪回占位态。

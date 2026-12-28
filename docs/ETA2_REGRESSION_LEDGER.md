@@ -63,10 +63,14 @@ exist.
 - Session history offers flat and organized layouts. Organized groups are
   collapsible and derive from titles/project/source metadata, not full transcripts.
 - Workspace files have a direct Home top-bar shortcut. Show and copy the actual
-  private root path; preview no more than 128 KiB of text; open chosen files via
-  a read-only FileProvider grant. Copy root-only files to cache only when needed,
-  prune copies older than two days on a later open, and retain SAF export without
-  requiring broad storage permission.
+  path and allow switching among current conversation, project, Eta shared,
+  Root/CHROOT, and a verified imported-source workspace. Preserve source
+  locations; do not move imported files. Preview no more than 128 KiB of text;
+  open chosen files via a read-only FileProvider grant. Copy root-only files to
+  cache only when needed, prune copies older than two days on a later open, and
+  retain SAF export without requiring broad storage permission. Root operations
+  use the init mount namespace for other-app data; report Root failures instead
+  of presenting an unreadable directory as empty.
 - Linux environment imports display estimated size, preserve the current Eta
   rootfs, and switch/restore through same-filesystem directory moves.
 - Plan mode is read-only at both request construction and runtime tool execution.
@@ -83,8 +87,10 @@ exist.
   the graph route while not editing; sync during an active run reports why it is
   paused instead of making the entry appear unresponsive.
 - The chat cloud graph is a different, per-conversation snapshot. It syncs locally
-  only on tap, keeps data in Room, uses visible category nodes, and opens from a
-  reliable chat touch target. Selecting nodes affects the next send once.
+  only on tap, keeps data in Room, uses evidence-backed category clouds and
+  visible relationship provenance, and opens from a reliable chat touch target.
+  Visual glow may group real category nodes but must not create fake edges.
+  Selecting nodes affects the next send once.
 - One-click app slimming uses libxposed API `102.0.0`; the builder skill must not
   reintroduce API 82 examples. DexKit 2.3.1 is included by default with a
   verified-version fallback. Build, static artifact checks, and target-app
@@ -565,4 +571,48 @@ GitHub Actions' clean runner for the authoritative build and verification.
 - Downloaded assets were checked: ZIP integrity passed, the embedded APK hash
   matches the standalone APK and `SHA256SUMS.txt`, and Actions signature
   verification succeeded.
+
+## v4.1.26-eta2: Workspace routing, chat toolbar, graph and ad-skill refresh
+
+### Findings
+
+- The Workspace screen always used Eta's shared private directory. Runtime
+  conversations instead write to `conversations/<id>` under the active host
+  workspace; CHROOT may use `/data/local/tmp/eta`. Root file listing also ran in
+  Eta's app mount namespace, which can hide other applications' private data.
+- External conversation import kept only a deduplication key and local Eta ID,
+  not the source application or its original workspace. DSH records the exact cwd
+  in its session header; Eta-derived sources use their conversation/project
+  workspace layouts. Other history formats may not record a per-chat cwd.
+- The four primary chat controls were in a separate row above the plus button.
+  The context statistics popup could occupy most of the phone width and used
+  wider row spacing than needed.
+- The supplied Qingshui APK page identified `清水_1.4.1.apk`, but its download
+  endpoint timed out. The linked GitHub repository documents a RikkaHub prompt
+  adaptation package, not a graph UI implementation.
+- The first local Kotlin compile found unescaped Shell variable names in the
+  generated Root path-check command; that source error was corrected. The next
+  compile reached Kotlin warnings but the Gradle daemon disappeared under this
+  workspace's 3.8 GiB memory limit, so it is not recorded as a successful build.
+
+### Implementation checklist
+
+- [x] Workspace file view selects the current conversation, project, Root/CHROOT,
+  Eta shared workspace, or a verified original workspace for imported chats.
+- [x] Root directory operations use the init mount namespace; unreadable/missing
+  paths have explicit errors. External files remain in their source location.
+- [x] External history imports persist source metadata and use only a verified
+  source cwd. DSH cwd comes from the session header; history indexes remain
+  metadata-only.
+- [x] Put the plus and four common controls in one bottom action row; keep
+  context statistics, dictation, and send in the next row. Thinking strength
+  follows the four common controls on narrow screens.
+- [x] Cap statistics popup width at half the screen, align values, and reduce
+  row spacing while retaining bounded scrolling and token-format switching.
+- [x] Add category cloud lighting and curved, provenance-styled edges without
+  synthetic center links; keep the local/no-API graph construction boundary.
+- [x] Add SDK initialization fingerprints as an on-demand `ad-removal` Skill
+  reference, label candidate descriptors unverified, and require DEX/docs/call
+  chain confirmation before changing an SDK path.
+- [ ] GitHub Actions lint, unit-test, signed build and release verification.
 

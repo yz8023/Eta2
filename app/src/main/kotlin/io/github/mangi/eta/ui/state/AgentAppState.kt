@@ -1453,6 +1453,29 @@ internal class AgentAppState(
         val importKey = externalHistoryImportKey(source.id, conversationId)
         val existingId = importPrefs.getString(importKey, null)
         if (existingId != null && existingId in conversationTitles) {
+            val sourceProjectId = externalConversations.firstOrNull { it.id == conversationId }?.projectId
+            ExternalConversationRepository.rememberImportedConversation(
+                appContext,
+                existingId,
+                source.toRepositorySource(),
+                conversationId,
+                workspacePath = null,
+            )
+            scope.launch(Dispatchers.IO) {
+                val workspacePath = ExternalConversationRepository.workspacePath(
+                    appContext,
+                    source.toRepositorySource(),
+                    conversationId,
+                    sourceProjectId,
+                )
+                ExternalConversationRepository.rememberImportedConversation(
+                    appContext,
+                    existingId,
+                    source.toRepositorySource(),
+                    conversationId,
+                    workspacePath,
+                )
+            }
             if (projectId != null) moveConversationsToProject(listOf(existingId), projectId)
             selectedExternalHistorySource = null
             externalConversations = emptyList()
@@ -1462,7 +1485,9 @@ internal class AgentAppState(
             return
         }
         val openVersion = ++externalConversationOpenVersion
-        val title = externalConversations.firstOrNull { it.id == conversationId }?.title.orEmpty()
+        val sourceConversation = externalConversations.firstOrNull { it.id == conversationId }
+        val title = sourceConversation?.title.orEmpty()
+        val sourceProjectId = sourceConversation?.projectId
         externalHistoryLoading = true
         scope.launch(Dispatchers.IO) {
             try {
@@ -1478,6 +1503,12 @@ internal class AgentAppState(
                         toolName = row.toolName,
                     )
                 }
+                val externalWorkspacePath = ExternalConversationRepository.workspacePath(
+                    appContext,
+                    source.toRepositorySource(),
+                    conversationId,
+                    sourceProjectId,
+                )
                 withContext(Dispatchers.Main.immediate) {
                     if (externalConversationOpenVersion != openVersion) return@withContext
                     externalHistoryLoading = false
@@ -1495,6 +1526,7 @@ internal class AgentAppState(
                         sourceTitle = title,
                         sourceMessages = messages,
                         projectId = projectId,
+                        externalWorkspacePath = externalWorkspacePath,
                         onImported = onImported,
                     )
                 }
@@ -1525,6 +1557,7 @@ internal class AgentAppState(
         sourceTitle: String,
         sourceMessages: List<ExternalConversationMessageUi>,
         projectId: String?,
+        externalWorkspacePath: String?,
         onImported: (String) -> Unit,
     ) {
         if (sourceMessages.isEmpty()) return
@@ -1638,6 +1671,13 @@ internal class AgentAppState(
         externalConversations = emptyList()
         externalHistoryLoading = false
         externalConversationOpenVersion++
+        ExternalConversationRepository.rememberImportedConversation(
+            appContext,
+            newId,
+            source.toRepositorySource(),
+            externalConversationId,
+            externalWorkspacePath,
+        )
         appContext.getSharedPreferences("external_history_imports", Context.MODE_PRIVATE)
             .edit()
             .putString(externalHistoryImportKey(source.id, externalConversationId), newId)
@@ -1689,6 +1729,7 @@ internal class AgentAppState(
             ),
             updatedAtMillis = updatedAt,
             mode = ConversationModeUi.Chat,
+            projectId = projectId,
         )
 
     private suspend fun ensureConversationLoaded(conversationId: String): Boolean =

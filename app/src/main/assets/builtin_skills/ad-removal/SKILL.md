@@ -24,11 +24,12 @@ description: 安卓 App 去广告 / 去开屏弹窗净化专项（供自有设�
 | 信息流 | 混在列表里 | 过滤广告 item / 改数据源 |
 | 更新弹窗/公告弹窗 | 启动弹 Dialog | 定位弹窗触发，改条件为 false |
 
-## 二、定位广告 SDK（jadx 搜关键词）
-先看用了哪家广告 SDK，对症下药：
-- 搜包名：`com.google.android.gms.ads`(AdMob)、`com.qq.e`(优量汇/广点通)、`com.bytedance...` / `com.bykv`(穿山甲)、`com.kwad`(快手)、`com.mbridge`、`com.applovin`、`com.unity3d.ads`
-- 搜方法名：`loadAd`、`showAd`、`ShowInterstitial`、`SplashAd`、`onAdLoaded`、`showSplash`
-- 搜字符串："跳过"、"广告"、"skip"、倒计时相关
+## 二、定位广告 SDK（JADX / DEX）
+- 先搜 SDK 包名、广告位/回调和 UI 文案；附属指纹表只用于缩小范围：`references/ad-sdk-initialization-fingerprints.md`。
+- 搜方法名：`loadAd`、`showAd`、`SplashAd`、`onAdLoaded`、`showSplash`、`requestAd`；再向上追到应用自己的调用点。
+- 初始化可能来自 `Application.onCreate`、`ContentProvider`、启动任务或 SDK 聚合层，不能只搜启动 Activity，也不能仅凭包名相似就断定是广告。
+- 将命中的类名/签名与目标 APK 的 DEX、该 SDK 版本官方文档和调用链逐项核对。指纹表中的描述符是候选线索，不是可直接套用的补丁。
+- 初始化 SDK 可能还承担同意管理、统计或非广告功能。确认广告请求/展示链后再选最小拦截点；返回类型、回调、生命周期和主线程行为都要保留正确。
 
 ## 三、去广告手法（配合 reverse-patch-techniques）
 
@@ -63,6 +64,10 @@ Java.perform(function(){
 
 ## 五、验证
 改完回编重签装机（配合 smali-repack），逐个功能点走一遍确认广告没了、App 不崩、核心功能正常。
+
+## 六、SDK 初始化线索
+- 目标 APK 中确实存在厂商 SDK 时，才按需读取 `references/ad-sdk-initialization-fingerprints.md`。
+- 先报告“已确认 SDK / 仅候选 SDK / 尚未确认”三种状态。不要把初始化方法统一改成空实现；确认具体广告请求和 UI 展示路径后再做最小补丁。
 
 ## 边界
 用于净化**自有设备上自用**的 App 广告、去打扰弹窗，属于个人使用范畴。不协助破坏他人应用的商业模式、去除付费功能或侵权分发。开发者靠广告养活应用，尊重正版、有能力请支持原作者。

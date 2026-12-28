@@ -30,16 +30,22 @@ internal data class WorkspaceFilePreview(
 
 internal class WorkspaceFileStore(
     context: Context,
+    rootPath: String? = null,
+    private val createRootIfMissing: Boolean = rootPath == null,
     private val backendFor: (File) -> FileToolBackend = ::workspaceBackend,
 ) {
     private val appContext = context.applicationContext
-    private val root: File get() = TerminalPrivateStorage.workspace(appContext.filesDir).canonicalFile
+    private val root = (rootPath?.let(::File) ?: TerminalPrivateStorage.workspace(appContext.filesDir))
+        .absoluteFile
     val rootPath: String get() = root.absolutePath
 
     suspend fun list(path: String): List<WorkspaceEntry> = withContext(Dispatchers.IO) {
-        if (!root.mkdirs() && !root.isDirectory) throw IOException("WORKSPACE_DIRECTORY_UNAVAILABLE")
+        if (createRootIfMissing && !root.mkdirs() && !root.isDirectory) {
+            throw IOException("WORKSPACE_DIRECTORY_UNAVAILABLE")
+        }
         val backend = backendFor(root)
-        val directory = resolve(backend, path)
+        val resolvedRoot = resolveRoot(backend)
+        val directory = resolve(backend, path, resolvedRoot)
         val entries = mutableListOf<WorkspaceEntry>()
         var offset = 0
         var revision: String? = null
@@ -49,8 +55,10 @@ internal class WorkspaceFileStore(
             revision = page.revision
             page.entries.forEach { entry ->
                 val target = if (entry.kind == FileToolKind.SYMLINK) backend.stat(backend.resolve(entry.path)) else entry
-                if (File(target.path).toPath().startsWith(root.toPath()) && target.kind in setOf(FileToolKind.FILE, FileToolKind.DIRECTORY)) {
-                    entries += WorkspaceEntry(File(entry.path).relativeTo(root).path, entry.name,
+                if (File(target.path).toPath().startsWith(File(resolvedRoot).toPath()) &&
+                    target.kind in setOf(FileToolKind.FILE, FileToolKind.DIRECTORY)
+                ) {
+                    entries += WorkspaceEntry(File(entry.path).relativeTo(File(resolvedRoot)).path, entry.name,
                         target.kind == FileToolKind.DIRECTORY, target.sizeBytes)
                 }
             }
@@ -67,7 +75,7 @@ internal class WorkspaceFileStore(
 
     suspend fun exportFile(path: String, destination: Uri) = withContext(Dispatchers.IO) {
         val backend = backendFor(root)
-        val source = resolve(backend, path)
+        val source = resolve(backend, path, resolveRoot(backend))
         val stat = backend.stat(source)
         check(stat.kind == FileToolKind.FILE) { "WORKSPACE_NOT_FILE" }
         val output = appContext.contentResolver.openOutputStream(destination, "wt")
@@ -99,7 +107,7 @@ internal class WorkspaceFileStore(
 
     suspend fun previewFile(path: String): WorkspaceFilePreview = withContext(Dispatchers.IO) {
         val backend = backendFor(root)
-        val source = resolve(backend, path)
+        val source = resolve(backend, path, resolveRoot(backend))
         val stat = backend.stat(source)
         check(stat.kind == FileToolKind.FILE) { "WORKSPACE_NOT_FILE" }
 
@@ -128,7 +136,7 @@ internal class WorkspaceFileStore(
      */
     suspend fun fileForExternalOpen(path: String): File = withContext(Dispatchers.IO) {
         val backend = backendFor(root)
-        val source = resolve(backend, path)
+        val source = resolve(backend, path, resolveRoot(backend))
         val stat = backend.stat(source)
         check(stat.kind == FileToolKind.FILE) { "WORKSPACE_NOT_FILE" }
         val sourceFile = File(source)
@@ -175,8 +183,19 @@ internal class WorkspaceFileStore(
         }
     }
 
-    private fun resolve(backend: FileToolBackend, path: String): String = backend.resolve(path).also {
-        require(File(it).toPath().startsWith(root.toPath())) { "WORKSPACE_PATH_OUTSIDE_ROOT" }
+    private fun resolveRoot(backend: FileToolBackend): String =
+        backend.resolve(root.absolutePath).also {
+            require(File(it).isAbsolute) { "WORKSPACE_ROOT_INVALID" }
+        }
+
+    private fun resolve(backend: FileToolBackend, path: String, resolvedRoot: String): String {
+        val target = backend.resolve(
+            if (path.isBlank()) resolvedRoot else if (File(path).isAbsolute) path else File(resolvedRoot, path).path,
+        )
+        require(File(target).toPath().startsWith(File(resolvedRoot).toPath())) {
+            "WORKSPACE_PATH_OUTSIDE_ROOT"
+        }
+        return target
     }
 
     private fun decodeTextPreview(bytes: ByteArray, truncated: Boolean): String? {
@@ -219,6 +238,14 @@ private fun workspaceBackend(root: File): FileToolBackend {
     if (!RootAccess.isGranted) return LocalFileToolBackend(root)
     val supervisor = ShellProcessSupervisor()
     return ShellFileToolBackend("android", "root", root.path, root.path) { command, input, limit ->
-        runOneShotShell(supervisor, "root", command, timeoutSeconds = 20, stdin = input, maxOutputBytes = limit)
+        runOneShotShell(
+            processSupervisor = supervisor,
+            identity = "root",
+            command = command,
+            timeoutSeconds = 20,
+            stdin = input,
+            maxOutputBytes = limit,
+            initMountNamespace = true,
+        )
     }
 }

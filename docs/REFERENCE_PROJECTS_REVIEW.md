@@ -49,3 +49,16 @@ graph.
 
 This is a local structured-memory graph, not Graphify's code AST graph or a
 semantic embedding index.
+
+## Qingshui app / graph visual reference (2026-12-28)
+
+- The supplied Lanzou share page identifies the file as `清水_1.4.1.apk`
+  (59.9 MB), but its download endpoint returned an expired/timeout page in this
+  workspace, so the APK could not be inspected.
+- The linked GitHub `dsh-infinite-gen-n-qingshui` README describes a RikkaHub
+  settings/prompt adaptation package (assistant cards, injections, knowledge
+  book, and build scripts); it does not publish a cloud-graph UI implementation.
+- Eta2 therefore does not claim to have copied that app's graph screen. The
+  current conversation graph keeps Graphify's evidence-backed node/edge model
+  and gains category cloud lighting, smoother provenance-styled edges, larger
+  labels, and more visible nodes without adding synthetic hub edges or API calls.

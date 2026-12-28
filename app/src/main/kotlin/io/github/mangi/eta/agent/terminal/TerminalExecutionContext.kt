@@ -20,6 +20,8 @@ internal data class TerminalExecutionContext(
     val sharedMounts: List<SharedFolderMount> = emptyList(),
     val projectAndroidCwd: String? = null,
     val projectLinuxCwd: String? = null,
+    /** 当前为外部导入会话时，标记其原应用工作目录；只读浏览不复制源文件。 */
+    val externalWorkspaceSourceLabel: String? = null,
     /** 所有文件访问权限；null 表示按当前系统授权实时判断，只在换算 PRoot 共享存储路径时读取。 */
     val publicStorageGranted: Boolean? = null,
 ) {
@@ -102,6 +104,13 @@ internal data class TerminalExecutionContext(
             .append(", cwd=").append(JSONObject.quote(androidCwd))
             .also { if (!projectAndroidCwd.isNullOrBlank()) it.append(" [project]") }
             .appendLine()
+        externalWorkspaceSourceLabel?.takeIf { it.isNotBlank() }?.let { source ->
+            append("original_conversation_workspace: source=")
+                .append(JSONObject.quote(source))
+                .append(", path=").append(JSONObject.quote(androidCwd))
+                .appendLine()
+            appendLine("这是从原应用读取的会话工作目录。需要查看原文件时使用 Android 文件工具直接列出或读取此路径；保持文件留在原应用目录，除非用户明确要求修改，否则只读。")
+        }
         append("workspace_bind: Linux ")
             .append(JSONObject.quote(linuxWorkspacePath))
             .append(" <-> Android ")

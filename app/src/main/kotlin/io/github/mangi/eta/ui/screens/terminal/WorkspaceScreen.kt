@@ -9,6 +9,8 @@ import android.os.Environment
 import android.provider.Settings
 import android.text.format.Formatter
 import android.webkit.MimeTypeMap
+import java.io.FileNotFoundException
+import java.nio.file.NoSuchFileException
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
@@ -19,10 +21,15 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.horizontalScroll
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.itemsIndexed
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -34,6 +41,8 @@ import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
@@ -42,9 +51,13 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.core.content.FileProvider
 import io.github.mangi.eta.R
+import io.github.mangi.eta.agent.device.RootAccess
+import io.github.mangi.eta.agent.terminal.files.FileToolException
 import io.github.mangi.eta.ui.components.ListEmptyState
 import io.github.mangi.eta.ui.components.PreferenceGroupItem
 import io.github.mangi.eta.ui.components.ScaffoldPage
+import io.github.mangi.eta.ui.state.WorkspaceAreaOption
+import io.github.mangi.eta.ui.state.WorkspaceAreaRepository
 import io.github.mangi.eta.ui.state.WorkspaceEntry
 import io.github.mangi.eta.ui.state.WorkspaceFilePreview
 import io.github.mangi.eta.ui.state.WorkspaceFileStore
@@ -71,20 +84,38 @@ import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 @Composable
-internal fun WorkspaceScreen(onBack: () -> Unit) {
+internal fun WorkspaceScreen(
+    onBack: () -> Unit,
+    conversationId: String? = null,
+    activeProjectId: String? = null,
+) {
     val context = LocalContext.current
     val resources = LocalResources.current
-    val store = remember(context.applicationContext) { WorkspaceFileStore(context) }
     val scope = rememberCoroutineScope()
-    var path by rememberSaveable { mutableStateOf("") }
+    var areas by remember { mutableStateOf<List<WorkspaceAreaOption>>(emptyList()) }
+    var selectedAreaId by rememberSaveable(conversationId, activeProjectId) { mutableStateOf("") }
+    LaunchedEffect(context.applicationContext, conversationId, activeProjectId) {
+        areas = WorkspaceAreaRepository.list(context, conversationId, activeProjectId)
+        selectedAreaId = areas.firstOrNull()?.id.orEmpty()
+    }
+    val activeArea = areas.firstOrNull { it.id == selectedAreaId } ?: areas.firstOrNull()
+    val store = remember(context.applicationContext, activeArea?.path) {
+        WorkspaceFileStore(
+            context,
+            rootPath = activeArea?.path,
+            createRootIfMissing = activeArea?.id == "eta-workspace",
+        )
+    }
+    var path by rememberSaveable(activeArea?.id) { mutableStateOf("") }
     var pendingExport by rememberSaveable { mutableStateOf<String?>(null) }
     var entries by remember { mutableStateOf<List<WorkspaceEntry>?>(null) }
+    var listError by remember { mutableStateOf<String?>(null) }
     var revision by remember { mutableIntStateOf(0) }
     var busy by remember { mutableStateOf(false) }
     var selectedFile by remember { mutableStateOf<WorkspaceEntry?>(null) }
     var filePreview by remember { mutableStateOf<WorkspaceFilePreview?>(null) }
     var isPreviewLoading by remember { mutableStateOf(false) }
-    var previewFailed by remember { mutableStateOf(false) }
+    var previewFailureText by remember { mutableStateOf<String?>(null) }
     var message by remember { mutableStateOf<WorkspaceMessage?>(null) }
     var publicAccess by remember { mutableStateOf(Environment.isExternalStorageManager()) }
     val accessLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
@@ -104,12 +135,15 @@ internal fun WorkspaceScreen(onBack: () -> Unit) {
                         isError = true,
                     )
                 }
-                if (succeeded > 0) path = "imports"
+                if (succeeded > 0) {
+                    selectedAreaId = areas.firstOrNull { it.id == "eta-workspace" }?.id.orEmpty()
+                    path = "imports"
+                }
                 revision++
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (_: Exception) {
-                message = WorkspaceMessage(resources.getString(R.string.capability_workspace_failed), isError = true)
+            } catch (failure: Exception) {
+                message = WorkspaceMessage(workspaceFailureText(resources, activeArea, failure), isError = true)
             } finally {
                 busy = false
             }
@@ -125,37 +159,42 @@ internal fun WorkspaceScreen(onBack: () -> Unit) {
                 message = WorkspaceMessage(resources.getString(R.string.capability_workspace_exported), isError = false)
             } catch (cancelled: CancellationException) {
                 throw cancelled
-            } catch (_: Exception) {
-                message = WorkspaceMessage(resources.getString(R.string.capability_workspace_failed), isError = true)
+            } catch (failure: Exception) {
+                message = WorkspaceMessage(workspaceFailureText(resources, activeArea, failure), isError = true)
             } finally {
                 busy = false
             }
         }
     }
-    LaunchedEffect(selectedFile?.path, revision) {
+    LaunchedEffect(selectedFile?.path, revision, activeArea?.id) {
         val target = selectedFile ?: return@LaunchedEffect
         filePreview = null
-        previewFailed = false
+        previewFailureText = null
         isPreviewLoading = true
         try {
             filePreview = store.previewFile(target.path)
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (_: Exception) {
-            previewFailed = true
+        } catch (failure: Exception) {
+            previewFailureText = workspaceFailureText(resources, activeArea, failure)
         } finally {
             isPreviewLoading = false
         }
     }
-    LaunchedEffect(path) { entries = null }
-    LaunchedEffect(path, revision) {
+    LaunchedEffect(path, activeArea?.id) {
+        entries = null
+        listError = null
+    }
+    LaunchedEffect(path, revision, activeArea?.id) {
+        if (activeArea == null) return@LaunchedEffect
         try {
             entries = store.list(path)
+            listError = null
         } catch (cancelled: CancellationException) {
             throw cancelled
-        } catch (_: Exception) {
+        } catch (failure: Exception) {
             entries = emptyList()
-            message = WorkspaceMessage(resources.getString(R.string.capability_workspace_failed), isError = true)
+            listError = workspaceFailureText(resources, activeArea, failure)
         }
     }
     val onOpenPublicAccess: () -> Unit = {
@@ -201,8 +240,8 @@ internal fun WorkspaceScreen(onBack: () -> Unit) {
                     isError = true,
                 )
                 selectedFile = null
-            } catch (_: Exception) {
-                message = WorkspaceMessage(resources.getString(R.string.capability_workspace_failed), isError = true)
+            } catch (failure: Exception) {
+                message = WorkspaceMessage(workspaceFailureText(resources, activeArea, failure), isError = true)
                 selectedFile = null
             } finally {
                 busy = false
@@ -214,6 +253,35 @@ internal fun WorkspaceScreen(onBack: () -> Unit) {
         title = stringResource(R.string.capability_workspace),
         onBack = onBack,
     ) {
+        if (areas.size > 1) {
+            item(key = "workspace-areas") {
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .horizontalScroll(rememberScrollState())
+                        .padding(horizontal = 12.dp)
+                        .padding(top = 8.dp, bottom = 4.dp),
+                    horizontalArrangement = Arrangement.spacedBy(8.dp),
+                    verticalAlignment = Alignment.CenterVertically,
+                ) {
+                    areas.forEach { area ->
+                        WorkspaceAreaChip(
+                            area = area,
+                            selected = area.id == activeArea?.id,
+                            onClick = {
+                                if (area.id != activeArea?.id) {
+                                    selectedAreaId = area.id
+                                    path = ""
+                                    selectedFile = null
+                                    filePreview = null
+                                    message = null
+                                }
+                            },
+                        )
+                    }
+                }
+            }
+        }
         item(key = "workspace-info") {
             Card(
                 modifier = Modifier
@@ -221,8 +289,9 @@ internal fun WorkspaceScreen(onBack: () -> Unit) {
                     .padding(top = 8.dp, bottom = 12.dp),
             ) {
                 BasicComponent(
-                    title = stringResource(R.string.capability_workspace_private),
-                    summary = stringResource(R.string.capability_workspace_private_summary),
+                    title = activeArea?.title ?: stringResource(R.string.capability_workspace_private),
+                    summary = activeArea?.summary
+                        ?: stringResource(R.string.capability_workspace_private_summary),
                 )
                 Row(
                     modifier = Modifier
@@ -273,7 +342,12 @@ internal fun WorkspaceScreen(onBack: () -> Unit) {
             ) {
                 ArrowPreference(
                     title = stringResource(R.string.capability_workspace_import),
-                    enabled = !busy,
+                    summary = if (activeArea?.id == "eta-workspace") {
+                        stringResource(R.string.capability_workspace_import_summary)
+                    } else {
+                        stringResource(R.string.capability_workspace_import_global_only)
+                    },
+                    enabled = !busy && activeArea?.id == "eta-workspace",
                     endActions = {
                         if (busy) {
                             InfiniteProgressIndicator(size = 20.dp)
@@ -351,10 +425,21 @@ internal fun WorkspaceScreen(onBack: () -> Unit) {
                     InfiniteProgressIndicator(size = 24.dp)
                 }
             }
+            currentEntries.isEmpty() && listError != null -> item(key = "empty-error") {
+                ListEmptyState(
+                    title = stringResource(R.string.capability_workspace_read_failed),
+                    summary = listError.orEmpty(),
+                    icon = MiuixIcons.Symbol.Folder,
+                )
+            }
             currentEntries.isEmpty() -> item(key = "empty") {
                 ListEmptyState(
                     title = stringResource(R.string.capability_workspace_empty),
-                    summary = stringResource(R.string.capability_workspace_empty_summary),
+                    summary = if (activeArea?.id?.startsWith("conversation:") == true) {
+                        stringResource(R.string.capability_workspace_conversation_empty_summary)
+                    } else {
+                        stringResource(R.string.capability_workspace_empty_summary)
+                    },
                     icon = MiuixIcons.Symbol.Folder,
                 )
             }
@@ -398,7 +483,8 @@ internal fun WorkspaceScreen(onBack: () -> Unit) {
             entry = entry,
             preview = filePreview,
             loading = isPreviewLoading,
-            failed = previewFailed,
+            failed = previewFailureText != null,
+            failureText = previewFailureText,
             busy = busy,
             onDismiss = { selectedFile = null },
             onOpenWithOtherApp = { onOpenWithOtherApp(entry) },
@@ -412,6 +498,68 @@ internal fun WorkspaceScreen(onBack: () -> Unit) {
 }
 
 private data class WorkspaceMessage(val text: String, val isError: Boolean)
+
+@Composable
+private fun WorkspaceAreaChip(
+    area: WorkspaceAreaOption,
+    selected: Boolean,
+    onClick: () -> Unit,
+) {
+    val colors = MiuixTheme.colorScheme
+    val dark = colors.surface.luminance() < 0.5f
+    Box(
+        modifier = Modifier
+            .heightIn(min = 44.dp)
+            .clip(CircleShape)
+            .background(
+                if (selected) colors.primary.copy(alpha = if (dark) 0.18f else 0.10f)
+                else colors.onSurface.copy(alpha = if (dark) 0.06f else 0.035f),
+                CircleShape,
+            )
+            .border(
+                0.75.dp,
+                if (selected) colors.primary.copy(alpha = 0.58f) else colors.outline.copy(alpha = 0.28f),
+                CircleShape,
+            )
+            .clickable(onClick = onClick)
+            .padding(horizontal = 14.dp, vertical = 8.dp),
+        contentAlignment = Alignment.Center,
+    ) {
+        Text(
+            text = area.title,
+            style = MiuixTheme.textStyles.footnote1,
+            color = if (selected) colors.primary else colors.onSurfaceVariantSummary,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+    }
+}
+
+private fun workspaceFailureText(
+    resources: android.content.res.Resources,
+    area: WorkspaceAreaOption?,
+    failure: Exception,
+): String {
+    if (area?.requiresRoot == true && !RootAccess.isGranted) {
+        return resources.getString(R.string.capability_workspace_root_required)
+    }
+    val fileError = failure as? FileToolException
+    return when (fileError?.code) {
+        "ROOT_REQUIRED", "FILE_ACCESS_DENIED" ->
+            resources.getString(R.string.capability_workspace_root_required)
+        "FILE_NOT_FOUND", "WORKSPACE_DIRECTORY_UNAVAILABLE" ->
+            resources.getString(R.string.capability_workspace_area_missing)
+        "WORKSPACE_PATH_OUTSIDE_ROOT", "WORKSPACE_ROOT_INVALID" ->
+            resources.getString(R.string.capability_workspace_invalid_area)
+        else -> if (failure is NoSuchFileException || failure is FileNotFoundException) {
+            resources.getString(R.string.capability_workspace_area_missing)
+        } else {
+            fileError?.message?.takeIf(String::isNotBlank)
+            ?: failure.localizedMessage?.takeIf(String::isNotBlank)
+            ?: resources.getString(R.string.capability_workspace_failed)
+        }
+    }
+}
 
 private fun workspaceMimeType(extension: String): String {
     val normalized = extension.lowercase()
@@ -431,6 +579,7 @@ private fun WorkspaceFilePreviewDialog(
     preview: WorkspaceFilePreview?,
     loading: Boolean,
     failed: Boolean,
+    failureText: String?,
     busy: Boolean,
     onDismiss: () -> Unit,
     onOpenWithOtherApp: () -> Unit,
@@ -483,8 +632,9 @@ private fun WorkspaceFilePreviewDialog(
                         )
                     }
                 }
-                failed || preview?.text == null -> Text(
-                    text = stringResource(R.string.capability_workspace_preview_unavailable),
+                else -> Text(
+                    text = failureText
+                        ?: stringResource(R.string.capability_workspace_preview_unavailable),
                     style = MiuixTheme.textStyles.body2,
                     color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )

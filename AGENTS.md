@@ -92,11 +92,14 @@ reset, clean, or overwrite work that is not part of the current task.
   selections are paused with a visible reason. Selected excerpts are one-shot
   and never enter the draft. Keep its touch target large and test the onClick
   callback.
-- **Chat action rail and statistics:** keep authorization, execution mode, graph,
-  and Skills controls in a wrapping labeled rail with at least 44 dp touch
-  targets. Keep attachment, context statistics, dictation, and send in a separate
-  utility row. Statistics popovers adapt to screen width, cap their height, and
-  scroll without losing the existing exact/K/M toggle or compact-context action.
+- **Chat action rail and statistics:** place the attachment plus at the left of
+  the action row, followed by authorization, execution mode, graph, and Skills
+  controls; keep these four common controls first and directly reachable. Keep
+  at least 44 dp touch targets, and allow horizontal browsing on narrow screens.
+  Put context statistics, dictation, and send in the next utility row. Statistics
+  popovers use at most half the screen width, align values at the trailing edge,
+  reduce row spacing, cap their height, and retain scrolling as a fallback
+  without losing exact/K/M switching or context compaction.
   The statistics dashboard keeps request counts distinct from token counts,
   reports the selected time bucket, and renders input/output with a visible legend.
 - **MCP exposure choices:** Direct, Search, and Auto are one equal-width radio
@@ -119,11 +122,15 @@ reset, clean, or overwrite work that is not part of the current task.
   Organized groups use titles, source/app labels, and project metadata only; do
   not scan every message body to build the outline.
 - **Workspace files:** the Home top bar has a direct Workspace shortcut. The
-  manager shows and copies the actual private root path, browses files, previews
-  at most 128 KiB of text, and opens a selected file through a scoped FileProvider
-  grant. Only files unreadable to Eta's UID are copied to its cache, where files
-  older than two days are pruned the next time one is opened; keep SAF export
-  available and do not require broad storage access just to open a file.
+  manager shows and copies the actual path and can switch among the current
+  conversation, project, Eta shared, Root/CHROOT, and verified original workspace
+  for an imported conversation. Browse the existing directory in place; do not
+  move external files. Preview at most 128 KiB of text and open a selected file
+  through a scoped FileProvider grant. Only files unreadable to Eta's UID are
+  copied to its cache, where files older than two days are pruned the next time
+  one is opened. Keep SAF export available and do not require broad storage
+  access just to open a file. If Root is required but unavailable, show that
+  reason instead of presenting an inaccessible directory as empty.
 - **Linux environment import:** show an estimated source size, preserve the
   existing Eta environment, and provide reversible switches between the saved
   Eta environment and the imported environment. Never overlay two rootfs trees.

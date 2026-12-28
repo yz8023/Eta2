@@ -22,12 +22,11 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
+import androidx.compose.foundation.horizontalScroll
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.ExperimentalLayoutApi
-import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.defaultMinSize
@@ -43,6 +42,7 @@ import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.BasicTextField
@@ -148,9 +148,9 @@ private val SendIconSize = 16.dp
 private val StopIconSize = 13.dp
 
 /**
- * 模式/云图/技能入口独立成可换行操作栏；附件、统计、听写与发送保持紧凑工具栏。
+ * 加号后是授权、执行、云图和 Skills 快捷区；超窄屏可横向浏览。统计、听写与发送保留在下一行。
  */
-@OptIn(ExperimentalFoundationApi::class, ExperimentalLayoutApi::class)
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 internal fun AgentChatInputBar(
     input: String,
@@ -551,52 +551,69 @@ internal fun AgentChatInputBar(
                     verticalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
                     if (!isEditingMessage) {
-                        FlowRow(
+                        Row(
                             modifier = Modifier.fillMaxWidth(),
+                            verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.spacedBy(6.dp),
-                            verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
-                            AuthorizationModeChip(
-                                mode = authorizationMode,
+                            AgentAttachmentPickerButton(
                                 glassBackdrop = glassBackdrop,
                                 inputContainerTopPx = inputContainerTopPx,
-                                onModeChange = onAuthorizationModeChange,
+                                onAttachImage = onAttachImage,
+                                onAttachFiles = onAttachFiles,
+                                onAttachFolder = onAttachFolder,
+                                onAttachFilePath = onAttachFilePath,
+                                onAttachApp = onAttachApp,
                             )
-                            AgentCollaborationModeChip(
-                                mode = collaborationMode,
-                                goalObjective = goalObjective,
-                                goalStatus = goalStatus,
-                                enabled = !isStreaming,
-                                glassBackdrop = glassBackdrop,
-                                inputContainerTopPx = inputContainerTopPx,
-                                onModeChange = onCollaborationModeChange,
-                                onEditGoal = { showGoalEditor = true },
-                                onCompleteGoal = onGoalComplete,
-                            )
-                            if (availableReasoningEfforts.isNotEmpty()) {
-                                ThinkingEffortChip(
-                                    effort = reasoningEffort,
-                                    options = availableReasoningEfforts,
+                            Row(
+                                modifier = Modifier
+                                    .weight(1f)
+                                    .horizontalScroll(rememberScrollState()),
+                                horizontalArrangement = Arrangement.spacedBy(6.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                            ) {
+                                AuthorizationModeChip(
+                                    mode = authorizationMode,
+                                    glassBackdrop = glassBackdrop,
+                                    inputContainerTopPx = inputContainerTopPx,
+                                    onModeChange = onAuthorizationModeChange,
+                                )
+                                AgentCollaborationModeChip(
+                                    mode = collaborationMode,
+                                    goalObjective = goalObjective,
+                                    goalStatus = goalStatus,
                                     enabled = !isStreaming,
                                     glassBackdrop = glassBackdrop,
                                     inputContainerTopPx = inputContainerTopPx,
-                                    onEffortChange = onReasoningEffortChange,
+                                    onModeChange = onCollaborationModeChange,
+                                    onEditGoal = { showGoalEditor = true },
+                                    onCompleteGoal = onGoalComplete,
                                 )
+                                ConversationKnowledgeGraphChip(
+                                    selectedNodeCount = selectedKnowledgeMemoryTitles.size,
+                                    enabled = true,
+                                    onClick = onOpenConversationGraph,
+                                )
+                                SkillPickerChip(
+                                    skills = availableSkills,
+                                    selectedSkillIds = selectedSkillIds,
+                                    enabled = !isStreaming,
+                                    glassBackdrop = glassBackdrop,
+                                    inputContainerTopPx = inputContainerTopPx,
+                                    onApply = onApplySkillSelection,
+                                    onOpenSkills = onOpenSkills,
+                                )
+                                if (availableReasoningEfforts.isNotEmpty()) {
+                                    ThinkingEffortChip(
+                                        effort = reasoningEffort,
+                                        options = availableReasoningEfforts,
+                                        enabled = !isStreaming,
+                                        glassBackdrop = glassBackdrop,
+                                        inputContainerTopPx = inputContainerTopPx,
+                                        onEffortChange = onReasoningEffortChange,
+                                    )
+                                }
                             }
-                            ConversationKnowledgeGraphChip(
-                                selectedNodeCount = selectedKnowledgeMemoryTitles.size,
-                                enabled = true,
-                                onClick = onOpenConversationGraph,
-                            )
-                            SkillPickerChip(
-                                skills = availableSkills,
-                                selectedSkillIds = selectedSkillIds,
-                                enabled = !isStreaming,
-                                glassBackdrop = glassBackdrop,
-                                inputContainerTopPx = inputContainerTopPx,
-                                onApply = onApplySkillSelection,
-                                onOpenSkills = onOpenSkills,
-                            )
                         }
                     }
 
@@ -617,16 +634,6 @@ internal fun AgentChatInputBar(
                                     tint = MiuixTheme.colorScheme.onSurface,
                                 )
                             }
-                        } else {
-                            AgentAttachmentPickerButton(
-                                glassBackdrop = glassBackdrop,
-                                inputContainerTopPx = inputContainerTopPx,
-                                onAttachImage = onAttachImage,
-                                onAttachFiles = onAttachFiles,
-                                onAttachFolder = onAttachFolder,
-                                onAttachFilePath = onAttachFilePath,
-                                onAttachApp = onAttachApp,
-                            )
                         }
                         Spacer(modifier = Modifier.weight(1f))
 

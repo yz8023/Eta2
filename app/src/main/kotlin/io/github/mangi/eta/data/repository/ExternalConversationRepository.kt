@@ -7,8 +7,10 @@ import com.github.luben.zstd.ZstdInputStream
 import io.github.mangi.eta.agent.device.BoundedRootCommandExecutor
 import io.github.mangi.eta.agent.device.ExternalDataPaths
 import io.github.mangi.eta.agent.device.RootAccess
+import io.github.mangi.eta.agent.terminal.TerminalRuntime
 import io.github.mangi.eta.core.AndroidAgentLogger
 import io.github.mangi.eta.data.db.EtaDatabase
+import io.github.mangi.eta.data.model.ProjectWorkingDirKind
 import java.io.File
 import java.security.MessageDigest
 import java.util.concurrent.ConcurrentHashMap
@@ -53,6 +55,16 @@ internal data class ExternalMessageRow(
     val role: String,
     val content: String,
     val toolName: String? = null,
+)
+
+internal data class ImportedConversationOrigin(
+    val sourceId: String,
+    val sourceLabel: String,
+    val packageName: String,
+    val kind: ExternalHistoryKind,
+    val databasePath: String,
+    val externalConversationId: String,
+    val workspacePath: String?,
 )
 
 private data class DshSessionLog(
@@ -144,6 +156,7 @@ internal object ExternalConversationRepository {
     private const val DSH_SESSION_CACHE_TTL_MS = 5 * 60 * 1000L
     private const val DSH_MESSAGE_CACHE_TTL_MS = 60 * 1000L
     private const val DSH_SESSION_CACHE_VERSION = 1
+    private const val IMPORTED_ORIGIN_PREFIX = "origin_"
     private const val MAX_CONVERSATIONS = 500
     private const val MAX_MESSAGES = 500
     private const val MAX_TEXT_CHUNKS = 2_000
@@ -512,6 +525,344 @@ internal object ExternalConversationRepository {
         messages
     }
 
+    /**
+     * Resolve only a per-conversation working directory the source app actually recorded.
+     * No transcript is moved or copied into Eta. DSH stores its authoritative cwd in the
+     * first session header; Eta-derived apps use their known conversation workspace layout.
+     */
+    suspend fun workspacePath(
+        context: Context,
+        source: ExternalHistorySource,
+        conversationId: String,
+        projectId: String? = null,
+    ): String? = withContext(Dispatchers.IO) {
+        RootAccess.awaitOrRetryIfPreviouslyGranted(context)
+        if (!RootAccess.isGranted || conversationId.isBlank()) return@withContext null
+        val supportsProjectTable = source.kind in setOf(
+            ExternalHistoryKind.ETA,
+            ExternalHistoryKind.MELON_CODE,
+            ExternalHistoryKind.AICODE,
+            ExternalHistoryKind.AIVERSE,
+        )
+        val projectDirectory = projectId?.takeIf { supportsProjectTable }?.let {
+            externalProjectDirectory(context.applicationContext, source, it)
+        }
+        if (projectDirectory != null) {
+            externalProjectWorkspace(source, projectDirectory.first, projectDirectory.second)?.let {
+                return@withContext it
+            }
+        }
+        when (source.kind) {
+            ExternalHistoryKind.ETA,
+            ExternalHistoryKind.MELON_CODE,
+            ExternalHistoryKind.AICODE,
+            ExternalHistoryKind.AIVERSE -> etaDerivedConversationWorkspace(source, conversationId, projectId)
+
+            ExternalHistoryKind.DSH_GO -> dshConversationWorkspace(context, source, conversationId)
+            ExternalHistoryKind.RIKKAHUB, ExternalHistoryKind.DSH_TAVERN -> null
+        }
+    }
+
+    fun rememberImportedConversation(
+        context: Context,
+        localConversationId: String,
+        source: ExternalHistorySource,
+        externalConversationId: String,
+        workspacePath: String?,
+    ) {
+        if (localConversationId.isBlank() || externalConversationId.isBlank()) return
+        val origin = JSONObject()
+            .put("sourceId", source.id)
+            .put("sourceLabel", source.label)
+            .put("packageName", source.packageName)
+            .put("kind", source.kind.name)
+            .put("databasePath", source.databasePath)
+            .put("externalConversationId", externalConversationId)
+            .put("workspacePath", workspacePath ?: JSONObject.NULL)
+        context.applicationContext
+            .getSharedPreferences("external_history_imports", Context.MODE_PRIVATE)
+            .edit()
+            .putString("$IMPORTED_ORIGIN_PREFIX$localConversationId", origin.toString())
+            .apply()
+    }
+
+    fun importedConversationOrigin(
+        context: Context,
+        localConversationId: String,
+    ): ImportedConversationOrigin? {
+        if (localConversationId.isBlank()) return null
+        val raw = context.applicationContext
+            .getSharedPreferences("external_history_imports", Context.MODE_PRIVATE)
+            .getString("$IMPORTED_ORIGIN_PREFIX$localConversationId", null)
+            ?: return null
+        val item = runCatching { JSONObject(raw) }.getOrNull() ?: return null
+        val sourceId = item.optString("sourceId").takeIf(String::isNotBlank) ?: return null
+        val sourceLabel = item.optString("sourceLabel").takeIf(String::isNotBlank) ?: return null
+        val packageName = item.optString("packageName").takeIf(String::isNotBlank) ?: return null
+        val kind = runCatching { ExternalHistoryKind.valueOf(item.optString("kind")) }.getOrNull() ?: return null
+        val databasePath = item.optString("databasePath")
+            .takeIf(ExternalDataPaths::isExternalDataPath) ?: return null
+        val externalId = item.optString("externalConversationId").takeIf(String::isNotBlank) ?: return null
+        val workspacePath = item.optString("workspacePath")
+            .takeIf { it.isNotBlank() && it.startsWith('/') }
+        return ImportedConversationOrigin(
+            sourceId = sourceId,
+            sourceLabel = sourceLabel,
+            packageName = packageName,
+            kind = kind,
+            databasePath = databasePath,
+            externalConversationId = externalId,
+            workspacePath = workspacePath,
+        )
+    }
+
+    private fun etaDerivedConversationWorkspace(
+        source: ExternalHistorySource,
+        conversationId: String,
+        projectId: String?,
+    ): String? {
+        val dataRoot = source.databasePath.substringBeforeLast("/databases/", "")
+            .takeIf(String::isNotBlank)
+            ?: return null
+        val safeConversationId = safeWorkspaceSegment(conversationId) ?: return null
+        val safeProjectId = projectId?.let(::safeWorkspaceSegment)
+        val candidates = buildList {
+            safeProjectId?.let { project ->
+                add("$dataRoot/files/terminal-user/workspace/projects/$project")
+                add("$dataRoot/files/terminal/workspace/projects/$project")
+            }
+            add("$dataRoot/files/terminal-user/workspace/conversations/$safeConversationId")
+            add("$dataRoot/files/terminal/workspace/conversations/$safeConversationId")
+            add("$dataRoot/files/workspace/conversations/$safeConversationId")
+            add("${TerminalRuntime.ROOT_WORKSPACE_PATH}/conversations/$safeConversationId")
+        }.distinct()
+        return candidates.firstNotNullOfOrNull { path ->
+            val allowedRoot = if (path.startsWith("$dataRoot/")) dataRoot else TerminalRuntime.ROOT_WORKSPACE_PATH
+            canonicalReadableDirectory(path, listOf(allowedRoot))
+        }
+    }
+
+    private suspend fun externalProjectDirectory(
+        context: Context,
+        source: ExternalHistorySource,
+        projectId: String,
+    ): Pair<String, String?>? {
+        if (!projectId.matches(Regex("[A-Za-z0-9._-]{1,128}"))) return null
+        return withSqliteDatabase(context, source) { database ->
+            val columns = tableColumns(database, "projects")
+            if ("id" !in columns) return@withSqliteDatabase null
+            val kindColumn = when {
+                "working_dir_kind" in columns -> "working_dir_kind"
+                "workingDirKind" in columns -> "workingDirKind"
+                else -> null
+            }
+            val pathColumn = when {
+                "working_dir_path" in columns -> "working_dir_path"
+                "workingDirPath" in columns -> "workingDirPath"
+                else -> null
+            }
+            if (pathColumn == null) return@withSqliteDatabase null
+            val kindExpression = kindColumn ?: "'none'"
+            database.rawQuery(
+                "SELECT $kindExpression, $pathColumn FROM projects WHERE id = ? LIMIT 1",
+                arrayOf(projectId),
+            ).use { cursor ->
+                if (!cursor.moveToFirst()) null
+                else cursor.getString(0).orEmpty() to cursor.getString(1)?.takeIf(String::isNotBlank)
+            }
+        }
+    }
+
+    private fun externalProjectWorkspace(
+        source: ExternalHistorySource,
+        rawKind: String,
+        rawPath: String?,
+    ): String? {
+        val kind = ProjectWorkingDirKind.fromWire(rawKind)
+        val raw = rawPath?.trim()?.takeIf(String::isNotBlank) ?: return null
+        val dataRoot = source.databasePath.substringBeforeLast("/databases/", "")
+            .takeIf(String::isNotBlank)
+        val workspaceRoots = buildList {
+            add(TerminalRuntime.ROOT_WORKSPACE_PATH)
+            dataRoot?.let { root ->
+                add("$root/files/terminal-user/workspace")
+                add("$root/files/terminal/workspace")
+                add("$root/files/workspace")
+            }
+        }.distinct()
+        return when (kind) {
+            ProjectWorkingDirKind.WORKSPACE -> {
+                val relative = ProjectRepository.normalizeWorkspaceRelativePath(raw) ?: return null
+                workspaceRoots.firstNotNullOfOrNull { root ->
+                    val candidate = if (relative == ".") root else "$root/$relative"
+                    canonicalReadableDirectory(candidate, listOf(root))
+                }
+            }
+
+            ProjectWorkingDirKind.ANDROID -> {
+                val safeRoots = buildList {
+                    add("/storage/emulated/0")
+                    add(TerminalRuntime.ROOT_WORKSPACE_PATH)
+                    dataRoot?.let(::add)
+                }
+                canonicalReadableDirectory(raw, safeRoots)
+            }
+
+            ProjectWorkingDirKind.LINUX -> {
+                if (raw == TerminalRuntime.LINUX_WORKSPACE_PATH ||
+                    raw.startsWith("${TerminalRuntime.LINUX_WORKSPACE_PATH}/")
+                ) {
+                    val relative = ProjectRepository.normalizeWorkspaceRelativePath(raw)
+                        ?: return null
+                    workspaceRoots.firstNotNullOfOrNull { root ->
+                        val candidate = if (relative == ".") root else "$root/$relative"
+                        canonicalReadableDirectory(candidate, listOf(root))
+                    }
+                } else {
+                    val relative = raw.removePrefix("/")
+                    if (!raw.startsWith('/') || relative.split('/').any { it == ".." || it.isBlank() }) {
+                        return null
+                    }
+                    val rootfsDirectories = dataRoot?.let(::externalRootfsDirectories).orEmpty()
+                    rootfsDirectories.firstNotNullOfOrNull { rootfs ->
+                        canonicalReadableDirectory(
+                            File(rootfs, relative).path,
+                            listOf(rootfs),
+                        )
+                    }
+                }
+            }
+
+            ProjectWorkingDirKind.NONE -> null
+        }
+    }
+
+    private fun externalRootfsDirectories(dataRoot: String): List<String> {
+        val base = shellQuote(dataRoot)
+        val command = """
+            base=$base
+            for rootfs in \
+                "${'$'}base"/files/terminal-user/proot/*/rootfs \
+                "${'$'}base"/files/terminal/proot/*/rootfs \
+                "${'$'}base"/files/terminal/*/rootfs; do
+                [ -d "${'$'}rootfs" ] || continue
+                readlink -f -- "${'$'}rootfs"
+            done
+        """.trimIndent()
+        val output = runCatching {
+            BoundedRootCommandExecutor(AndroidAgentLogger).use { executor ->
+                val result = executor.execute(
+                    command = command,
+                    timeoutMillis = 5_000L,
+                    maxOutputBytes = 16 * 1024,
+                    useInitMountNamespace = true,
+                )
+                result.stdout.takeIf { result.ok }
+            }
+        }.getOrNull() ?: return emptyList()
+        return output.lineSequence()
+            .map(String::trim)
+            .filter { it.startsWith('/') }
+            .distinct()
+            .mapNotNull { canonicalReadableDirectory(it, listOf(dataRoot)) }
+            .toList()
+    }
+
+    private fun dshConversationWorkspace(
+        context: Context,
+        source: ExternalHistorySource,
+        conversationId: String,
+    ): String? {
+        val session = listDshSessionLogs(context.applicationContext, source, forceRefresh = false)
+            .firstOrNull { it.id == conversationId } ?: return null
+        val cacheFile = dshMessageCacheFile(context, source, conversationId)
+        if (!cacheFile.isFile || System.currentTimeMillis() - cacheFile.lastModified() !in 0 until DSH_MESSAGE_CACHE_TTL_MS) {
+            cacheFile.delete()
+            pruneDshMessageCache(context.applicationContext, cacheFile)
+            if (!OriginalEtaDataSync.copyRootFile(
+                    session.path,
+                    cacheFile,
+                    useInitMountNamespace = true,
+                    maxBytes = MAX_DSH_SESSION_FILE_BYTES,
+                )
+            ) {
+                return null
+            }
+            cacheFile.setLastModified(System.currentTimeMillis())
+        }
+        val cwd = runCatching {
+            val rawInput = cacheFile.inputStream()
+            val decoded = if (session.compressed) ZstdInputStream(rawInput) else rawInput
+            decoded.bufferedReader(Charsets.UTF_8).use { reader ->
+                reader.readLine()?.let { line -> JSONObject(line).optString("cwd") }
+            }
+        }.getOrNull()?.takeIf { it.startsWith('/') && it.length <= 4096 } ?: return null
+
+        val sessionsMarker = "/root/.dsh/sessions"
+        val markerIndex = source.databasePath.lastIndexOf(sessionsMarker)
+        val rootfsPath = source.databasePath.takeIf { markerIndex > 0 }
+            ?.substring(0, markerIndex)
+            ?: return null
+        val candidates = buildList {
+            if (cwd.startsWith("/storage/emulated/0/")) add(cwd)
+            val guestRelative = cwd.removePrefix("/").split('/')
+            if (guestRelative.none { it == ".." || it.isBlank() }) {
+                add(guestRelative.fold(File(rootfsPath)) { current, segment -> File(current, segment) }.path)
+            }
+        }.distinct()
+        return candidates.firstNotNullOfOrNull { path ->
+            val allowedRoots = if (path.startsWith("/storage/emulated/0/")) {
+                listOf("/storage/emulated/0")
+            } else {
+                listOf(rootfsPath, "/storage/emulated/0")
+            }
+            canonicalReadableDirectory(path, allowedRoots)
+        }
+    }
+
+    private fun canonicalReadableDirectory(
+        path: String,
+        allowedRoots: List<String>,
+    ): String? {
+        if (!path.startsWith('/') || path.length > 4096 || '\u0000' in path) return null
+        val rootLoop = allowedRoots.distinct().joinToString(" ") { shellQuote(it) }
+        val command = buildString {
+            append("target=$(readlink -f -- ").append(shellQuote(path)).append(") || exit 1; ")
+            append("[ -d \"${'$'}target\" ] && [ -r \"${'$'}target\" ] && [ -x \"${'$'}target\" ] || exit 2; ")
+            append("for root in ").append(rootLoop).append("; do ")
+            append("root=$(readlink -f -- \"${'$'}root\") || continue; ")
+            append("case \"${'$'}target\" in \"${'$'}root\"|\"${'$'}root\"/*) printf '%s\\n' \"${'$'}target\"; exit 0;; esac; ")
+            append("done; exit 3")
+        }
+        return runCatching {
+            BoundedRootCommandExecutor(AndroidAgentLogger).use { executor ->
+                val result = executor.execute(
+                    command = command,
+                    timeoutMillis = 4_000L,
+                    maxOutputBytes = 4_096,
+                    useInitMountNamespace = true,
+                )
+                result.stdout.trim().takeIf {
+                    result.ok && it.startsWith('/') && it.length <= 4096 && '\n' !in it
+                }
+            }
+        }.getOrNull()
+    }
+
+    private fun safeWorkspaceSegment(raw: String): String? {
+        val safe = raw.replace(Regex("[^A-Za-z0-9._-]"), "_").take(96)
+        return safe.takeIf(String::isNotBlank)
+    }
+
+    private fun dshMessageCacheFile(
+        context: Context,
+        source: ExternalHistorySource,
+        conversationId: String,
+    ): File = File(
+        context.applicationContext.cacheDir,
+        "external-dsh-message-${cacheToken("${source.id}\u0000${source.databasePath}\u0000$conversationId")}.jsonl",
+    )
+
     private suspend fun <T> withEtaDatabase(
         context: Context,
         source: ExternalHistorySource,
@@ -651,7 +1002,12 @@ internal object ExternalConversationRepository {
         val columns = tableColumns(database, "chat_sessions")
         if (columns.isEmpty()) return emptyList()
         val parentFilter = if ("parentId" in columns) " WHERE session.parentId IS NULL" else ""
-        val query = "SELECT session.id, session.title, session.updatedAt " +
+        val projectExpression = when {
+            "project_id" in columns -> "session.project_id"
+            "projectId" in columns -> "session.projectId"
+            else -> "NULL"
+        }
+        val query = "SELECT session.id, session.title, session.updatedAt, $projectExpression " +
             "FROM chat_sessions AS session$parentFilter " +
             "ORDER BY session.updatedAt DESC LIMIT $MAX_CONVERSATIONS"
         return database.rawQuery(query, null).use { cursor ->
@@ -664,6 +1020,7 @@ internal object ExternalConversationRepository {
                             id = id,
                             title = cursor.getString(1).orEmpty(),
                             updatedAt = cursor.getLong(2),
+                            projectId = cursor.getString(3),
                         ),
                     )
                 }

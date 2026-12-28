@@ -11,9 +11,9 @@ import top.yukonga.miuix.kmp.basic.PopupPositionProvider
 class InputPopupPositionProviderTest {
     @Test
     fun statsPopoverWidthAdaptsToTheAvailableScreenWidth() {
-        assertEquals(StatsPopoverWidthBounds(minWidthDp = 248, maxWidthDp = 304), statsPopoverWidthBounds(360))
-        assertEquals(StatsPopoverWidthBounds(minWidthDp = 248, maxWidthDp = 256), statsPopoverWidthBounds(280))
-        assertEquals(StatsPopoverWidthBounds(minWidthDp = 196, maxWidthDp = 196), statsPopoverWidthBounds(220))
+        assertEquals(StatsPopoverWidthBounds(minWidthDp = 160, maxWidthDp = 180), statsPopoverWidthBounds(360))
+        assertEquals(StatsPopoverWidthBounds(minWidthDp = 140, maxWidthDp = 140), statsPopoverWidthBounds(280))
+        assertEquals(StatsPopoverWidthBounds(minWidthDp = 110, maxWidthDp = 110), statsPopoverWidthBounds(220))
     }
 
     @Test
