@@ -47,7 +47,9 @@ jobs:
             echo "::error::Tag, package version, or Node engine metadata does not match."
             exit 1
           fi
-          if ! tar -tJf "$archive" | grep -Fxq 'scripts/rea.mjs'; then
+          # Do not use grep -q here: with pipefail it may close the pipe early,
+          # causing tar to exit on SIGPIPE even when the entry exists.
+          if ! tar -tJf "$archive" | grep -Fx 'scripts/rea.mjs' >/dev/null; then
             echo "::error::Archive is missing the REA MCP entry point."
             exit 1
           fi

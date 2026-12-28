@@ -673,4 +673,9 @@ GitHub Actions' clean runner for the authoritative build and verification.
   without reporting an error, so it was interrupted before tests ran. This is
   recorded as incomplete, not passed or failed; the tagged Actions run must
   provide the final lint, unit-test, signed APK and ZIP evidence.
+- First REA runtime workflow run [52216456178](https://github.com/yz8023/Eta2/actions/runs/52216456178)
+  failed before publishing assets: `grep -q` closed the `tar` listing pipe early,
+  and `pipefail` treated the resulting SIGPIPE as a missing entry. The archive
+  does contain `scripts/rea.mjs`; the check now consumes the full listing before
+  returning. No REA Release was created by the failed run.
 
