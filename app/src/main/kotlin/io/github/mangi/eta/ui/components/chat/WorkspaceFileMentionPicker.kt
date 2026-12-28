@@ -65,9 +65,9 @@ internal fun WorkspaceFileMentionPicker(
 ) {
     val context = LocalContext.current
     val text = textFieldState.text.toString()
-    val selection = textFieldState.selection
-    val mention = remember(text, selection.start, selection.end) {
-        if (selection.collapsed) findWorkspaceMention(text, selection.start) else null
+    val fieldSelection = textFieldState.selection
+    val mention = remember(text, fieldSelection.start, fieldSelection.end) {
+        if (fieldSelection.collapsed) findWorkspaceMention(text, fieldSelection.start) else null
     }
     var index by remember(conversationId, activeProjectId) {
         mutableStateOf<WorkspaceMentionIndex?>(null)

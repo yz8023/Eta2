@@ -898,6 +898,10 @@ GitHub Actions' clean runner for the authoritative build and verification.
   three wiring/API mistakes: conversation/project IDs were not forwarded to
   `AgentChatBottomBar`, the picker imported `TextFieldState` from the old UI
   package, and the NIO walk omitted its `FileVisitOption` set. It also found an
-  `ensureActive()` call outside a coroutine receiver. These are being corrected
-  in the follow-up commit; the preflight did not publish a Release.
+  `ensureActive()` call outside a coroutine receiver. The second preflight
+  [52354011284](https://github.com/yz8023/Eta2/actions/runs/52354011284)
+  found two remaining wiring issues: conversation/project IDs also had to pass
+  through `AgentChatScaffold`, and the picker had shadowed the editable buffer's
+  `selection` property with a local immutable value. Both have been fixed in the
+  next changes. Neither preflight published a Release.
 

@@ -471,6 +471,8 @@ internal fun AgentChatBody(
                 topInset = topInset,
                 emptyContent = emptyContent,
                 inputPlaceholderOverride = inputPlaceholderOverride,
+                conversationId = conversationId,
+                activeProjectId = activeProjectId,
                 modifier = Modifier.weight(1f),
             )
             if (isCompanionSupported && browserSession != null) {
@@ -592,6 +594,8 @@ private fun AgentChatScaffold(
     topInset: Dp,
     emptyContent: (@Composable (Modifier) -> Unit)? = null,
     inputPlaceholderOverride: String? = null,
+    conversationId: String? = null,
+    activeProjectId: String? = null,
     modifier: Modifier = Modifier,
 ) {
     val chatBackdrop = rememberGlassBackdrop()
