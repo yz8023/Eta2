@@ -1,5 +1,6 @@
 ---
 name: static-symbolic-execution
+display-name: 静态符号执行分析
 description: 静态符号执行方法论（供安全研究/自有应用）。当需要求解混淆过的指令序列、自动推导某输入约束、还原被 OLLVM/VMP 打乱的逻辑时，用 Angr / Miasm / Triton 做符号执行。涵盖三种引擎选型、符号执行基本流程、约束求解、处理路径爆炸。
 ---
 

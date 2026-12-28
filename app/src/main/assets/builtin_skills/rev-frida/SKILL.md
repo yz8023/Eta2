@@ -1,5 +1,6 @@
 ---
 name: rev-frida
+display-name: Frida 动态分析
 description: Generate Frida hook scripts using modern Frida API. Activate when the user wants to write Frida scripts, hook functions at runtime, trace calls or arguments or return values, intercept native or ObjC or Java methods, dump memory or exports, or handle native module load timing for Android and other targets.
 ---
 

@@ -1,5 +1,6 @@
 ---
 name: rev-unicorn-debug
+display-name: Unicorn 模拟执行
 description: Debug and emulate specific code fragments or functions using the Unicorn engine. Activate when the user wants to emulate a function with Unicorn, trace binary execution without running the full program, decrypt or decode data by emulating the algorithm, or bypass environment dependencies (JNI, syscalls, libc) during emulation.
 ---
 

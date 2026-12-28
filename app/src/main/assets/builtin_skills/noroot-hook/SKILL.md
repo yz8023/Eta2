@@ -1,5 +1,6 @@
 ---
 name: noroot-hook
+display-name: 免 Root Hook 分析
 description: 免 Root Hook 注入专项（供安全研究/自有应用分析）。当设备没 Root 又想动态 hook、修改应用行为时使用——LSPatch 把 Xposed 模块寄生进目标 APK、SimpleHook/太极免root、Frida Gadget 内嵌。适合无 root 环境的动态分析。
 ---
 

@@ -1,5 +1,6 @@
 ---
 name: ad-removal
+display-name: 广告移除模块
 description: 安卓 App 去广告 / 去开屏弹窗净化专项（供自有设备净化使用）。当需要去除应用内的开屏广告、插屏广告、Banner、信息流广告、更新弹窗、强制弹窗时使用。配合 jadx 定位、MT 管理器/apktool 改 smali、frida 动态验证。
 ---
 

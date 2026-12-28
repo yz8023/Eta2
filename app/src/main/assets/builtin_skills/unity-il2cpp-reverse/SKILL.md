@@ -1,5 +1,6 @@
 ---
 name: unity-il2cpp-reverse
+display-name: Unity IL2CPP 逆向分析
 description: Unity 游戏逆向专项（IL2CPP / Mono）。当分析 Unity 引擎打包的安卓游戏 App（识别标志：assets/bin/Data/、libil2cpp.so、libunity.so、global-metadata.dat）需要还原 C# 逻辑、导出符号、改数值时使用。
 ---
 

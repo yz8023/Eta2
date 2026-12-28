@@ -67,7 +67,9 @@ reset, clean, or overwrite work that is not part of the current task.
 - **Skill selection:** the selection control stays available even when no skills
   are currently enabled. Selection must flow through Home → ChatBody → Scaffold →
   BottomBar → InputBar, remain a visible marker (never draft text), and only inject
-  selected skills into the current run.
+  selected skills into the current run. A Skill may provide a localized
+  `display-name` for UI labels; this must never replace its stable `name`/ID,
+  trigger description, or runtime selection key.
 - **Plan and Goal modes:** Plan mode exposes an allowlisted read-only tool set at
   request construction and runtime execution. Goal mode stores its objective,
   checkpoint, and status on the conversation row; it remains separate from
@@ -95,6 +97,11 @@ reset, clean, or overwrite work that is not part of the current task.
   targets. Keep attachment, context statistics, dictation, and send in a separate
   utility row. Statistics popovers adapt to screen width, cap their height, and
   scroll without losing the existing exact/K/M toggle or compact-context action.
+  The statistics dashboard keeps request counts distinct from token counts,
+  reports the selected time bucket, and renders input/output with a visible legend.
+- **MCP exposure choices:** Direct, Search, and Auto are one equal-width radio
+  group with a shared surface and selected-state outline; avoid independent gray
+  Card backgrounds or content-dependent option heights.
 - **Generated app modules:** the one-click slimming workflow targets an installed
   app through an isolated conversation and attached APK reference. Generated
   LSPosed modules use `io.github.libxposed:api:102.0.0` and default to a

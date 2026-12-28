@@ -40,6 +40,7 @@ import io.github.mangi.eta.ui.model.AgentSkillsUiState
 import io.github.mangi.eta.ui.model.ExternalSkillAppUi
 import io.github.mangi.eta.ui.model.SkillItemUi
 import io.github.mangi.eta.ui.model.canDeleteUserSkill
+import io.github.mangi.eta.ui.model.displayTitle
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.Card
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
@@ -122,7 +123,7 @@ fun AgentSkillsScreen(
                 backdrop = overlayBackdrop,
                 title = stringResource(R.string.ui_delete_user_skills_f319a9),
                 summary = activeDeleteSkill?.let { skill ->
-                    stringResource(R.string.skills_delete_summary, skill.name)
+                    stringResource(R.string.skills_delete_summary, skill.displayTitle)
                 },
                 onDismissRequest = { deleteTarget = null },
                 onDismissFinished = { if (deleteTarget == null) retainedDeleteTarget = null },
@@ -424,7 +425,7 @@ fun AgentSkillsScreen(
                     removed.forEach { skill ->
                         key(skill.id) {
                             BasicComponent(
-                                title = skill.name,
+                                title = skill.displayTitle,
                                 summary = stringResource(R.string.ui_click_to_reinstall_dc60de),
                                 enabled = !operationPending,
                                 onClick = {

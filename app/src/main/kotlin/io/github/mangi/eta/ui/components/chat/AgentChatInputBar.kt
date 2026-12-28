@@ -135,6 +135,7 @@ import io.github.mangi.eta.ui.components.LocalChatImagePreviewer
 import io.github.mangi.eta.ui.components.LocalRoleplayChat
 import io.github.mangi.eta.ui.components.StatusError
 import io.github.mangi.eta.ui.model.SkillItemUi
+import io.github.mangi.eta.ui.model.displayTitle
 import io.github.mangi.eta.ui.components.TopLayer
 import io.github.mangi.eta.ui.components.color
 import io.github.mangi.eta.ui.components.currentGlassOverlayBackdrop
@@ -924,7 +925,8 @@ private fun SkillPickerChip(
                         selectableSkills
                     } else {
                         selectableSkills.filter { skill ->
-                            skill.name.lowercase().contains(normalized) ||
+                            skill.displayTitle.lowercase().contains(normalized) ||
+                                skill.name.lowercase().contains(normalized) ||
                                 skill.id.lowercase().contains(normalized)
                         }
                     }
@@ -959,7 +961,7 @@ private fun SkillPickerChip(
                 filteredSkills.forEach { skill ->
                     val isSelected = skill.id in pendingSkillIds
                     GlassPopupItem(
-                        text = skill.name,
+                        text = skill.displayTitle,
                         selected = isSelected,
                         onClick = {
                             // 多选：点击只切换高亮，不关闭弹层。
@@ -1060,7 +1062,7 @@ private fun SelectedSkillsStrip(
     modifier: Modifier = Modifier,
 ) {
     val colors = MiuixTheme.colorScheme
-    val namesById = remember(skills) { skills.associate { it.id to it.name } }
+    val namesById = remember(skills) { skills.associate { it.id to it.displayTitle } }
     Column(modifier = modifier.fillMaxWidth()) {
         Row(
             modifier = Modifier.fillMaxWidth(),

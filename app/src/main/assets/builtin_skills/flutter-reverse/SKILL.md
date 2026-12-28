@@ -1,5 +1,6 @@
 ---
 name: flutter-reverse
+display-name: Flutter 逆向分析
 description: Flutter 应用逆向专项。当分析 Flutter 引擎打包的安卓 App（识别标志：libflutter.so、libapp.so、assets/flutter_assets/、kernel_blob.bin）需要分析 Dart 逻辑、抓包（Flutter 不走系统代理）时使用。
 ---
 

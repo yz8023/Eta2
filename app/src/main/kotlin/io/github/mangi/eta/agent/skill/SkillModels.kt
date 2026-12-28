@@ -22,6 +22,8 @@ data class SkillIndexEntry(
     val source: String = "user",
     val installed: Boolean = true,
     val readable: Boolean = true,
+    /** 仅用于列表和选择器展示；技能 ID 与执行名称保持原样。 */
+    val displayName: String? = null,
 )
 
 /**

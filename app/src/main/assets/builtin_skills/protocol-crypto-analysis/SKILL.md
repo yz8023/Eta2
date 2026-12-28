@@ -1,5 +1,6 @@
 ---
 name: protocol-crypto-analysis
+display-name: 安卓协议与加密分析
 description: 安卓 App 网络协议分析与加密算法识别速查（供安全研究/自有应用分析）。当需要抓包分析请求、识别加密算法(AES/DES/RSA/MD5/SHA/魔改)、定位加解密/签名函数、分析请求签名(sign)参数、还原协议、处理加密的请求体/响应时使用。
 ---
 

@@ -1,5 +1,6 @@
 ---
 name: hybrid-h5-reverse
+display-name: 混合应用逆向分析
 description: 混合应用(H5/WebView/Cordova/uni-app/React Native)逆向专项（供安全研究/自有应用分析）。当 App 主要逻辑是网页(WebView 加载 H5)、需要分析 JS 代码、调试 WebView、hook JSBridge、还原 uni-app/RN 的 JS bundle 时使用。
 ---
 

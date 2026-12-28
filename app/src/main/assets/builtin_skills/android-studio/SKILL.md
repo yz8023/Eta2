@@ -1,5 +1,6 @@
 ---
 name: Android Studio
+display-name: Android Studio 开发助手
 slug: android-studio
 version: 1.0.0
 homepage: https://clawic.com/skills/android-studio

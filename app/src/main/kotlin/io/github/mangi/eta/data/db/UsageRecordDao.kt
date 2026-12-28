@@ -12,7 +12,8 @@ internal interface UsageRecordDao {
     @Query(
         "SELECT COALESCE(SUM(prompt_tokens), 0) AS promptTokens, " +
             "COALESCE(SUM(completion_tokens), 0) AS completionTokens, " +
-            "COALESCE(SUM(cached_tokens), 0) AS cachedTokens " +
+            "COALESCE(SUM(cached_tokens), 0) AS cachedTokens, " +
+            "COUNT(*) AS requestCount " +
             "FROM usage_record WHERE created_at >= :since"
     )
     suspend fun getTotals(since: Long = 0): UsageTotalsRow
@@ -21,7 +22,8 @@ internal interface UsageRecordDao {
         "SELECT strftime(:format, created_at / 1000, 'unixepoch', 'localtime') AS bucket, " +
             "COALESCE(SUM(prompt_tokens), 0) AS promptTokens, " +
             "COALESCE(SUM(completion_tokens), 0) AS completionTokens, " +
-            "COALESCE(SUM(cached_tokens), 0) AS cachedTokens " +
+            "COALESCE(SUM(cached_tokens), 0) AS cachedTokens, " +
+            "COUNT(*) AS requestCount " +
             "FROM usage_record WHERE created_at >= :since GROUP BY bucket ORDER BY bucket"
     )
     suspend fun getTotalsByBucket(format: String, since: Long): List<UsageBucketRow>
@@ -56,6 +58,7 @@ internal data class UsageTotalsRow(
     val promptTokens: Long = 0,
     val completionTokens: Long = 0,
     val cachedTokens: Long = 0,
+    val requestCount: Long = 0,
 )
 
 internal data class UsageBucketRow(
@@ -63,6 +66,7 @@ internal data class UsageBucketRow(
     val promptTokens: Long,
     val completionTokens: Long,
     val cachedTokens: Long,
+    val requestCount: Long = 0,
 )
 
 internal data class UsageDayCountRow(

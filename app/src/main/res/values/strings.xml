@@ -1980,6 +1980,7 @@
   <string name="stats_dow_wed">W</string>
   <string name="stats_dow_fri">F</string>
   <string name="stats_total_conversations">Conversations</string>
+  <string name="stats_overview_requests">Chat requests</string>
   <string name="stats_total_messages">Messages</string>
   <string name="stats_launch_count">App launches</string>
   <string name="stats_usage_title">Token usage</string>
@@ -1992,12 +1993,15 @@
   <string name="stats_output_tokens">Output tokens</string>
   <string name="stats_cached_tokens">Cached tokens</string>
   <string name="stats_cache_hit_rate">Cache hit rate</string>
+  <string name="stats_api_requests">Model requests</string>
+  <string name="stats_avg_tokens_per_request">Avg tokens per request</string>
   <string name="stats_usage_daily">Daily usage</string>
   <string name="stats_usage_monthly">Monthly usage</string>
   <string name="stats_usage_period_total">Period total</string>
   <string name="stats_readout_input">Input</string>
   <string name="stats_readout_cached">Cached</string>
   <string name="stats_readout_output">Output</string>
+  <string name="stats_readout_requests">Requests</string>
   <string name="stats_by_model">By model</string>
   <string name="stats_by_source">By source</string>
   <string name="stats_other">Other</string>

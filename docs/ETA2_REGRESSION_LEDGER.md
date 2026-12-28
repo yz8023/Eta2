@@ -498,3 +498,40 @@ GitHub Actions' clean runner for the authoritative build and verification.
   hash matches the standalone APK and `SHA256SUMS.txt`; the Actions signature
   verification succeeded.
 
+## v4.1.25 Skills localization, MCP options, and statistics checklist
+
+### Findings
+
+- Skills already retained arbitrary YAML frontmatter, but the index/UI exposed
+  only the execution name. A separate `display-name` field can be read without
+  changing Skill IDs, trigger descriptions, or runtime behavior.
+- The MCP exposure options were three weighted Cards with independent default
+  gray fills. Unequal summary wrapping also made their measured heights differ.
+- Statistics showed conversations/messages/launches, token totals, a single
+  combined trend bar, and rankings, but did not report API request counts or
+  average tokens/request.
+- DSH Design Studio v2.12.3 is a DSH-host plugin package: it declares DSH
+  client UI slot injection and a `@deepseek-ai/dsh-tools` peer, and its server
+  module injects into DSH's `webServer`. Eta is a native Android app and does
+  not implement that host API. A download/install button inside Eta would not
+  make the plugin runnable, so no misleading installer entry was added.
+
+### Remediation
+
+- [x] Add optimized, distinct built-in `repo-review` and `project-evolve`
+  Skills with compact workflows and on-demand platform/reference templates.
+- [x] Add Chinese `display-name` frontmatter and manifest fallbacks for all 50
+  built-in Skills. Show that title in management, chat selection, marked
+  Skills, search results, and description dialogs; keep stable IDs and runtime
+  names unchanged.
+- [x] Restyle MCP exposure options as equal-width, equal-minimum-height radio
+  cards with a transparent unselected state and clear selected outline.
+- [x] Add model-request counts to usage totals and time buckets; show average
+  tokens/request, balance overview metrics into a 2×2 grid, and chart input and
+  output as separate stacked segments with request-count readouts.
+- [x] Review DSH Design Studio's package and host APIs; record why it cannot be
+  installed as an Eta plugin.
+- [ ] Confirm lint/unit tests, signed Release build, tag validation, and formal
+  publication through GitHub Actions.
+- [ ] Verify Release APK/ZIP signatures, hashes, and embedded APK match.
+

@@ -1,5 +1,6 @@
 ---
 name: reverse-patch-techniques
+display-name: 逆向补丁与修改方法
 description: 安卓逆向常见 patch 与绕过手法速查（供安全研究/自有应用分析使用）。当需要去除校验、修改函数返回值、nop 跳转、frida hook、脱壳、绕过抓包证书校验（SSL Pinning）、绕过 root/模拟器检测时使用。配合 SOMCP（改 so 汇编）、MT 管理器（改 smali/APK）使用。
 ---
 

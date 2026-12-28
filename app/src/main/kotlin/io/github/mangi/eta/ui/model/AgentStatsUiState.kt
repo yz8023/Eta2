@@ -24,6 +24,7 @@ internal data class UsagePointUi(
     val promptTokens: Long,
     val completionTokens: Long,
     val cachedTokens: Long,
+    val requestCount: Long = 0,
 ) {
     val totalTokens: Long get() = promptTokens + completionTokens
 }
@@ -54,6 +55,7 @@ internal data class UsageStatsUi(
     val byMonth: Boolean,
     val models: List<ModelUsageUi>,
     val sources: List<SourceUsageUi>,
+    val requestCount: Long = 0,
 )
 
 @Immutable

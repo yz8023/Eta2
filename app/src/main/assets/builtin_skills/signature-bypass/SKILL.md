@@ -1,5 +1,6 @@
 ---
 name: signature-bypass
+display-name: APK 签名校验分析
 description: 绕过 APK 签名校验 / 防二次打包检测专项（供安全研究/自有应用分析）。当重打包后 App 闪退、提示"签名不一致/请到官方渠道下载/校验失败"，需要过签名校验（getPackageInfo/signatures 比对）、过完整性校验时使用。
 ---
 

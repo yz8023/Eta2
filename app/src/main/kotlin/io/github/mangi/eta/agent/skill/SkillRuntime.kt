@@ -34,6 +34,7 @@ internal fun isSafeBuiltinSkillInstallation(targetDir: File): Boolean {
 private data class BuiltinSkillAsset(
     val id: String = "",
     val name: String = "",
+    val displayName: String = "",
     val description: String = "",
     val assetPath: String = "",
     val hasScripts: Boolean = false,
@@ -134,6 +135,7 @@ private class BuiltinSkillAssetStore(
                     BuiltinSkillAsset(
                         id = obj.optString("id"),
                         name = obj.optString("name"),
+                        displayName = obj.optString("displayName"),
                         description = obj.optString("description"),
                         assetPath = obj.optString("assetPath"),
                         hasScripts = obj.optBoolean("hasScripts"),
@@ -603,6 +605,8 @@ class SkillIndexService(
                 ?: if (builtinAsset != null) BUILTIN_SOURCE else USER_SOURCE,
             installed = true,
             readable = true,
+            displayName = frontmatter["display-name"]?.trim()?.takeIf(String::isNotEmpty)
+                ?: builtinAsset?.displayName?.trim()?.takeIf(String::isNotEmpty),
         )
     }
 
@@ -634,6 +638,7 @@ class SkillIndexService(
                 ?: if (builtinAsset != null) BUILTIN_SOURCE else USER_SOURCE,
             installed = true,
             readable = false,
+            displayName = builtinAsset?.displayName?.trim()?.takeIf(String::isNotEmpty),
         )
     }
 
@@ -656,6 +661,7 @@ class SkillIndexService(
             enabled = registryState?.enabled ?: false,
             source = BUILTIN_SOURCE,
             installed = false,
+            displayName = builtin.displayName.trim().takeIf(String::isNotEmpty),
         )
     }
 

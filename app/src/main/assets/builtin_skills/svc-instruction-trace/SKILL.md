@@ -1,5 +1,6 @@
 ---
 name: svc-instruction-trace
+display-name: SVC 系统调用追踪
 description: SVC 系统调用指令追踪与分析（供安全研究/自有应用）。当 App 用内联汇编直接发 svc 指令绕过 libc 标准库函数（导致 Frida hook libc 失效）时，用于识别 svc 指令、解析 syscall 编号、还原它在做什么系统调用。涵盖 arm64 svc 机制、syscall 号对照、追踪手段。
 ---
 

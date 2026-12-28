@@ -1,5 +1,6 @@
 ---
 name: frida-scripts
+display-name: Frida 插桩脚本
 description: Frida 动态插桩常用脚本速查（供安全研究/自有应用分析）。当需要用 frida hook 安卓应用、绕过 SSL Pinning（证书校验）、绕过 root/模拟器/调试检测、hook Java/native 函数改返回值、dump 内存/参数、跟踪加密函数调用时使用。
 ---
 

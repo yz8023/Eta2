@@ -1,5 +1,6 @@
 ---
 name: apktool
+display-name: APK 解包与重打包
 description: Android APK unpacking and resource extraction tool for reverse engineering. Use when you need to decode APK files, extract resources, examine AndroidManifest.xml, analyze smali code, or repackage modified APKs.
 ---
 

@@ -1,5 +1,6 @@
 ---
 name: android-release
+display-name: 安卓应用发布
 description: Build, sign, and prepare Android APK and AAB for release. Handles version bumping, building, zipalign (APK), and signing with JKS keystore. Outputs DecentPaste_x.x.x.apk for GitHub releases and signed AAB for Play Console.
 ---
 

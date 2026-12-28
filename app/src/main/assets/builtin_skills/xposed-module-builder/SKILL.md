@@ -1,5 +1,6 @@
 ---
 name: xposed-module-builder
+display-name: LSPosed 模块生成与适配
 description: 为选定的已安装 Android 应用生成独立的界面精简 LSPosed 模块；默认使用 libxposed API 102 与 DexKit 2.3.1 做混淆和版本适配，自动构建、检查和报告测试。用户选择应用后要求精简界面时使用。
 ---
 

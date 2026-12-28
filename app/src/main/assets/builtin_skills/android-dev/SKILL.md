@@ -1,5 +1,6 @@
 ---
 name: android-dev
+display-name: 安卓应用开发
 description: 在手机内置 Linux 容器里写代码、跑脚本、构建安卓 APK。涵盖 Java 开发模板、常用语言（Python/JS/C/Shell）速查、以及用 javadev 一条命令「编译→dex→打包→对齐→签名」出可安装 APK 的完整流程。
 ---
 

@@ -1,5 +1,6 @@
 ---
 name: ida-decompile
+display-name: IDA 反编译分析
 description: >
   使用 IDA Pro MCP 工具逆向工程 libkrkr2.so（Android kirikiroid2）。
   当用户要求检查 libkrkr2.so 如何实现某功能、将 Web 移植版的 C++ 代码与原始二进制对比、

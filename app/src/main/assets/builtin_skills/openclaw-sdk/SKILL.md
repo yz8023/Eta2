@@ -1,5 +1,6 @@
 ---
 name: openclaw-sdk
+display-name: OpenClaw SDK 开发
 description: |
   openclaw-sdk 是 Python 包 (pip install openclaw-sdk)，用于连接 OpenClaw 自主 AI Agent 框架。
   当用户提到以下任何一种情况时，必须激活此 skill：

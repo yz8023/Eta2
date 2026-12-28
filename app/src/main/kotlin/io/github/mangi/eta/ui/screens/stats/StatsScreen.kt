@@ -110,7 +110,10 @@ internal fun StatsScreen(
             )
         }
         val usage = state.usage
-        if (usage == null || usage.promptTokens + usage.completionTokens == 0L) {
+        if (
+            usage == null ||
+            (usage.promptTokens + usage.completionTokens == 0L && usage.requestCount == 0L)
+        ) {
             item(key = "stats-usage-empty") {
                 EmptyUsageCard(modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp))
             }
@@ -370,6 +373,7 @@ private fun HeatmapCell(alpha: Float, sizeDp: Int) {
 
 @Composable
 private fun StatsGrid(stats: StatsOverviewUi, modifier: Modifier = Modifier) {
+    val chatRequests = stats.requestsPerDay.values.sumOf { it.toLong() }
     Column(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -385,15 +389,25 @@ private fun StatsGrid(stats: StatsOverviewUi, modifier: Modifier = Modifier) {
             )
             StatCard(
                 modifier = Modifier.weight(1f),
+                label = stringResource(R.string.stats_overview_requests),
+                value = formatCount(chatRequests),
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            StatCard(
+                modifier = Modifier.weight(1f),
                 label = stringResource(R.string.stats_total_messages),
                 value = formatCount(stats.totalMessages.toLong()),
             )
+            StatCard(
+                modifier = Modifier.weight(1f),
+                label = stringResource(R.string.stats_launch_count),
+                value = formatCount(stats.launchCount.toLong()),
+            )
         }
-        StatCard(
-            modifier = Modifier.fillMaxWidth(),
-            label = stringResource(R.string.stats_launch_count),
-            value = formatCount(stats.launchCount.toLong()),
-        )
     }
 }
 
@@ -447,6 +461,11 @@ private fun EmptyUsageCard(modifier: Modifier = Modifier) {
 
 @Composable
 private fun UsageTotalsGrid(usage: UsageStatsUi, modifier: Modifier = Modifier) {
+    val averagePerRequest = if (usage.requestCount > 0L) {
+        (usage.promptTokens + usage.completionTokens) / usage.requestCount
+    } else {
+        null
+    }
     Column(
         modifier = modifier,
         verticalArrangement = Arrangement.spacedBy(8.dp),
@@ -464,6 +483,21 @@ private fun UsageTotalsGrid(usage: UsageStatsUi, modifier: Modifier = Modifier) 
                 modifier = Modifier.weight(1f),
                 label = stringResource(R.string.stats_output_tokens),
                 value = formatTokens(usage.completionTokens),
+            )
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            StatCard(
+                modifier = Modifier.weight(1f),
+                label = stringResource(R.string.stats_api_requests),
+                value = formatCount(usage.requestCount),
+            )
+            StatCard(
+                modifier = Modifier.weight(1f),
+                label = stringResource(R.string.stats_avg_tokens_per_request),
+                value = averagePerRequest?.let(::formatTokens) ?: "—",
             )
         }
         Row(
@@ -513,10 +547,12 @@ private fun UsageTrendCard(usage: UsageStatsUi, modifier: Modifier = Modifier) {
             UsageReadout(
                 label = selected?.date?.format(dateFormatter)
                     ?: stringResource(R.string.stats_usage_period_total),
+                requestCount = selected?.requestCount ?: usage.requestCount,
                 promptTokens = selected?.promptTokens ?: usage.promptTokens,
                 cachedTokens = selected?.cachedTokens ?: usage.cachedTokens,
                 completionTokens = selected?.completionTokens ?: usage.completionTokens,
             )
+            UsageChartLegend()
             UsageColumnChart(
                 points = usage.points,
                 byMonth = usage.byMonth,
@@ -530,33 +566,118 @@ private fun UsageTrendCard(usage: UsageStatsUi, modifier: Modifier = Modifier) {
 @Composable
 private fun UsageReadout(
     label: String,
+    requestCount: Long,
     promptTokens: Long,
     cachedTokens: Long,
     completionTokens: Long,
 ) {
-    Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-        Text(
-            text = label,
-            style = MiuixTheme.textStyles.footnote1,
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-        )
-        Text(
-            text = formatTokens(promptTokens + completionTokens),
-            style = MiuixTheme.textStyles.title1,
-        )
-        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+    val colors = MiuixTheme.colorScheme
+    Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Column(
+                modifier = Modifier.weight(1f),
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = label,
+                    style = MiuixTheme.textStyles.footnote1,
+                    color = colors.onSurfaceVariantSummary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                Text(
+                    text = formatTokens(promptTokens + completionTokens),
+                    style = MiuixTheme.textStyles.title1,
+                    color = colors.onSurface,
+                )
+            }
+            Column(
+                horizontalAlignment = Alignment.End,
+                verticalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Text(
+                    text = stringResource(R.string.stats_readout_requests),
+                    style = MiuixTheme.textStyles.footnote2,
+                    color = colors.onSurfaceVariantSummary,
+                )
+                Text(
+                    text = formatCount(requestCount),
+                    style = MiuixTheme.textStyles.body1,
+                    color = colors.onSurface,
+                )
+            }
+        }
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
             listOf(
                 R.string.stats_readout_input to promptTokens,
                 R.string.stats_readout_cached to cachedTokens,
                 R.string.stats_readout_output to completionTokens,
             ).forEach { (labelRes, tokens) ->
-                Text(
-                    text = "${stringResource(labelRes)} ${formatTokens(tokens)}",
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                )
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(2.dp),
+                ) {
+                    Text(
+                        text = stringResource(labelRes),
+                        style = MiuixTheme.textStyles.footnote2,
+                        color = colors.onSurfaceVariantSummary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = formatTokens(tokens),
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = colors.onSurface,
+                        maxLines = 1,
+                    )
+                }
             }
         }
+    }
+}
+
+@Composable
+private fun UsageChartLegend() {
+    val colors = MiuixTheme.colorScheme
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        LegendItem(
+            color = colors.primary,
+            label = stringResource(R.string.stats_readout_input),
+        )
+        LegendItem(
+            color = colors.onSurfaceVariantActions,
+            label = stringResource(R.string.stats_readout_output),
+        )
+    }
+}
+
+@Composable
+private fun LegendItem(color: androidx.compose.ui.graphics.Color, label: String) {
+    val colors = MiuixTheme.colorScheme
+    Row(
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(8.dp)
+                .clip(RoundedCornerShape(2.dp))
+                .background(color),
+        )
+        Text(
+            text = label,
+            style = MiuixTheme.textStyles.footnote2,
+            color = colors.onSurfaceVariantSummary,
+        )
     }
 }
 
@@ -621,31 +742,22 @@ private fun UsageColumnChart(
         val slot = plotWidth / points.size
         val gap = min(2.dp.toPx(), slot * 0.3f)
         val barWidth = min(24.dp.toPx(), slot - gap).coerceAtLeast(1f)
-        val radius = min(4.dp.toPx(), barWidth / 2)
         points.forEachIndexed { index, point ->
             if (point.totalTokens <= 0) return@forEachIndexed
-            val height = (point.totalTokens.toFloat() / axisMax * plotHeight).coerceAtLeast(1.dp.toPx())
+            val inputHeight = point.promptTokens.toFloat() / axisMax * plotHeight
+            val outputHeight = point.completionTokens.toFloat() / axisMax * plotHeight
             val left = plotLeft + slot * index + (slot - barWidth) / 2
-            val color = if (selectedIndex == null || selectedIndex == index) {
-                colors.primary
-            } else {
-                colors.primary.copy(alpha = 0.35f)
-            }
-            val path = Path().apply {
-                addRoundRect(
-                    RoundRect(
-                        left = left,
-                        top = plotBottom - height,
-                        right = left + barWidth,
-                        bottom = plotBottom,
-                        topLeftCornerRadius = CornerRadius(radius),
-                        topRightCornerRadius = CornerRadius(radius),
-                        bottomLeftCornerRadius = CornerRadius.Zero,
-                        bottomRightCornerRadius = CornerRadius.Zero,
-                    ),
-                )
-            }
-            drawPath(path, color)
+            val alpha = if (selectedIndex == null || selectedIndex == index) 1f else 0.32f
+            drawRect(
+                color = colors.primary.copy(alpha = alpha),
+                topLeft = Offset(left, plotBottom - inputHeight),
+                size = Size(barWidth, inputHeight),
+            )
+            drawRect(
+                color = colors.onSurfaceVariantActions.copy(alpha = alpha),
+                topLeft = Offset(left, plotBottom - inputHeight - outputHeight),
+                size = Size(barWidth, outputHeight),
+            )
         }
         xLabels.forEach { (index, label) ->
             val center = plotLeft + slot * (index + 0.5f)

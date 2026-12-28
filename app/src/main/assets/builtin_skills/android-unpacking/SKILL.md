@@ -1,5 +1,6 @@
 ---
 name: android-unpacking
+display-name: 安卓应用脱壳
 description: 安卓加固(壳)识别与脱壳手法速查（供安全研究/自有应用分析）。当遇到 APK 被加固(360加固/爱加密/梆梆/腾讯乐固/娜迦/顶像/几维等)、jadx 打开看不到真实代码、dex 是壳的 stub、需要脱壳(dump 真实 dex)时使用。
 ---
 

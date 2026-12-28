@@ -1,5 +1,6 @@
 ---
 name: smali-repack
+display-name: Smali 修改与重打包
 description: Smali 精修与重打包实战（供安全研究/自有应用分析）。当需要看懂/修改 smali 代码、改方法返回值、改常量、注入代码、然后用 apktool/MT 回编译并重签名安装时使用。配合 MT 管理器（直接改 smali）或 apktool（命令行回编）。
 ---
 

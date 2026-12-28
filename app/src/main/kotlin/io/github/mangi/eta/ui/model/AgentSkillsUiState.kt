@@ -48,7 +48,11 @@ data class SkillItemUi(
     val installed: Boolean,
     val capabilities: List<String>,
     val readable: Boolean = true,
+    val displayName: String? = null,
 )
+
+val SkillItemUi.displayTitle: String
+    get() = displayName?.trim()?.takeIf(String::isNotEmpty) ?: name
 
 internal val SkillItemUi.canDeleteUserSkill: Boolean
     get() = installed && source == "user"

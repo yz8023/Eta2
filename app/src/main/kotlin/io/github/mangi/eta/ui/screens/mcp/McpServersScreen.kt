@@ -1,6 +1,8 @@
 package io.github.mangi.eta.ui.screens.mcp
 
 import android.widget.Toast
+import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -8,7 +10,8 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.clickable
+import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.text.input.TextFieldLineLimits
@@ -25,11 +28,15 @@ import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import io.github.mangi.eta.R
@@ -65,7 +72,6 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.Card
-import top.yukonga.miuix.kmp.basic.CardDefaults
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.SmallTitle
 import top.yukonga.miuix.kmp.basic.Switch
@@ -432,45 +438,45 @@ internal fun McpServersScreen(
                     .padding(horizontal = 12.dp)
                     .padding(bottom = 12.dp),
             ) {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.padding(12.dp),
+                Row(
+                    modifier = Modifier
+                        .fillMaxWidth()
+                        .padding(8.dp),
+                    horizontalArrangement = Arrangement.spacedBy(6.dp),
                 ) {
-                    Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                        ExposureOption(
-                            title = stringResource(R.string.mcp_exposure_direct),
-                            summary = stringResource(R.string.mcp_exposure_direct_summary),
-                            selected = exposureMode == McpToolExposure.DIRECT,
-                            modifier = Modifier.weight(1f),
-                            onClick = {
-                                exposureMode = McpToolExposure.DIRECT
-                                Prefs.setMcpToolExposureMode(McpToolExposure.DIRECT)
-                            },
-                        )
-                        ExposureOption(
-                            title = stringResource(R.string.mcp_exposure_search),
-                            summary = stringResource(R.string.mcp_exposure_search_summary),
-                            selected = exposureMode == McpToolExposure.SEARCH,
-                            modifier = Modifier.weight(1f),
-                            onClick = {
-                                exposureMode = McpToolExposure.SEARCH
-                                Prefs.setMcpToolExposureMode(McpToolExposure.SEARCH)
-                            },
-                        )
-                        ExposureOption(
-                            title = stringResource(R.string.mcp_exposure_auto),
-                            summary = stringResource(
-                                R.string.mcp_exposure_auto_summary,
-                                McpToolExposure.AUTO_SEARCH_THRESHOLD,
-                            ),
-                            selected = exposureMode == McpToolExposure.AUTO,
-                            modifier = Modifier.weight(1f),
-                            onClick = {
-                                exposureMode = McpToolExposure.AUTO
-                                Prefs.setMcpToolExposureMode(McpToolExposure.AUTO)
-                            },
-                        )
-                    }
+                    ExposureOption(
+                        title = stringResource(R.string.mcp_exposure_direct),
+                        summary = stringResource(R.string.mcp_exposure_direct_summary),
+                        selected = exposureMode == McpToolExposure.DIRECT,
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            exposureMode = McpToolExposure.DIRECT
+                            Prefs.setMcpToolExposureMode(McpToolExposure.DIRECT)
+                        },
+                    )
+                    ExposureOption(
+                        title = stringResource(R.string.mcp_exposure_search),
+                        summary = stringResource(R.string.mcp_exposure_search_summary),
+                        selected = exposureMode == McpToolExposure.SEARCH,
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            exposureMode = McpToolExposure.SEARCH
+                            Prefs.setMcpToolExposureMode(McpToolExposure.SEARCH)
+                        },
+                    )
+                    ExposureOption(
+                        title = stringResource(R.string.mcp_exposure_auto),
+                        summary = stringResource(
+                            R.string.mcp_exposure_auto_summary,
+                            McpToolExposure.AUTO_SEARCH_THRESHOLD,
+                        ),
+                        selected = exposureMode == McpToolExposure.AUTO,
+                        modifier = Modifier.weight(1f),
+                        onClick = {
+                            exposureMode = McpToolExposure.AUTO
+                            Prefs.setMcpToolExposureMode(McpToolExposure.AUTO)
+                        },
+                    )
                 }
             }
         }
@@ -639,33 +645,44 @@ private fun ExposureOption(
     modifier: Modifier = Modifier,
     onClick: () -> Unit,
 ) {
-    Card(
-        modifier = modifier.clickable(onClick = onClick),
-        colors = CardDefaults.defaultColors(
-            color = if (selected) {
-                MiuixTheme.colorScheme.primary.copy(alpha = 0.14f)
-            } else {
-                MiuixTheme.colorScheme.surfaceVariant
-            },
-        ),
+    val colors = MiuixTheme.colorScheme
+    val shape = RoundedCornerShape(12.dp)
+    Column(
+        modifier = modifier
+            .heightIn(min = 88.dp)
+            .clip(shape)
+            .background(
+                color = if (selected) colors.primary.copy(alpha = 0.12f) else Color.Transparent,
+                shape = shape,
+            )
+            .border(
+                width = if (selected) 1.dp else 0.5.dp,
+                color = if (selected) colors.primary.copy(alpha = 0.50f) else colors.outline.copy(alpha = 0.55f),
+                shape = shape,
+            )
+            .selectable(
+                selected = selected,
+                role = Role.RadioButton,
+                onClick = onClick,
+            )
+            .padding(horizontal = 9.dp, vertical = 10.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        Column(modifier = Modifier.padding(10.dp)) {
-            Text(
-                text = title,
-                style = MiuixTheme.textStyles.body2,
-                fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
-                color = if (selected) {
-                    MiuixTheme.colorScheme.primary
-                } else {
-                    MiuixTheme.colorScheme.onSurface
-                },
-            )
-            Text(
-                text = summary,
-                style = MiuixTheme.textStyles.body2,
-                color = MiuixTheme.colorScheme.onSurfaceVariantActions,
-            )
-        }
+        Text(
+            text = title,
+            style = MiuixTheme.textStyles.footnote1,
+            fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+            color = if (selected) colors.primary else colors.onSurface,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
+        Text(
+            text = summary,
+            style = MiuixTheme.textStyles.footnote2,
+            color = colors.onSurfaceVariantSummary,
+            maxLines = 3,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

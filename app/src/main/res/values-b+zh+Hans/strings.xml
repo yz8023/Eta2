@@ -1959,6 +1959,7 @@
   <string name="stats_dow_wed">三</string>
   <string name="stats_dow_fri">五</string>
   <string name="stats_total_conversations">对话总数</string>
+  <string name="stats_overview_requests">对话请求</string>
   <string name="stats_total_messages">消息总数</string>
   <string name="stats_launch_count">启动次数</string>
   <string name="stats_usage_title">用量统计</string>
@@ -1971,12 +1972,15 @@
   <string name="stats_output_tokens">输出 Tokens</string>
   <string name="stats_cached_tokens">缓存 Tokens</string>
   <string name="stats_cache_hit_rate">缓存命中率</string>
+  <string name="stats_api_requests">模型请求</string>
+  <string name="stats_avg_tokens_per_request">平均每次 Tokens</string>
   <string name="stats_usage_daily">每日用量</string>
   <string name="stats_usage_monthly">每月用量</string>
   <string name="stats_usage_period_total">区间总计</string>
   <string name="stats_readout_input">输入</string>
   <string name="stats_readout_cached">缓存</string>
   <string name="stats_readout_output">输出</string>
+  <string name="stats_readout_requests">请求次数</string>
   <string name="stats_by_model">按模型</string>
   <string name="stats_by_source">按来源</string>
   <string name="stats_other">其他</string>

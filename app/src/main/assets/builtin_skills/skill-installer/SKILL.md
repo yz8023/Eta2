@@ -1,5 +1,6 @@
 ---
 name: skill-installer
+display-name: Skill 安装器
 description: 从受信任的 curated 目录或公共 GitHub 仓库发现并安装 Skills；任务需要扩展能力或调用 $skill-installer 时使用。
 ---
 

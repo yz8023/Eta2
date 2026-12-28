@@ -1,5 +1,6 @@
 ---
 name: rev-u3d-dump
+display-name: Unity IL2CPP 数据导出
 description: Dump Unity IL2CPP symbols from iOS/Android builds. Extract method names, addresses, and type info from IL2CPP binaries and global-metadata.dat, then generate IDA/Ghidra import scripts.
 ---
 

@@ -1867,6 +1867,7 @@
   <string name="stats_dow_wed">三</string>
   <string name="stats_dow_fri">五</string>
   <string name="stats_total_conversations">對話總數</string>
+  <string name="stats_overview_requests">對話請求</string>
   <string name="stats_total_messages">訊息總數</string>
   <string name="stats_launch_count">啟動次數</string>
   <string name="stats_usage_title">用量統計</string>
@@ -1879,12 +1880,15 @@
   <string name="stats_output_tokens">輸出 Tokens</string>
   <string name="stats_cached_tokens">快取 Tokens</string>
   <string name="stats_cache_hit_rate">快取命中率</string>
+  <string name="stats_api_requests">模型請求</string>
+  <string name="stats_avg_tokens_per_request">平均每次 Tokens</string>
   <string name="stats_usage_daily">每日用量</string>
   <string name="stats_usage_monthly">每月用量</string>
   <string name="stats_usage_period_total">區間總計</string>
   <string name="stats_readout_input">輸入</string>
   <string name="stats_readout_cached">快取</string>
   <string name="stats_readout_output">輸出</string>
+  <string name="stats_readout_requests">請求次數</string>
   <string name="stats_by_model">按模型</string>
   <string name="stats_by_source">按來源</string>
   <string name="stats_other">其他</string>

@@ -8,7 +8,8 @@
       "hasScripts": false,
       "hasReferences": false,
       "hasAssets": false,
-      "hasEvals": false
+      "hasEvals": false,
+      "displayName": "Skill 创建器"
     },
     {
       "id": "skill-installer",
@@ -18,7 +19,8 @@
       "hasScripts": false,
       "hasReferences": false,
       "hasAssets": false,
-      "hasEvals": false
+      "hasEvals": false,
+      "displayName": "Skill 安装器"
     },
     {
       "id": "ad-removal",
@@ -28,7 +30,8 @@
       "hasScripts": false,
       "hasReferences": false,
       "hasAssets": false,
-      "hasEvals": false
+      "hasEvals": false,
+      "displayName": "广告移除模块"
     },
     {
       "id": "ai-reverse-workflow",
@@ -38,7 +41,8 @@
       "hasScripts": false,
       "hasReferences": false,
       "hasAssets": false,
-      "hasEvals": false
+      "hasEvals": false,
+      "displayName": "安卓逆向分析工作流"
     },
     {
       "id": "android-studio",
@@ -48,7 +52,8 @@
       "hasScripts": false,
       "hasReferences": false,
       "hasAssets": false,
-      "hasEvals": false
+      "hasEvals": false,
+      "displayName": "Android Studio 开发助手"
     },
     {
       "id": "android-dev",
@@ -58,7 +63,8 @@
       "hasScripts": false,
       "hasReferences": true,
       "hasAssets": false,
-      "hasEvals": false
+      "hasEvals": false,
+      "displayName": "安卓应用开发"
     },
     {
       "id": "android-emulator-skill",
@@ -68,7 +74,8 @@
       "hasScripts": true,
       "hasReferences": false,
       "hasAssets": false,
-      "hasEvals": false
+      "hasEvals": false,
+      "displayName": "安卓模拟器测试"
     },
     {
       "id": "android-gradle-logic",
@@ -78,7 +85,8 @@
       "hasScripts": false,
       "hasReferences": false,
       "hasAssets": false,
-      "hasEvals": false
+      "hasEvals": false,
+      "displayName": "Android Gradle 构建逻辑"
     },
     {
       "id": "android-pentest",
@@ -88,7 +96,8 @@
       "hasScripts": false,
       "hasReferences": true,
       "hasAssets": false,
-      "hasEvals": false
+      "hasEvals": false,
+      "displayName": "安卓安全测试"
     },
     {
       "id": "android-release",
@@ -98,7 +107,8 @@
       "hasScripts": false,
       "hasReferences": false,
       "hasAssets": false,
-      "hasEvals": false
+      "hasEvals": false,
+      "displayName": "安卓应用发布"
     },
     {
       "id": "android-reverse-engineering",
@@ -108,7 +118,8 @@
       "hasScripts": true,
       "hasReferences": true,
       "hasAssets": false,
-      "hasEvals": false
+      "hasEvals": false,
+      "displayName": "安卓应用逆向分析"
     },
     {
       "id": "android-unpacking",
@@ -118,7 +129,8 @@
       "hasScripts": false,
       "hasReferences": false,
       "hasAssets": false,
-      "hasEvals": false
+      "hasEvals": false,
+      "displayName": "安卓应用脱壳"
     },
     {
       "id": "apk-clues-extract",
@@ -128,7 +140,8 @@
       "hasScripts": true,
       "hasReferences": false,
       "hasAssets": false,
-      "hasEvals": false
+      "hasEvals": false,
+      "displayName": "APK 特征提取"
     },
     {
       "id": "apktool",
@@ -138,7 +151,8 @@
       "hasScripts": false,
       "hasReferences": false,
       "hasAssets": false,
-      "hasEvals": false
+      "hasEvals": false,
+      "displayName": "APK 解包与重打包"
     },
     {
       "id": "deobfuscation-ollvm",
@@ -148,7 +162,8 @@
       "hasScripts": false,
       "hasReferences": false,
       "hasAssets": false,
-      "hasEvals": false
+      "hasEvals": false,
+      "displayName": "OLLVM 反混淆"
     },
     {
       "id": "devirtualization-vmp",
@@ -158,7 +173,8 @@
       "hasScripts": false,
       "hasReferences": false,
       "hasAssets": false,
-      "hasEvals": false
+      "hasEvals": false,
+      "displayName": "VMP 去虚拟化分析"
     },
     {
       "id": "flutter",
@@ -168,7 +184,8 @@
       "hasScripts": false,
       "hasReferences": false,
       "hasAssets": false,
-      "hasEvals": false
+      "hasEvals": false,
+      "displayName": "Flutter 开发"
     },
     {
       "id": "flutter-dev-inphone",
@@ -178,7 +195,8 @@
       "hasScripts": false,
       "hasReferences": true,
       "hasAssets": false,
-      "hasEvals": false
+      "hasEvals": false,
+      "displayName": "手机端 Flutter 开发"
     },
     {
       "id": "flutter-reverse",
@@ -188,7 +206,8 @@
       "hasScripts": false,
       "hasReferences": false,
       "hasAssets": false,
-      "hasEvals": false
+      "hasEvals": false,
+      "displayName": "Flutter 逆向分析"
     },
     {
       "id": "frida-scripts",
@@ -198,7 +217,8 @@
       "hasScripts": false,
       "hasReferences": false,
       "hasAssets": false,
-      "hasEvals": false
+      "hasEvals": false,
+      "displayName": "Frida 插桩脚本"
     },
     {
       "id": "hybrid-h5-reverse",
@@ -208,7 +228,8 @@
       "hasScripts": false,
       "hasReferences": false,
       "hasAssets": false,
-      "hasEvals": false
+      "hasEvals": false,
+      "displayName": "混合应用逆向分析"
     },
     {
       "id": "ida-decompile",
@@ -218,7 +239,8 @@
       "hasScripts": false,
       "hasReferences": false,
       "hasAssets": false,
-      "hasEvals": false
+      "hasEvals": false,
+      "displayName": "IDA 反编译分析"
     },
     {
       "id": "ida-skill",
@@ -228,7 +250,8 @@
       "hasScripts": false,
       "hasReferences": false,
       "hasAssets": false,
-      "hasEvals": false
+      "hasEvals": false,
+      "displayName": "IDA Pro 逆向分析"
     },
     {
       "id": "jadx",
@@ -238,7 +261,8 @@
       "hasScripts": false,
       "hasReferences": false,
       "hasAssets": false,
-      "hasEvals": false
+      "hasEvals": false,
+      "displayName": "JADX 反编译分析"
     },
     {
       "id": "kernel-system-hook",
@@ -248,7 +272,8 @@
       "hasScripts": false,
       "hasReferences": false,
       "hasAssets": false,
-      "hasEvals": false
+      "hasEvals": false,
+      "displayName": "内核与系统服务 Hook"
     },
     {
       "id": "memory-integrity-bypass",
@@ -258,7 +283,8 @@
       "hasScripts": false,
       "hasReferences": false,
       "hasAssets": false,
-      "hasEvals": false
+      "hasEvals": false,
+      "displayName": "内存完整性分析"
     },
     {
       "id": "mt-mcp-apk-analyzer",
@@ -268,7 +294,8 @@
       "hasScripts": false,
       "hasReferences": false,
       "hasAssets": false,
-      "hasEvals": false
+      "hasEvals": false,
+      "displayName": "MT 管理器 APK 分析"
     },
     {
       "id": "noroot-hook",
@@ -278,7 +305,8 @@
       "hasScripts": false,
       "hasReferences": false,
       "hasAssets": false,
-      "hasEvals": false
+      "hasEvals": false,
+      "displayName": "免 Root Hook 分析"
     },
     {
       "id": "openclaw-sdk",
@@ -288,7 +316,8 @@
       "hasScripts": false,
       "hasReferences": true,
       "hasAssets": false,
-      "hasEvals": false
+      "hasEvals": false,
+      "displayName": "OpenClaw SDK 开发"
     },
     {
       "id": "packer-identification",
@@ -298,7 +327,8 @@
       "hasScripts": false,
       "hasReferences": false,
       "hasAssets": false,
-      "hasEvals": false
+      "hasEvals": false,
+      "displayName": "APK 加固识别"
     },
     {
       "id": "performing-dynamic-analysis-of-android-app",
@@ -308,7 +338,8 @@
       "hasScripts": true,
       "hasReferences": true,
       "hasAssets": true,
-      "hasEvals": false
+      "hasEvals": false,
+      "displayName": "安卓动态分析"
     },
     {
       "id": "protocol-crypto-analysis",
@@ -318,7 +349,8 @@
       "hasScripts": false,
       "hasReferences": false,
       "hasAssets": false,
-      "hasEvals": false
+      "hasEvals": false,
+      "displayName": "安卓协议与加密分析"
     },
     {
       "id": "rev-dex-dumper",
@@ -328,7 +360,8 @@
       "hasScripts": false,
       "hasReferences": false,
       "hasAssets": false,
-      "hasEvals": false
+      "hasEvals": false,
+      "displayName": "运行时 DEX 导出"
     },
     {
       "id": "rev-frida",
@@ -338,7 +371,8 @@
       "hasScripts": false,
       "hasReferences": false,
       "hasAssets": false,
-      "hasEvals": false
+      "hasEvals": false,
+      "displayName": "Frida 动态分析"
     },
     {
       "id": "rev-idapython",
@@ -348,7 +382,8 @@
       "hasScripts": false,
       "hasReferences": false,
       "hasAssets": false,
-      "hasEvals": false
+      "hasEvals": false,
+      "displayName": "IDA Python 自动化"
     },
     {
       "id": "rev-ios-dump",
@@ -358,7 +393,8 @@
       "hasScripts": false,
       "hasReferences": false,
       "hasAssets": false,
-      "hasEvals": false
+      "hasEvals": false,
+      "displayName": "iOS 应用导出分析"
     },
     {
       "id": "rev-struct",
@@ -368,7 +404,8 @@
       "hasScripts": false,
       "hasReferences": false,
       "hasAssets": false,
-      "hasEvals": false
+      "hasEvals": false,
+      "displayName": "二进制数据结构恢复"
     },
     {
       "id": "rev-symbol",
@@ -378,7 +415,8 @@
       "hasScripts": false,
       "hasReferences": false,
       "hasAssets": false,
-      "hasEvals": false
+      "hasEvals": false,
+      "displayName": "二进制符号恢复"
     },
     {
       "id": "rev-u3d-dump",
@@ -388,7 +426,8 @@
       "hasScripts": false,
       "hasReferences": false,
       "hasAssets": false,
-      "hasEvals": false
+      "hasEvals": false,
+      "displayName": "Unity IL2CPP 数据导出"
     },
     {
       "id": "rev-unicorn-debug",
@@ -398,7 +437,8 @@
       "hasScripts": false,
       "hasReferences": false,
       "hasAssets": false,
-      "hasEvals": false
+      "hasEvals": false,
+      "displayName": "Unicorn 模拟执行"
     },
     {
       "id": "reverse-patch-techniques",
@@ -408,7 +448,8 @@
       "hasScripts": false,
       "hasReferences": false,
       "hasAssets": false,
-      "hasEvals": false
+      "hasEvals": false,
+      "displayName": "逆向补丁与修改方法"
     },
     {
       "id": "signature-bypass",
@@ -418,7 +459,8 @@
       "hasScripts": false,
       "hasReferences": false,
       "hasAssets": false,
-      "hasEvals": false
+      "hasEvals": false,
+      "displayName": "APK 签名校验分析"
     },
     {
       "id": "smali-repack",
@@ -428,7 +470,8 @@
       "hasScripts": false,
       "hasReferences": false,
       "hasAssets": false,
-      "hasEvals": false
+      "hasEvals": false,
+      "displayName": "Smali 修改与重打包"
     },
     {
       "id": "smart-patch-ida-pro",
@@ -438,7 +481,8 @@
       "hasScripts": false,
       "hasReferences": false,
       "hasAssets": false,
-      "hasEvals": false
+      "hasEvals": false,
+      "displayName": "IDA Pro 二进制补丁"
     },
     {
       "id": "static-symbolic-execution",
@@ -448,7 +492,8 @@
       "hasScripts": false,
       "hasReferences": false,
       "hasAssets": false,
-      "hasEvals": false
+      "hasEvals": false,
+      "displayName": "静态符号执行分析"
     },
     {
       "id": "svc-instruction-trace",
@@ -458,7 +503,8 @@
       "hasScripts": false,
       "hasReferences": false,
       "hasAssets": false,
-      "hasEvals": false
+      "hasEvals": false,
+      "displayName": "SVC 系统调用追踪"
     },
     {
       "id": "unity-il2cpp-reverse",
@@ -468,7 +514,8 @@
       "hasScripts": false,
       "hasReferences": false,
       "hasAssets": false,
-      "hasEvals": false
+      "hasEvals": false,
+      "displayName": "Unity IL2CPP 逆向分析"
     },
     {
       "id": "xposed-module-builder",
@@ -478,6 +525,29 @@
       "hasScripts": false,
       "hasReferences": false,
       "hasAssets": false,
+      "hasEvals": false,
+      "displayName": "LSPosed 模块生成与适配"
+    },
+    {
+      "id": "project-evolve",
+      "name": "project-evolve",
+      "displayName": "项目功能演进与路径优化",
+      "description": "分析已开发项目的功能缺口、完整用户旅程和绕路实现，比较更短的替代路径并按价值、成本、风险排序。用于用户询问项目还缺什么、可以完善什么、有没有更省事的实现或下一步路线时。",
+      "assetPath": "builtin_skills/project-evolve",
+      "hasScripts": false,
+      "hasReferences": true,
+      "hasAssets": true,
+      "hasEvals": false
+    },
+    {
+      "id": "repo-review",
+      "name": "repo-review",
+      "displayName": "项目技术与体验审查",
+      "description": "对代码仓库进行有证据的架构、逻辑、安全、性能、功能、界面和兼容性审查。当用户要求代码审计、仓库审查、项目质量评估或审查 GitHub 项目时使用；只要功能建议或更短路线时改用 project-evolve。",
+      "assetPath": "builtin_skills/repo-review",
+      "hasScripts": false,
+      "hasReferences": true,
+      "hasAssets": true,
       "hasEvals": false
     }
   ]

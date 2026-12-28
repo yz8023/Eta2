@@ -17,6 +17,7 @@ import io.github.mangi.eta.ui.model.SkillItemUi
 import io.github.mangi.eta.ui.model.SkillNoticeUi
 import io.github.mangi.eta.ui.model.SkillReplacementUi
 import io.github.mangi.eta.ui.model.canDeleteUserSkill
+import io.github.mangi.eta.ui.model.displayTitle
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -76,6 +77,7 @@ internal class AgentSkillsStore(
                 SkillItemUi(
                     id = entry.id,
                     name = entry.name,
+                    displayName = entry.displayName,
                     description = entry.description,
                     source = entry.source,
                     enabled = entry.enabled,
@@ -201,7 +203,7 @@ internal class AgentSkillsStore(
         val skill = skillsState.skills.firstOrNull { it.id == skillId }
             ?.takeIf { it.installed }
             ?: return
-        val skillName = skill.name.safeSkillDisplayName()
+        val skillName = skill.displayTitle.safeSkillDisplayName()
         skillsState = skillsState.copy(busySkillId = skillId, notice = null)
         scope.launch(Dispatchers.IO) {
             val succeeded = runCatching {

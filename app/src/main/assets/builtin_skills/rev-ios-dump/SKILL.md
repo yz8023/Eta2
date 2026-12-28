@@ -1,5 +1,6 @@
 ---
 name: rev-ios-dump
+display-name: iOS 应用导出分析
 description: Dump decrypted iOS app binaries (砸壳) from jailbroken devices using frida-ios-dump. Activate when the user wants to decrypt an iOS app, dump an IPA from a device, or extract a decrypted Mach-O binary for reverse engineering.
 ---
 

@@ -1,5 +1,6 @@
 ---
 name: rev-dex-dumper
+display-name: 运行时 DEX 导出
 description: Dump DEX files from a running Android app for unpacking/deobfuscation. Activate when the user wants to unpack an Android APK, dump DEX from memory, extract decrypted DEX files, or defeat class-loading packing.
 ---
 

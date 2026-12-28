@@ -1,5 +1,6 @@
 ---
 name: rev-symbol
+display-name: 二进制符号恢复
 description: Restore function symbols by analyzing code patterns, strings, constants, and cross-references
 ---
 

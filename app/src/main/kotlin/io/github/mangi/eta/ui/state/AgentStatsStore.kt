@@ -110,6 +110,7 @@ internal class AgentStatsStore(
                         cachedTokens = row.cachedTokens,
                     )
                 },
+                requestCount = totals.requestCount,
             )
             withContext(Dispatchers.Main) {
                 state = state.copy(usage = usage, range = range)
@@ -149,5 +150,6 @@ internal class AgentStatsStore(
         promptTokens = this?.promptTokens ?: 0,
         completionTokens = this?.completionTokens ?: 0,
         cachedTokens = this?.cachedTokens ?: 0,
+        requestCount = this?.requestCount ?: 0,
     )
 }

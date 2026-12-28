@@ -1,5 +1,6 @@
 ---
 name: android-emulator-skill
+display-name: 安卓模拟器测试
 version: 1.0.0
 description: Production-ready scripts for Android app testing, building, and automation. Provides semantic UI navigation, build automation, log monitoring, and emulator lifecycle management. Optimized for AI agents with minimal token output.
 ---

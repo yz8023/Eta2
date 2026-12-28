@@ -1,5 +1,6 @@
 ---
 name: Smart Patch (IDA Pro)
+display-name: IDA Pro 二进制补丁
 description: Patch binary code in IDA Pro using natural language — read, assemble, write, verify
 tags: [patching, assembly, binary, ida]
 author: Rikugan

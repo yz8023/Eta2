@@ -1,5 +1,6 @@
 ---
 name: "flutter-dev-inphone"
+display-name: 手机端 Flutter 开发
 description: "在手机容器里开发 Flutter 应用：自检环境、装 SDK（国内镜像）、写 Dart/Material 3 代码、flutter analyze、构建 web 预览或尝试出 APK，跑不起来时明确降级到 webdev/javadev。"
 ---
 

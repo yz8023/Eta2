@@ -25,6 +25,7 @@ import io.github.mangi.eta.ui.components.ItemDescriptionDialog
 import io.github.mangi.eta.ui.components.TopLayer
 import io.github.mangi.eta.ui.components.currentGlassOverlayBackdrop
 import io.github.mangi.eta.ui.model.SkillItemUi
+import io.github.mangi.eta.ui.model.displayTitle
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
@@ -78,7 +79,7 @@ internal fun SkillSwitchRow(
             ) {
                 Icon(
                     painter = rememberSymbolPainter(MiuixIcons.Symbol.More),
-                    contentDescription = stringResource(R.string.skills_more_named, skill.name),
+                    contentDescription = stringResource(R.string.skills_more_named, skill.displayTitle),
                     modifier = Modifier
                         .size(20.dp)
                         .glassPopupAnchorContent(moreAnchor),
@@ -95,7 +96,7 @@ internal fun SkillSwitchRow(
         },
     ) {
         Text(
-            text = skill.name,
+            text = skill.displayTitle,
             fontSize = MiuixTheme.textStyles.headline1.fontSize,
             fontWeight = FontWeight.Medium,
             color = if (enabled) MiuixTheme.colorScheme.onBackground else MiuixTheme.colorScheme.disabledOnSecondaryVariant,
@@ -159,7 +160,7 @@ internal fun SkillSwitchRow(
     }
     ItemDescriptionDialog(
         show = showDescription,
-        title = skill.name,
+        title = skill.displayTitle,
         description = description,
         onDismiss = { showDescription = false },
     )

@@ -1,5 +1,6 @@
 ---
 name: "flutter"
+display-name: Flutter 开发
 description: "Dart + Flutter开发专家助手。当用户需要进行Flutter应用开发、组件开发、状态管理、导航或跨平台移动/桌面应用构建时调用。"
 ---
 

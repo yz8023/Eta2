@@ -1,5 +1,6 @@
 ---
 name: skill-creator
+display-name: Skill 创建器
 description: 创建与优化 Skills 的工作流指南；当用户需要新增技能或改进现有技能时使用。
 ---
 

@@ -1,5 +1,6 @@
 ---
 name: android-gradle-logic
+display-name: Android Gradle 构建逻辑
 description: Expert guidance on setting up scalable Gradle build logic using Convention Plugins and Version Catalogs.
 ---
 

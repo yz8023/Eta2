@@ -1,5 +1,6 @@
 ---
 name: rev-struct
+display-name: 二进制数据结构恢复
 description: Reconstruct data structures by analyzing memory access patterns across functions
 ---
 
