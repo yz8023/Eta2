@@ -1,5 +1,7 @@
 package io.github.mangi.eta.ui.screens.mcp
 
+import android.content.Intent
+import android.net.Uri
 import android.widget.Toast
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -47,6 +49,7 @@ import io.github.mangi.eta.agent.mcp.McpOAuthManager
 import io.github.mangi.eta.agent.mcp.McpRunSnapshot
 import io.github.mangi.eta.agent.mcp.McpServerManager
 import io.github.mangi.eta.agent.mcp.McpToolExposure
+import io.github.mangi.eta.agent.mcp.artex.ArtexRuntimeManager
 import io.github.mangi.eta.agent.mcp.rea.ReaRuntimeManager
 import io.github.mangi.eta.agent.mcp.server.EtaMcpServerHost
 import io.github.mangi.eta.agent.mcp.validateMcpEndpoint
@@ -558,6 +561,144 @@ internal fun McpServersScreen(
                 }
             }
         }
+        item(key = "artex") {
+            var artexStatus by remember { mutableStateOf(ArtexRuntimeManager.status(context)) }
+            var artexBusy by remember { mutableStateOf(false) }
+            LaunchedEffect(Unit) {
+                try {
+                    artexStatus = withContext(Dispatchers.IO) { ArtexRuntimeManager.refreshStatus(context) }
+                } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                    throw cancelled
+                } catch (_: Exception) {
+                    // Keep the synchronous installation status if a background probe is temporarily unavailable.
+                }
+            }
+            SmallTitle(stringResource(R.string.mcp_group_artex))
+            Card(
+                modifier = Modifier
+                    .padding(horizontal = 12.dp)
+                    .padding(bottom = 12.dp),
+            ) {
+                Column(
+                    verticalArrangement = Arrangement.spacedBy(8.dp),
+                    modifier = Modifier.padding(12.dp),
+                ) {
+                    Text(
+                        text = stringResource(R.string.mcp_artex_title),
+                        style = MiuixTheme.textStyles.body1,
+                        fontWeight = FontWeight.Medium,
+                    )
+                    Text(
+                        text = stringResource(R.string.mcp_artex_summary),
+                        style = MiuixTheme.textStyles.body2,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantActions,
+                    )
+                    Text(
+                        text = artexStatusText(artexStatus),
+                        style = MiuixTheme.textStyles.body2,
+                        color = if (artexStatus.running) {
+                            MiuixTheme.colorScheme.primary
+                        } else {
+                            MiuixTheme.colorScheme.onSurfaceVariantActions
+                        },
+                    )
+                    Row(
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        modifier = Modifier.fillMaxWidth(),
+                    ) {
+                        TextButton(
+                            text = if (artexBusy) {
+                                stringResource(R.string.mcp_artex_preparing)
+                            } else {
+                                stringResource(R.string.mcp_artex_install_update)
+                            },
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                if (artexBusy) return@TextButton
+                                scope.launch {
+                                    artexBusy = true
+                                    try {
+                                        artexStatus = withContext(Dispatchers.IO) {
+                                            ArtexRuntimeManager.prepare(context)
+                                        }
+                                        Toast.makeText(
+                                            context,
+                                            resources.getString(R.string.mcp_artex_install_done),
+                                            Toast.LENGTH_SHORT,
+                                        ).show()
+                                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                        throw cancelled
+                                    } catch (failure: Exception) {
+                                        Toast.makeText(
+                                            context,
+                                            resources.getString(
+                                                R.string.mcp_artex_failed,
+                                                failure.message ?: failure.javaClass.simpleName,
+                                            ),
+                                            Toast.LENGTH_LONG,
+                                        ).show()
+                                    } finally {
+                                        artexBusy = false
+                                    }
+                                }
+                            },
+                        )
+                        TextButton(
+                            text = if (artexStatus.running) {
+                                stringResource(R.string.mcp_artex_stop)
+                            } else {
+                                stringResource(R.string.mcp_artex_start)
+                            },
+                            modifier = Modifier.weight(1f),
+                            onClick = {
+                                if (artexBusy) return@TextButton
+                                scope.launch {
+                                    artexBusy = true
+                                    try {
+                                        artexStatus = withContext(Dispatchers.IO) {
+                                            if (artexStatus.running) {
+                                                ArtexRuntimeManager.stop(context)
+                                            } else {
+                                                ArtexRuntimeManager.start(context)
+                                            }
+                                        }
+                                    } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                        throw cancelled
+                                    } catch (failure: Exception) {
+                                        Toast.makeText(
+                                            context,
+                                            resources.getString(
+                                                R.string.mcp_artex_failed,
+                                                failure.message ?: failure.javaClass.simpleName,
+                                            ),
+                                            Toast.LENGTH_LONG,
+                                        ).show()
+                                    } finally {
+                                        artexBusy = false
+                                    }
+                                }
+                            },
+                        )
+                    }
+                    TextButton(
+                        text = stringResource(R.string.mcp_artex_open),
+                        enabled = artexStatus.running,
+                        onClick = {
+                            val url = ArtexRuntimeManager.panelUrl(context) ?: return@TextButton
+                            runCatching {
+                                context.startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
+                            }.onFailure {
+                                Toast.makeText(
+                                    context,
+                                    resources.getString(R.string.mcp_artex_open_failed),
+                                    Toast.LENGTH_SHORT,
+                                ).show()
+                            }
+                        },
+                    )
+                }
+            }
+        }
         item(key = "servers") {
             Row(
                 modifier = Modifier
@@ -699,4 +840,18 @@ private fun reaStatusText(status: ReaRuntimeManager.Status): String {
     } else {
         base
     }
+}
+
+@Composable
+private fun artexStatusText(status: ArtexRuntimeManager.Status): String = when {
+    !status.linuxReady -> stringResource(R.string.mcp_artex_status_missing_linux)
+    !status.supported -> stringResource(R.string.mcp_artex_status_debian_required)
+    status.runtimeVersion == null -> stringResource(R.string.mcp_artex_status_missing_runtime)
+    !status.postgresInstalled -> stringResource(R.string.mcp_artex_status_missing_postgres)
+    status.running -> stringResource(
+        R.string.mcp_artex_status_running,
+        status.webUrl.orEmpty(),
+    )
+    status.postgresRunning -> stringResource(R.string.mcp_artex_status_postgres_running, status.runtimeVersion)
+    else -> stringResource(R.string.mcp_artex_status_ready, status.runtimeVersion)
 }

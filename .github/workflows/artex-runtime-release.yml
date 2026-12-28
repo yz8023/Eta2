@@ -1,0 +1,210 @@
+name: Publish ARTEX runtime
+
+on:
+  push:
+    tags:
+      - "artex-v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: artex-runtime-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  build:
+    name: Build ARTEX for Linux ARM64
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    permissions:
+      contents: read
+    steps:
+      - name: Checkout
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Configure Node.js
+        uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020 # v4.4.0
+        with:
+          node-version: "22"
+
+      - name: Configure Go
+        uses: actions/setup-go@44694675825211faa026b3c33043df3e48a5fa00 # v6
+        with:
+          go-version: "1.26.3"
+          cache: false
+
+      - name: Validate and extract ARTEX source
+        id: source
+        env:
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          version="${RELEASE_TAG#artex-v}"
+          if [[ "$version" == "$RELEASE_TAG" || ! "$version" =~ ^[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "::error::ARTEX tag must use artex-v<major>.<minor>.<patch>."
+            exit 1
+          fi
+          source_archive="release/artex/artex-source-${version}.zip"
+          if [[ ! -f "$source_archive" ]]; then
+            echo "::error::Missing matching ARTEX source archive: $source_archive"
+            exit 1
+          fi
+          python3 scripts/extract_artex_source.py \
+            --source "$source_archive" \
+            --destination "$RUNNER_TEMP/artex-source" \
+            --version "$version"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+          echo "source_archive=$source_archive" >> "$GITHUB_OUTPUT"
+
+      - name: Build embedded Web UI and ARM64 server
+        env:
+          ARTEX_SOURCE_DIR: ${{ runner.temp }}/artex-source/ARTEX-main
+          ARTEX_VERSION: ${{ steps.source.outputs.version }}
+        run: |
+          set -euo pipefail
+          cd "$ARTEX_SOURCE_DIR/web"
+          HUSKY=0 npm ci --ignore-scripts
+          NEXT_TELEMETRY_DISABLED=1 NEXT_EXPORT=1 npm run build:static
+          test -f out/index.html
+          mkdir -p "$ARTEX_SOURCE_DIR/server/webui/dist"
+          cp -a out/. "$ARTEX_SOURCE_DIR/server/webui/dist/"
+
+          cd "$ARTEX_SOURCE_DIR"
+          go test -tags embedui ./...
+          mkdir -p "$RUNNER_TEMP/artex-runtime/bin"
+          CGO_ENABLED=0 GOOS=linux GOARCH=arm64 go build \
+            -tags embedui \
+            -trimpath \
+            -buildvcs=false \
+            -ldflags "-s -w -X main.version=${ARTEX_VERSION}" \
+            -o "$RUNNER_TEMP/artex-runtime/bin/artex" \
+            ./cmd/artex
+          file "$RUNNER_TEMP/artex-runtime/bin/artex"
+          readelf -h "$RUNNER_TEMP/artex-runtime/bin/artex" | grep -F 'AArch64'
+
+      - name: Create runtime archive and manifest
+        env:
+          VERSION: ${{ steps.source.outputs.version }}
+          SOURCE_ARCHIVE: ${{ steps.source.outputs.source_archive }}
+        run: |
+          set -euo pipefail
+          stage="$RUNNER_TEMP/artex-runtime"
+          source_root="$RUNNER_TEMP/artex-source/ARTEX-main"
+          archive_name="artex-runtime-${VERSION}-linux-arm64.tar.xz"
+          runtime_archive="$RUNNER_TEMP/$archive_name"
+          cp -a "$source_root/skills" "$stage/skills"
+          cp "$source_root/LICENSE" "$stage/LICENSE"
+          cp "$source_root/web/LICENSE" "$stage/ARTEX-WEB-MIT-LICENSE.txt"
+          cp "$source_root/start.sh" "$stage/bin/start.sh"
+          chmod 0755 "$stage/bin/start.sh"
+          printf '%s\n' "$VERSION" > "$stage/version"
+          tar --sort=name --mtime='UTC 2020-01-01' \
+            --owner=0 --group=0 --numeric-owner -cJf "$runtime_archive" \
+            -C "$stage" .
+          sha256="$(sha256sum "$runtime_archive" | cut -d ' ' -f 1)"
+          size_bytes="$(stat -c '%s' "$runtime_archive")"
+          source_sha256="$(sha256sum "$SOURCE_ARCHIVE" | cut -d ' ' -f 1)"
+          source_size_bytes="$(stat -c '%s' "$SOURCE_ARCHIVE")"
+          manifest="$RUNNER_TEMP/artex-runtime-manifest.json"
+          jq -n \
+            --arg version "$VERSION" \
+            --arg archive "$archive_name" \
+            --arg sha256 "$sha256" \
+            --arg sourceArchive "$(basename "$SOURCE_ARCHIVE")" \
+            --arg sourceSha256 "$source_sha256" \
+            --arg license "AGPL-3.0-only" \
+            --arg webLicense "MIT" \
+            --arg database "PostgreSQL" \
+            --argjson sizeBytes "$size_bytes" \
+            --argjson sourceSizeBytes "$source_size_bytes" \
+            '{schemaVersion:1,version:$version,archive:$archive,sha256:$sha256,sizeBytes:$sizeBytes,platform:"linux-arm64",license:$license,webLicense:$webLicense,database:$database,sourceArchive:$sourceArchive,sourceSha256:$sourceSha256,sourceSizeBytes:$sourceSizeBytes}' \
+            > "$manifest"
+          {
+            printf '%s  %s\n' "$sha256" "$archive_name"
+            printf '%s  %s\n' "$source_sha256" "$(basename "$SOURCE_ARCHIVE")"
+          } > "$RUNNER_TEMP/SHA256SUMS.txt"
+          cp "$source_root/LICENSE" "$RUNNER_TEMP/ARTEX-AGPL-LICENSE.txt"
+          cp "$source_root/web/LICENSE" "$RUNNER_TEMP/ARTEX-WEB-MIT-LICENSE.txt"
+          cat > "$RUNNER_TEMP/release-notes.md" <<EOF
+          ARTEX $VERSION for Linux ARM64, packaged separately from Eta2.
+
+          The runtime contains the ARTEX Go server, its embedded Web UI, built-in Skills,
+          and its AGPL-3.0 license. The matching source archive is attached to this
+          release to make the packaged source available. Runtime setup requires a Debian
+          or Alpine Eta Linux environment and initializes a private PostgreSQL data directory.
+
+          ARTEX is a standalone local Web application; this source snapshot does not
+          expose an MCP server endpoint. Eta2 binds it to loopback only and opens the
+          local dashboard. The runtime archive SHA-256 is recorded in the manifest and
+          SHA256SUMS.txt.
+          EOF
+
+      - name: Upload release package for the publisher
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a # v7
+        with:
+          name: artex-runtime-${{ github.ref_name }}
+          path: |
+            ${{ runner.temp }}/artex-runtime-*-linux-arm64.tar.xz
+            ${{ runner.temp }}/artex-runtime-manifest.json
+            ${{ runner.temp }}/SHA256SUMS.txt
+            ${{ runner.temp }}/ARTEX-AGPL-LICENSE.txt
+            ${{ runner.temp }}/ARTEX-WEB-MIT-LICENSE.txt
+            ${{ runner.temp }}/release-notes.md
+          if-no-files-found: error
+          retention-days: 1
+
+  publish:
+    name: Publish ARTEX runtime release
+    needs: build
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+    steps:
+      - name: Checkout source archive and tag
+        uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803 # v6
+        with:
+          persist-credentials: false
+
+      - name: Download verified build artifacts
+        uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c # v8
+        with:
+          name: artex-runtime-${{ github.ref_name }}
+          path: ${{ runner.temp }}/artex-release
+
+      - name: Publish runtime and source assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          RELEASE_TAG: ${{ github.ref_name }}
+        run: |
+          set -euo pipefail
+          version="${RELEASE_TAG#artex-v}"
+          runtime_archive="$RUNNER_TEMP/artex-release/artex-runtime-${version}-linux-arm64.tar.xz"
+          source_archive="release/artex/artex-source-${version}.zip"
+          for required in \
+            "$runtime_archive" \
+            "$RUNNER_TEMP/artex-release/artex-runtime-manifest.json" \
+            "$RUNNER_TEMP/artex-release/SHA256SUMS.txt" \
+            "$RUNNER_TEMP/artex-release/ARTEX-AGPL-LICENSE.txt" \
+            "$RUNNER_TEMP/artex-release/ARTEX-WEB-MIT-LICENSE.txt" \
+            "$RUNNER_TEMP/artex-release/release-notes.md" \
+            "$source_archive"; do
+            if [[ ! -f "$required" ]]; then
+              echo "::error::Missing ARTEX release asset: $required"
+              exit 1
+            fi
+          done
+          gh release create "$RELEASE_TAG" \
+            "$runtime_archive" \
+            "$RUNNER_TEMP/artex-release/artex-runtime-manifest.json" \
+            "$RUNNER_TEMP/artex-release/SHA256SUMS.txt" \
+            "$source_archive" \
+            "$RUNNER_TEMP/artex-release/ARTEX-AGPL-LICENSE.txt" \
+            "$RUNNER_TEMP/artex-release/ARTEX-WEB-MIT-LICENSE.txt" \
+            --repo "$GITHUB_REPOSITORY" \
+            --verify-tag \
+            --title "ARTEX runtime $version (Linux ARM64)" \
+            --notes-file "$RUNNER_TEMP/artex-release/release-notes.md"

@@ -118,6 +118,14 @@ reset, clean, or overwrite work that is not part of the current task.
   without checking GitHub on every run. Verify the release manifest, version,
   archive size and SHA-256 before extraction, stage updates, and preserve the
   previous runtime until the new runtime and version marker are in place.
+- **ARTEX runtime distribution:** ARTEX is a standalone web platform with a
+  PostgreSQL requirement, not an MCP server. Keep its Linux ARM64 binary and
+  matching AGPL source/license in separate GitHub Release assets, never the APK.
+  Manage it only from an explicit settings action; install prerequisites in the
+  selected Debian or Alpine rootfs, keep PostgreSQL/app data outside the versioned runtime,
+  bind ARTEX to `127.0.0.1`, and never start scans automatically. Leave ARTEX's
+  own login, intercept rules, and authorized-scope workflow intact; do not copy
+  Eta provider credentials into it.
 - **Generated app modules:** the one-click slimming workflow targets an installed
   app through an isolated conversation and attached APK reference. Generated
   LSPosed modules use `io.github.libxposed:api:102.0.0` and default to a

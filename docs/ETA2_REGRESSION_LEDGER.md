@@ -710,3 +710,100 @@ GitHub Actions' clean runner for the authoritative build and verification.
   download. Its SHA-256 is
   `b8f9e923d82fe7e2aeb4160eb3d63ddf28474db5b02da84e2143976a02d6cbc1`.
 
+## v4.1.27-eta2 ARTEX runtime
+
+### ARTEX source review
+
+- The supplied archive is ARTEX 0.3.15 source (7,535,924 bytes,
+  SHA-256 `451ad33326918c034ac28816fdec51378418bd76a79f1e52a75e0fa46cf49426`).
+- It is a Go 1.26.3 + Next.js 16.2.9 web platform backed by PostgreSQL. The
+  project connects outward to MCP servers; it does not expose an MCP endpoint.
+  Eta2 integrates it as a separate local web platform instead of claiming its
+  dashboard/API is available as chat tools.
+- ARTEX source is AGPL-3.0; its embedded Web UI also includes a separate MIT
+  license. Both are preserved in the runtime package and release assets.
+
+### Implementation checklist
+
+- [x] Safely unpack only the uploaded source snapshot; reject traversal,
+  symlinks, oversized archives, mismatched versions, and missing licenses.
+- [x] Build a Linux ARM64 Go binary with the static Next.js Web UI embedded.
+  Build executes without a Release-write token; a separate publisher job has
+  the Release permission.
+- [x] Keep runtime and source out of the APK. Attach a versioned runtime,
+  manifest, SHA256SUMS, matching source ZIP, and both required license texts to
+  the ARTEX GitHub Release.
+- [x] Add install/update with source/platform/version/size/SHA validation,
+  staged replacement, rollback, and persistent data outside the runtime folder.
+- [x] Add local PostgreSQL setup and tracked background jobs for ARTEX and
+  PostgreSQL, with explicit start/stop controls. Keep the web panel and traffic
+  proxy on loopback; do not start tests or copy Eta provider secrets.
+- [x] Add release-metadata, source-asset, version-ordering, installer-layout
+  and loopback-bind tests.
+- [ ] ARTEX build/test and separate runtime GitHub Release succeed; download
+  the runtime and source assets and verify both checksums and license files.
+- [ ] Eta2 Actions lint/unit tests, signed build, APK/ZIP checks, and formal
+  `v4.1.27-eta2` Release publication succeed.
+
+### Integration limits
+
+- The ARTEX web app uses its own login and LLM settings. It is opened in the
+  Android browser at a loopback URL; it is not a chat MCP tool.
+- The Linux runtime install supports Debian and Alpine PostgreSQL packages.
+  Chromium/Playwright is not bundled; ARTEX's optional browser MCP needs its
+  additional Node/browser setup.
+- This workspace has no attached Android device. Build/test evidence does not
+  claim the local PostgreSQL startup and ARTEX browser flow passed on a phone.
+
+## v4.1.27-eta2 ARTEX local runtime
+
+### ARTEX source review
+
+- The supplied archive is a source ZIP for ARTEX 0.3.15 (7,535,924 bytes,
+  SHA-256 `451ad33326918c034ac28816fdec51378418bd76a79f1e52a75e0fa46cf49426`).
+- It is a Go 1.26.3 + Next.js 16.2.9 web platform with PostgreSQL. ARTEX's MCP
+  integration is an outbound client; it does not expose an MCP endpoint. Eta2
+  therefore manages a separate local dashboard rather than advertising tools
+  ARTEX does not provide.
+- Runtime releases include the Linux ARM64 executable, embedded Web UI,
+  runtime Skills, AGPL-3.0 license, the Web UI's MIT license, and the exact
+  corresponding source ZIP. The build job has read-only repository permission;
+  only the separate artifact-publisher job has Release write permission.
+
+### Implementation checklist
+
+- [x] Add an archive-safe source extractor with path, symlink, expansion-size,
+  version, module-name and license checks.
+- [x] Build the static Next.js interface into a Go ARM64 binary in a separate
+  GitHub Actions runtime-release workflow; keep all ARTEX assets out of APK
+  source assets and release packaging.
+- [x] Add Eta2 GitHub release discovery, manifest/version/platform/source-asset
+  validation, bounded streaming download and SHA-256 verification.
+- [x] Add staged installation with rollback; keep PostgreSQL cluster, generated
+  local configuration and ARTEX data outside the replaceable runtime directory.
+- [x] Add a Settings entry for install/update, start/stop and opening the local
+  ARTEX dashboard. Use Eta's tracked foreground background jobs for PostgreSQL
+  and ARTEX, and bind both the dashboard and traffic proxy to loopback.
+- [x] Install PostgreSQL and common commands in Debian/Alpine Linux on explicit
+  setup; create an isolated ARTEX database role with a random private password.
+  Do not copy Eta provider credentials or start a scan automatically.
+- [x] Add regression tests for release metadata validation, version ordering,
+  runtime layout, update staging and loopback-only bind arguments.
+- [ ] ARTEX runtime GitHub Action succeeds; download and verify the runtime,
+  source ZIP, licenses and checksums.
+- [ ] Eta2 GitHub Actions lint/unit tests, signed build, APK/ZIP verification
+  and formal Release publication succeed.
+
+### ARTEX operational limits
+
+- The ARTEX source includes a self-update feature; the packaged `start.sh`
+  supervises its documented exit-code restart behavior. Eta2's own runtime
+  update still uses the versioned, SHA-256-verified Eta2 Release.
+- Chromium/Playwright is intentionally not bundled in the APK or the ARTEX
+  runtime archive. ARTEX's optional browser MCP requires additional Linux
+  packages; the core dashboard, PostgreSQL-backed API, Skills, and non-browser
+  tools are managed independently.
+- Live PostgreSQL startup and the ARTEX UI have not been exercised on a phone
+  in this workspace. The release checklist remains incomplete until CI passes;
+  device-level success must be verified separately from build success.
+

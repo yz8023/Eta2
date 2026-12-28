@@ -116,8 +116,8 @@ jobs:
           fi
 
           "$apksigner_path" verify "${release_apks[0]}"
-          if unzip -Z1 "${release_apks[0]}" | grep -Eiq '(^|/)rea-runtime-[^/]+\.tar\.xz$'; then
-            echo "::error::REA runtime archive must remain a separate GitHub Release asset, not an APK asset."
+          if unzip -Z1 "${release_apks[0]}" | grep -Ei '(^|/)((rea|artex)-runtime-[^/]+\.tar\.xz|artex-source-[^/]+\.zip)$' >/dev/null; then
+            echo "::error::REA/ARTEX runtime and ARTEX source assets must remain separate GitHub Release assets, not APK assets."
             exit 1
           fi
 

@@ -2,7 +2,7 @@
 
 Eta2 是 [Mangi-11/Eta](https://github.com/Mangi-11/Eta) 的增强分支，包名为 `io.github.mangi.eta2`，可与原版 Eta 同时安装。
 
-当前发布版本：[`v4.1.26-eta2`](https://github.com/yz8023/Eta2/releases/tag/v4.1.26-eta2)
+当前发布版本：[`v4.1.27-eta2`](https://github.com/yz8023/Eta2/releases/tag/v4.1.27-eta2)
 
 ## 主要改动
 
@@ -14,6 +14,7 @@ Eta2 是 [Mangi-11/Eta](https://github.com/Mangi-11/Eta) 的增强分支，包�
 - **修复聊天常用控制**：Token 统计整行可点切换精确值/K/M；聊天中的 Skills 多选状态完整传到输入栏，只标记本轮调用、不改草稿，空列表时仍可跳转 Skills 管理。
 - **MCP 工具暴露方式**：MCP 设置页新增「直接暴露 / 仅搜索 / 自动（默认）」三种模式。自动模式下工具不超过 16 个时直接暴露，超过后只向模型暴露 `mcp_search_tools` 与 `mcp_call_tool`，先检索准确名称与 Schema 再调用，避免大型 MCP 目录被 64 个工具上限截断。
 - **REA 逆向分析（独立运行时包）**：REA 6.10.1（MIT，压缩约 20 MB）不再放进 Eta2 APK；在 MCP 设置的「REA 运行时」卡片点「安装 / 更新」后，Eta2 从自己的 GitHub Release 拉取、校验 SHA-256 并安装到当前 Linux 环境的 `/opt/eta-rea`。只有首次安装或运行时有更新时下载，不会随每个 APK 重复消耗流量。REA 通过 stdio MCP 提供 `rea_search_tools` / `rea_call_tool`，覆盖 APK、DEX、ELF、JavaScript 与 Web 静态分析；Android 分析工具按需下载 JADX 0.7.1 并自动配置 `JAVA_HOME`。REA 只做静态分析，不会运行目标应用。
+- **ARTEX 本机平台（独立运行时包）**：ARTEX 0.3.15 Linux ARM64 服务端与嵌入式 Web UI 从 Eta2 GitHub Release 单独下载，MCP 设置页可安装、更新、启动、停止和打开面板。首次准备会在 Debian 或 Alpine Linux 环境安装 PostgreSQL 和基础安全工具；ARTEX 数据库与配置保存在 Linux 环境内，更新运行包不会清除数据。面板和流量代理只监听 `127.0.0.1`；在 ARTEX 页面自行配置 LLM 和授权测试范围。ARTEX 是独立 Web 平台，不会伪装成聊天 MCP 工具；对应 AGPL-3.0 源码随运行时 Release 发布。
 - **Root/chroot 兼容**：Root 环境的 rootfs 由 root 解压，App 无权直接写入；REA 与 JADX 会先在 App 缓存中解压，再通过 su 复制到 `/opt/eta-rea`，PRoot 环境仍直接写入。
 - **Node 版本升级**：REA 6.10.1 要求 Node `^22.23.4 || ^24.22.1 || >=26.12.1`；Eta2 当前管理版本为 24.22.1，Debian 与 Alpine 都会自动安装并检查兼容性（Alpine 使用 musl 构建），REA 启动时优先使用该版本。
 - **中转站客户端身份**：服务商设置中新增「客户端身份」预设，覆盖 Codex Desktop/TUI/VSCode/CLI、OpenCode、DeepSeek Harness、ZCode、pi、omp、Cursor、Cline、Roo Code、Kilo Code、Trae、GitHub Copilot、Grok CLI。选择后自动配置对应的 User-Agent、身份请求头与线协议（Responses / Chat Completions），并按会话生成 `session_id`、`x-opencode-session` 等动态请求头；适用于只允许特定编程客户端的中转站（例如 `api.keyruo.com`）。

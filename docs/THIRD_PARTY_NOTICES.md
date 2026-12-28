@@ -131,6 +131,10 @@ OpenAI、Anthropic、Claude、阿里云百炼、Qwen、DeepSeek、Kimi、Xiaomi 
 
 Eta2 的 APK 不包含 [REA（Reverse Engineer Anything）](https://github.com/morluto/rea) 运行时归档。用户在 MCP 设置中手动安装或检查更新时，Eta2 从 `yz8023/Eta2` 的 `rea-v*` GitHub Release 拉取单独资产，先验证版本清单与 SHA-256，再安装到当前 Linux 环境 `/opt/eta-rea/runtime`。每个运行时 Release 附带 MIT 许可证、版本/Node engines/大小/SHA-256 清单；安装器保留旧运行时，只有新版本校验并替换成功后才清理旧副本。许可全文仍随 APK 的 [`assets/rea/LICENSE`](../app/src/main/assets/rea/LICENSE) 一并分发。REA 仅在用户设备本地执行静态分析，不运行被分析的应用。
 
+## 独立下载的 ARTEX 本机平台
+
+Eta2 的 APK 不包含 ARTEX 服务端。ARTEX 0.3.15 的 Linux ARM64 二进制从 `yz8023/Eta2` 的 `artex-v*` GitHub Release 单独下载；同一 Release 附上对应源码 ZIP 和上游 `ARTEX-main/LICENSE`（GNU AGPL version 3），以便取得与运行二进制对应的源代码。打包进 Go 二进制的 ARTEX Web UI 还附带上游 `web/LICENSE`（MIT）；两个许可证均同时放入运行归档和 GitHub Release。ARTEX 运行于用户选定的 Debian 或 Alpine Linux 环境，使用本机 PostgreSQL；数据库和应用数据位于 `/opt/eta-artex`，运行包升级不覆盖这些数据。服务仅绑定 `127.0.0.1`，模型凭据与测试授权范围由用户在 ARTEX 页面独立设置。
+
 ## 可选 Android 分析组件
 
 REA 的 Android 分析工具按需下载 [jadx-headless-mcp](https://github.com/1013503897/jadx-headless-mcp) 0.7.1（Apache License 2.0），保存到当前 Linux 环境的 `/opt/eta-rea/providers/` 并校验 SHA-256。该组件保留各自许可证，Eta2 仅提供下载、校验与启动入口。

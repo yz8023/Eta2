@@ -1,5 +1,11 @@
 # Eta2 更新说明
 
+## v4.1.27-eta2（2026-12-28）
+
+- 新增 ARTEX 0.3.15 Linux ARM64 独立运行包：与 Eta2 APK 分开发到 GitHub，MCP 设置页提供安装 / 更新、启动 / 停止和打开 ARTEX 本机网页面板。运行时将 Go 服务与 Next.js 页面构建为单个二进制，源码和 AGPL-3.0 许可证随发布包提供。
+- ARTEX 首次准备支持 Debian / Alpine Linux，自动安装 PostgreSQL 与常用安全工具并创建私有数据库；数据库和 ARTEX 数据位于所选 Linux 环境的 `/opt/eta-artex`，升级运行包保留数据。面板和流量代理只监听 `127.0.0.1`，LLM 凭据和授权范围由用户在 ARTEX 内独立配置。
+- ARTEX 不是 MCP 服务器：Eta2 将其作为独立本机 Agent 平台启动并打开面板，不把它宣称为聊天可调用工具。后台服务通过 Eta 的守护任务与前台通知管理，停止操作会回收 ARTEX 和 PostgreSQL 进程。
+
 ## v4.1.26-eta2（2026-12-28）
 
 - Workspace 现在可按当前会话、项目、Eta 公用目录和 Root/CHROOT 目录切换；Root 浏览使用 PID 1 挂载命名空间，不再只显示错误的公用目录。外部导入记录保留来源和可验证的原工作目录，DSH 从会话头部读取 cwd；不移动源文件，Root 不可用或目录不存在时显示明确原因。

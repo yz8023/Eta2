@@ -31,6 +31,16 @@ internal class BackgroundTerminalJobs(
     private var closed = false
     private var publishedActiveIds: List<String> = emptyList()
 
+    /** Starts a task through the supervisor owned by this background-job host. */
+    fun start(
+        command: String,
+        cwd: String,
+        identity: String,
+        environment: TerminalEnvironment,
+        description: String,
+        timeoutMs: Long = 0,
+    ): String = start(supervisor, command, cwd, identity, environment, description, timeoutMs)
+
     @Synchronized
     fun start(
         launcher: DetachedTaskSupervisor,
