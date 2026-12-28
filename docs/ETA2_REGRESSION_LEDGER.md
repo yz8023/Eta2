@@ -531,7 +531,38 @@ GitHub Actions' clean runner for the authoritative build and verification.
   output as separate stacked segments with request-count readouts.
 - [x] Review DSH Design Studio's package and host APIs; record why it cannot be
   installed as an Eta plugin.
-- [ ] Confirm lint/unit tests, signed Release build, tag validation, and formal
+- [x] Confirm lint/unit tests, signed Release build, tag validation, and formal
   publication through GitHub Actions.
-- [ ] Verify Release APK/ZIP signatures, hashes, and embedded APK match.
+- [x] Verify Release APK/ZIP signatures, hashes, and embedded APK match.
+
+### v4.1.25 preflight evidence
+
+- GitHub Actions run
+  [52194555255](https://github.com/yz8023/Eta2/actions/runs/52194555255)
+  passed lint/unit tests, Debug/Release builds, APK signature verification, and
+  ZIP packaging on commit `92c8699554ff377c485686bc851a696af1c5f93d`.
+- The run emitted a non-blocking Gradle cache reservation warning because the
+  other parallel job was creating the same cache; both jobs and the workflow
+  completed successfully.
+
+### v4.1.25-eta2 release evidence
+
+- Release tag `v4.1.25-eta2` points to commit
+  `92c8699554ff377c485686bc851a696af1c5f93d`.
+- GitHub Actions run
+  [52196234149](https://github.com/yz8023/Eta2/actions/runs/52196234149):
+  lint/unit tests, signed Debug/Release APK builds, `apksigner verify`, tag/name
+  validation, ZIP packaging, and formal publication passed.
+- Published Release:
+  https://github.com/yz8023/Eta2/releases/tag/v4.1.25-eta2
+- App version `4.1.25-eta2`, version code `2026122801`.
+- Assets: `Eta2-v4.1.25-eta2.apk` (33,032,944 bytes) and
+  `Eta2-v4.1.25-eta2-release.zip` (32,369,864 bytes).
+- APK SHA-256:
+  `6c4f4848e4729360360af11ff98a38a72cca5a6c16bfa23f76dc35005cbc9eb8`.
+- ZIP SHA-256:
+  `5e51a4f1d2fd46f61152c37457a3ad68bbe580ab013456b55ebe75fdd92e4981`.
+- Downloaded assets were checked: ZIP integrity passed, the embedded APK hash
+  matches the standalone APK and `SHA256SUMS.txt`, and Actions signature
+  verification succeeded.
 
