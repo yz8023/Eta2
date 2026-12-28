@@ -11,12 +11,12 @@ import io.github.mangi.eta.agent.terminal.shellQuote
 import java.io.File
 import java.io.IOException
 
+internal class ArtexInstallException(val code: String, override val message: String) : IOException(message)
+
 /** ARTEX server binaries are installed from a separate Eta2 GitHub Release, never from APK assets. */
 internal object ArtexRuntimeInstaller {
     const val RUNTIME_DIR = "opt/eta-artex/runtime"
     const val ARTEX_HOME = "opt/eta-artex"
-
-    class ArtexInstallException(val code: String, override val message: String) : IOException(message)
 
     fun installedVersion(rootfs: File): String? {
         val runtime = File(rootfs, RUNTIME_DIR)
@@ -47,7 +47,7 @@ internal object ArtexRuntimeInstaller {
         val runtime = if (LinuxEnvironmentPaths.backendOf(rootfs.absolutePath) == LinuxExecutionBackend.PROOT) {
             installRootless(rootfs, archive, release.version)
         } else {
-            installRootful(rootfs, archive, release.version)
+            installRootful(context, rootfs, archive, release.version)
         }
         runCatching { archive.delete() }
         return runtime
