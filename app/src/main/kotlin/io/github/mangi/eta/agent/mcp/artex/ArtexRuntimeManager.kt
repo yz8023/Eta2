@@ -8,7 +8,7 @@ import io.github.mangi.eta.agent.terminal.TerminalRuntime
 import io.github.mangi.eta.agent.terminal.linux.AndroidBusyBox
 import io.github.mangi.eta.agent.terminal.linux.InstallerCommandResult
 import io.github.mangi.eta.agent.terminal.linux.InstallerShellRunner
-import io.github.mangi.eta.agent.terminal.linux.LinuxDistribution
+import io.github.mangi.eta.agent.terminal.LinuxDistribution
 import io.github.mangi.eta.agent.terminal.linux.ManagedLinuxTool
 import io.github.mangi.eta.agent.terminal.linux.PinnedLinuxToolInstaller
 import io.github.mangi.eta.agent.terminal.shellQuote
@@ -93,7 +93,14 @@ internal object ArtexRuntimeManager {
         val postgresReady = postgresReady(executionContext, state)
         val liveVersion = serverVersion(executionContext, state)
         if (liveVersion != null && liveVersion != initial.runtimeVersion) {
-            writeLinuxText(context, executionContext, rootfs, "$ArtexRuntimeInstaller.RUNTIME_DIR/version", liveVersion, 0b110000000)
+            writeLinuxText(
+                context,
+                executionContext,
+                rootfs,
+                "${ArtexRuntimeInstaller.RUNTIME_DIR}/version",
+                liveVersion,
+                0b110000000,
+            )
         }
         initial.copy(
             runtimeVersion = liveVersion ?: initial.runtimeVersion,
@@ -202,11 +209,18 @@ internal object ArtexRuntimeManager {
         serverVersion(executionContext, state)
             ?.takeIf { it != ArtexRuntimeInstaller.installedVersion(rootfs) }
             ?.let {
-                writeLinuxText(context, executionContext, rootfs, "$ArtexRuntimeInstaller.RUNTIME_DIR/version", it, 0b110000000)
+                writeLinuxText(
+                    context,
+                    executionContext,
+                    rootfs,
+                    "${ArtexRuntimeInstaller.RUNTIME_DIR}/version",
+                    it,
+                    0b110000000,
+                )
             }
         val jobs = TerminalRuntime.backgroundJobs(context).also { it.resume() }
-        activeTask(jobs, serverDescription(state))?.let { stopJob(jobs, it) }
-        activeTask(jobs, postgresDescription(state))?.let { stopJob(jobs, it) }
+        activeTask(jobs, serverDescription(state))?.let { stopTask(jobs, it) }
+        activeTask(jobs, postgresDescription(state))?.let { stopTask(jobs, it) }
         refreshStatus(context)
     }
 
@@ -500,8 +514,10 @@ internal object ArtexRuntimeManager {
             delay(500)
         }
         val task = activeTask(jobs, postgresDescription(state))
-        val logs = task?.let { runCatching { jobs.read(it.id, 4_000) }.getOrNull() }
-        val detail = logs?.optString("output").orEmpty().takeLast(1_500)
+        val logs = task?.let {
+            runCatching { JSONObject(jobs.read(it.id, 4_000)).optString("output") }.getOrNull()
+        }
+        val detail = logs.orEmpty().takeLast(1_500)
         throw ArtexNotReadyException(
             "ARTEX_POSTGRES_START_FAILED",
             "PostgreSQL 在 20 秒内没有启动。${detail.ifBlank { "检查 Debian PostgreSQL 安装和日志。" }}",
@@ -518,8 +534,10 @@ internal object ArtexRuntimeManager {
             delay(500)
         }
         val task = activeTask(jobs, serverDescription(state))
-        val logs = task?.let { runCatching { jobs.read(it.id, 4_000) }.getOrNull() }
-        val detail = logs?.optString("output").orEmpty().takeLast(1_500)
+        val logs = task?.let {
+            runCatching { JSONObject(jobs.read(it.id, 4_000)).optString("output") }.getOrNull()
+        }
+        val detail = logs.orEmpty().takeLast(1_500)
         task?.let { stopTask(jobs, it) }
         throw ArtexNotReadyException(
             "ARTEX_START_FAILED",
@@ -624,7 +642,7 @@ internal object ArtexRuntimeManager {
                     .put("dbname", "artex")
                     .put("sslmode", "disable"),
             )
-            .put("skill_dir", "/$RUNTIME_DIR/skills")
+            .put("skill_dir", "/${ArtexRuntimeInstaller.RUNTIME_DIR}/skills")
 
     internal fun buildArtexStartCommand(webPort: Int, proxyPort: Int): String = buildString {
         appendLine("set -e")
@@ -633,9 +651,9 @@ internal object ArtexRuntimeManager {
         appendLine("done")
         appendLine("export PATH")
         appendLine("export ARTEX_CONFIG=${shellQuote("/$CONFIG_RELATIVE")}")
-        appendLine("export ARTEX_SKILL_DIR=${shellQuote("/$RUNTIME_DIR/skills")}")
+        appendLine("export ARTEX_SKILL_DIR=${shellQuote("/${ArtexRuntimeInstaller.RUNTIME_DIR}/skills")}")
         appendLine(
-            "exec ${shellQuote("/$RUNTIME_DIR/bin/start.sh")} " +
+            "exec ${shellQuote("/${ArtexRuntimeInstaller.RUNTIME_DIR}/bin/start.sh")} " +
                 "-addr ${shellQuote("$LOOPBACK_HOST:$webPort")} " +
                 "-proxy ${shellQuote("$LOOPBACK_HOST:$proxyPort")} " +
                 "-data ${shellQuote("/$PROFILE_DIR/data")}",
@@ -749,8 +767,7 @@ internal object ArtexRuntimeManager {
         rootfs: File,
     ): LocalState {
         val profileId = profileId(rootfs)
-        val stateFile = stateFile(context, profileId)
-        readState(stateFile, profileId)?.let { return it }
+        readLocalState(context, rootfs)?.let { return it }
         readLinuxState(executionContext, rootfs, profileId)?.let { recovered ->
             saveLocalState(context, executionContext, rootfs, recovered)
             return recovered
