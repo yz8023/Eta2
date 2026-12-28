@@ -64,8 +64,8 @@
     <string name="capability_workspace_original_files_area_summary">The source app did not record a directory for this conversation. Browse its files directory manually.</string>
     <string name="capability_workspace_root_area">Root / CHROOT workspace</string>
     <string name="capability_workspace_root_area_summary">Shared directory used by Root and CHROOT tasks.</string>
-    <string name="capability_workspace_import_summary">Import into Eta's shared workspace</string>
-    <string name="capability_workspace_import_global_only">Imports write to Eta's shared workspace. Switch to that area first.</string>
+    <string name="capability_workspace_import_summary">Import into the shared Eta workspace</string>
+    <string name="capability_workspace_import_global_only">Imports write to the shared Eta workspace. Switch to that area first.</string>
     <string name="capability_workspace_root_required">Root access is needed to read this path. Confirm Eta has Root access and retry.</string>
     <string name="capability_workspace_area_missing">This workspace directory does not exist, or the source app has removed it.</string>
     <string name="capability_workspace_invalid_area">Eta refused to open a path outside this workspace to protect other files.</string>
