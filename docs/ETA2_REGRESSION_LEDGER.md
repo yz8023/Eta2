@@ -1162,8 +1162,31 @@ GitHub Actions' clean runner for the authoritative build and verification.
 - [x] Merge repeated memory preferences into concise reusable rules, preserving
   exact paths/exceptions and excluding raw dialogue. Reuse the existing memory
   prompt; do not add a Skill index entry or another model request.
-- [ ] GitHub Actions lint/unit/build/release and published APK/ZIP inspection.
+- [x] GitHub Actions lint/unit/build/release and published APK/ZIP inspection.
 - Device interaction for the three reported popup paths is not available in
   this workspace. The released code should still be checked on-device for
   Skills selection, authorization selection, and app long-press.
+
+### v4.1.31 formal Release evidence
+
+- Tag `v4.1.31-eta2` resolves to commit
+  `87da51682f926f115420cab314b2adaf54f3621a`; its version code is
+  `2026122903`.
+- Actions run [52609350403](https://github.com/yz8023/Eta2/actions/runs/52609350403)
+  completed successfully on attempt 2. The first attempt's lint/test job could
+  not download `org.robolectric:nativeruntime-dist-compat:1.0.20` because Maven
+  Central returned HTTP 429; no test assertions failed. The retry passed lint
+  and the full unit-test task. Debug/Release assembly, `apksigner verify`,
+  version-name/tag validation, APK/ZIP upload and formal publication passed.
+- Published Release:
+  https://github.com/yz8023/Eta2/releases/tag/v4.1.31-eta2
+- Uploaded assets: `Eta2-v4.1.31-eta2.apk` (13,139,432 bytes) and
+  `Eta2-v4.1.31-eta2-release.zip` (12,460,936 bytes).
+- Downloaded APK SHA-256:
+  `117954b0121392b085cdffc8c8e18c7ee12e5d1b65eb2cb97935ac8883f7ae2d`
+- Downloaded ZIP SHA-256:
+  `4ce8dd207d5c5a71fd61a09f0f3bef7ab08c8809fedb8ad60fd30ba4b5d25b9b`
+- ZIP integrity passed and the embedded APK checksum matched the downloaded
+  APK. The CI build verified the release signature and that the APK version
+  name matches the `v4.1.31-eta2` tag.
 
