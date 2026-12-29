@@ -103,7 +103,11 @@ class AgentModelFailureTest {
         val message = failure.message.orEmpty()
         assertTrue(message.contains("Claude Code"))
         assertTrue(message.contains("latest") || message.contains("最新"))
-        assertTrue(message.contains("impersonate") || message.contains("冒充"))
+        assertTrue(
+            message.contains("impersonate") ||
+                message.contains("冒充") ||
+                message.contains("伪造客户端身份"),
+        )
         assertFalse(message.contains("User-Agent"))
     }
 
