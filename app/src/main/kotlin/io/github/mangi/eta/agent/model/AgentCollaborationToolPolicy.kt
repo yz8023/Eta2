@@ -49,8 +49,8 @@ internal object AgentCollaborationToolPolicy {
         }
         AgentCollaborationMode.DEFAULT,
         AgentCollaborationMode.TEAM,
-        AgentCollaborationMode.GOAL,
-        -> tools
+        AgentCollaborationMode.GOAL -> tools
+    }
 
     internal fun planReadOnlyToolNames(): Set<String> = PLAN_READ_ONLY_TOOLS
 }

@@ -465,15 +465,13 @@ internal fun ConversationKnowledgeGraphScreen(
                                     color = lineColor,
                                     start = start,
                                     end = end,
-                                    style = Stroke(
-                                        width = if (isExtracted) 1.5.dp.toPx() else 0.9.dp.toPx(),
-                                        cap = StrokeCap.Round,
-                                        pathEffect = if (isExtracted) {
-                                            null
-                                        } else {
-                                            PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))
-                                        },
-                                    ),
+                                    strokeWidth = if (isExtracted) 1.5.dp.toPx() else 0.9.dp.toPx(),
+                                    cap = StrokeCap.Round,
+                                    pathEffect = if (isExtracted) {
+                                        null
+                                    } else {
+                                        PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))
+                                    },
                                 )
                                 if (edge.directed) {
                                     val arrowLength = 7.dp.toPx()

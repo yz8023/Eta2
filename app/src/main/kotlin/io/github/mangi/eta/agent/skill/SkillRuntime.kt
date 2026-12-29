@@ -442,7 +442,7 @@ class SkillIndexService(
                         if (extractedBytes > limits.maxExtractedBytes) {
                             throw IOException("Skill 总文件大小超过导出上限")
                         }
-                        files += file
+                        files.add(file)
                         if (files.size > limits.maxEntries) throw IOException("Skill 文件数量超过导出上限")
                         return FileVisitResult.CONTINUE
                     }

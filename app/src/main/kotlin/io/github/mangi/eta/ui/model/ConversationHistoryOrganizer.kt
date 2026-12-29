@@ -109,7 +109,7 @@ internal object ConversationHistoryOrganizer {
             ?.takeIf { it.isNotBlank() && !it.equals("其他", ignoreCase = true) }
             ?.let { group ->
                 applicationAliases.firstNotNullOfOrNull { (label, aliases) ->
-                    aliases.firstOrNull(group::containsAlias)?.let { label }
+                    aliases.firstOrNull { alias -> group.containsAlias(alias) }?.let { label }
                 }?.let { return ConversationHistoryGroupKind.APPLICATION to it }
                 return ConversationHistoryGroupKind.TOPIC to normalizeAiGroup(group)
             }

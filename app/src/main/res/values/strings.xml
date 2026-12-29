@@ -284,6 +284,7 @@
   <string name="conversation_view_mode_organized_long_press">Long-press Organized to use AI on local titles and topics.</string>
   <string name="conversation_ai_organize_progress">AI organizing %1$d / %2$d</string>
   <string name="conversation_ai_organize_cancel">Cancel</string>
+  <string name="conversation_ai_organize_empty">No local conversations are available to organize.</string>
   <string name="conversation_ai_organize_done">Organized %1$d conversations; %2$d skipped or failed.</string>
   <string name="conversation_ai_organize_cancelled">Stopped after %1$d conversations; completed changes were kept.</string>
   <string name="conversation_ai_organize_failed">AI history organization failed. Existing titles were kept.</string>
