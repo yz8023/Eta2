@@ -63,4 +63,5 @@ Eta2 采用与自身数据路径相符的部分：集中处理日志、Logcat �
 
 - Google AAPT2 与 Android CLI 两个 Linux ARM64 制品的下载大小和 SHA-256 已与代码清单核对；没有执行下载到本机的 ARM64 程序。
 - 已新增 Android 构建安装脚本、脱敏和 Root 探测的单元测试。
-- 本地 Gradle 运行停留在 Gradle 9.9.3 Kotlin DSL 配置阶段，未进入源码编译；因此本地结果不作为成功证据。最终以 GitHub Actions 的 Lint、全量单测、APK 签名校验和 Release 资产为准。
+- GitHub Actions 预检 [52640078233](https://github.com/yz8023/Eta2/actions/runs/52640078233) 已通过 Lint、全量单测、Debug/Release APK 构建、APK 签名校验和 Release ZIP 打包。该次是未打 tag 的分支预检，未创建正式 Release。
+- 本地 Gradle 首次冷启动停留在 Gradle 9.9.3 Kotlin DSL 配置阶段，后续验证改由 GitHub Actions 完成。正式 tag 和发布资产仍待最后一轮 Action 确认。

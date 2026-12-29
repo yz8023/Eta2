@@ -146,8 +146,22 @@ exist.
   visible message window is replaced.
 - [x] Compare Mangi-11/Eta v4.0.4 and the supplied Melon/AiCode references;
   document adopted items, existing matches, and deferred candidates.
-- [ ] GitHub Actions Lint/unit tests, signed APK build, tag/version check, and
-  published APK/ZIP verification.
+- [x] Preflight GitHub Actions Lint/unit tests, signed APK build, APK check, and
+  release ZIP packaging passed on the untagged `eta2` branch.
+- [ ] Formal tag-triggered Action, tag/version check, and published APK/ZIP
+  verification.
+
+### v4.1.32 preflight evidence
+
+- Action run [52640078233](https://github.com/yz8023/Eta2/actions/runs/52640078233)
+  passed `:app:lintDebug`, `:app:testDebugUnitTest`, Debug/Release assembly,
+  APK verification, and release ZIP packaging on commit
+  `4f984b85ed155b1718c8546a66234b4acd1d63df`. It was a branch preflight, so no
+  GitHub Release was created by that run.
+- The earlier preflight attempts found and corrected invalid English Android
+  string escaping, a missing Compose `Box` import, one stale Apktool wrapper
+  assertion, and a quick-scroll history release race. The formal tag remains
+  the final publication gate.
 
 ## v4.1.18-eta2 remediation checklist
 
