@@ -3,9 +3,11 @@ package io.github.mangi.eta.ui.components
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxScope
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.ime
 import androidx.compose.foundation.layout.union
+import androidx.compose.foundation.layout.widthIn
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.DisposableEffect
@@ -21,6 +23,9 @@ import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalConfiguration
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.platform.LocalWindowInfo
 import androidx.compose.ui.unit.dp
 import io.github.mangi.eta.ui.app.LocalTopLayer
 import top.yukonga.miuix.kmp.window.LocalWindowComponentFrame
@@ -46,7 +51,7 @@ internal class TopLayerEntry {
 internal fun TopLayer(content: @Composable BoxScope.() -> Unit) {
     val layer = LocalTopLayer.current
     if (layer == null) {
-        Box(modifier = Modifier.fillMaxSize(), content = content)
+        Box(modifier = Modifier.windowBoundedFillMaxSize(), content = content)
         return
     }
     val entry = remember { TopLayerEntry() }
@@ -81,7 +86,10 @@ internal fun TopLayerHost(
         )
     }
     CompositionLocalProvider(LocalWindowComponentFrame provides popupFrame) {
-        Box(modifier = modifier.fillMaxSize()) {
+        // GlassTransformPopup keeps a transformed anchor in this host and measures it with the
+        // host's incoming maximum constraints. fillMaxSize() alone does not bound an unbounded
+        // parent, so an Infinity height can escape as Int.MAX_VALUE into its graphics layer.
+        Box(modifier = modifier.windowBoundedFillMaxSize()) {
             Box(
                 modifier = Modifier.onSizeChanged { size ->
                     currentOnActiveOverlayChanged(size.width > 0 && size.height > 0)
@@ -94,3 +102,27 @@ internal fun TopLayerHost(
         }
     }
 }
+
+/**
+ * Bound popup hosts to the real app window even when an ancestor forwards an unbounded height.
+ * Invalid/extreme Compose window sizes fall back to Android's finite screen configuration.
+ */
+@Composable
+private fun Modifier.windowBoundedFillMaxSize(): Modifier {
+    val windowSize = LocalWindowInfo.current.containerSize
+    val configuration = LocalConfiguration.current
+    val density = LocalDensity.current
+    val maxWidth = with(density) {
+        windowSize.width.takeIf { it in 1..MAX_WINDOW_AXIS_PX }?.toDp()
+            ?: configuration.screenWidthDp.coerceIn(1, MAX_WINDOW_AXIS_PX).dp
+    }
+    val maxHeight = with(density) {
+        windowSize.height.takeIf { it in 1..MAX_WINDOW_AXIS_PX }?.toDp()
+            ?: configuration.screenHeightDp.coerceIn(1, MAX_WINDOW_AXIS_PX).dp
+    }
+    return widthIn(max = maxWidth)
+        .heightIn(max = maxHeight)
+        .fillMaxSize()
+}
+
+private const val MAX_WINDOW_AXIS_PX = 16_384

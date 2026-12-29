@@ -1132,3 +1132,38 @@ GitHub Actions' clean runner for the authoritative build and verification.
 - ZIP SHA-256:
   `082d84efd97d781eb502c20f6375a8c0091ecb48f05261a253f1077d4cbff62d`
 
+## v4.1.31-eta2: popup crash guard, organizer idempotence, concise memory
+
+### Findings
+
+- The reported `900 x 2147483647` drawing size is consistent with the chat
+  overlay host forwarding an unbounded Compose height. Miuix
+  `GlassTransformPopup` measures its retained anchor from the host's maximum
+  constraints; `fillMaxSize()` does not make an unbounded maximum finite. Skills,
+  authorization, and app-row long-press all use this shared top-layer path.
+- The history organizer selected every inactive local record on every invocation.
+  It only persisted non-empty AI group labels, so a valid title result without a
+  group had no completion marker and could be sent again.
+- Matt Pocock's Skills emphasize shared domain vocabulary to avoid repeating
+  explanations. Eta already has bounded persistent memory and a stable auto-save
+  policy, so the useful part is concise, merged memory entries; importing a
+  separate Skill body on each task would add unnecessary prompt/tool traffic.
+
+### Changes
+
+- [x] Bound top-layer hosts to `LocalWindowInfo.containerSize`, with a finite
+  Android screen-configuration fallback for zero or extreme dimensions. Apply
+  the same bound to the standalone fallback host.
+- [x] Persist an explicit organizer-only sidecar marker when a successful title
+  result has no group, and exclude marked records from later runs. A user rename
+  clears the marker along with the old AI group.
+- [x] Update the empty-state copy to say there are no unorganized local
+  conversations waiting.
+- [x] Merge repeated memory preferences into concise reusable rules, preserving
+  exact paths/exceptions and excluding raw dialogue. Reuse the existing memory
+  prompt; do not add a Skill index entry or another model request.
+- [ ] GitHub Actions lint/unit/build/release and published APK/ZIP inspection.
+- Device interaction for the three reported popup paths is not available in
+  this workspace. The released code should still be checked on-device for
+  Skills selection, authorization selection, and app long-press.
+

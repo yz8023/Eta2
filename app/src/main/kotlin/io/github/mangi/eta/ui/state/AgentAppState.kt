@@ -75,6 +75,7 @@ import io.github.mangi.eta.ui.model.AgentMessageUi
 import io.github.mangi.eta.ui.model.AgentModelPickerProjector
 import io.github.mangi.eta.ui.model.AgentModelPickerUiState
 import io.github.mangi.eta.ui.model.ConversationModeUi
+import io.github.mangi.eta.ui.model.ConversationHistoryOrganizer
 import io.github.mangi.eta.ui.model.ConversationPaneUiState
 import io.github.mangi.eta.ui.model.ConversationHistoryAiOrganizationUiState
 import io.github.mangi.eta.ui.model.ConversationHistoryLoadState
@@ -2442,7 +2443,9 @@ internal class AgentAppState(
             aiGroupLabels = conversationAiGroupLabels,
         )
         val targets = allLocalConversations.filterNot { conversation ->
-            conversation.isActiveRun || conversation.id.isReadOnlyExternalArchiveConversation()
+            conversation.isActiveRun ||
+                conversation.id.isReadOnlyExternalArchiveConversation() ||
+                conversation.id in conversationAiGroupLabels
         }
         if (targets.isEmpty()) {
             setHistoryAiOrganizationState(
@@ -2725,7 +2728,10 @@ internal class AgentAppState(
                 return@forEach
             }
             nextTitles[result.id] = result.title
-            result.group.takeIf(String::isNotBlank)?.let { nextGroups[result.id] = it }
+            nextGroups[result.id] = result.group
+                .takeIf(String::isNotBlank)
+                ?.takeUnless { it.equals(ConversationHistoryOrganizer.ORGANIZED_ONLY_MARKER, ignoreCase = true) }
+                ?: ConversationHistoryOrganizer.ORGANIZED_ONLY_MARKER
             titleGenerationJobs.remove(result.id)?.cancel()
             pendingAutoTitleFallbacks.remove(result.id)
             autoTitleAttemptedIds.add(result.id)

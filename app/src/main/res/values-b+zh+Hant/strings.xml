@@ -363,7 +363,7 @@
   <string name="conversation_view_mode_organized_long_press">長按「整理」以 AI 整理本機會話標題與主題。</string>
   <string name="conversation_ai_organize_progress">AI 整理中 %1$d / %2$d</string>
   <string name="conversation_ai_organize_cancel">取消</string>
-  <string name="conversation_ai_organize_empty">目前沒有可整理的本機對話。</string>
+  <string name="conversation_ai_organize_empty">目前沒有待整理的本機對話。</string>
   <string name="conversation_ai_organize_done">已整理 %1$d 則會話；%2$d 則略過或失敗。</string>
   <string name="conversation_ai_organize_cancelled">已在 %1$d 則後停止；已完成的變更已保留。</string>
   <string name="conversation_ai_organize_failed">AI 整理失敗，原有標題已保留。</string>

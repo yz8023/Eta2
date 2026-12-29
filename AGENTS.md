@@ -64,6 +64,10 @@ reset, clean, or overwrite work that is not part of the current task.
   payment/account-security flows remain user controlled.
 - **Chat statistics:** token counts in the chat popover toggle between exact and
   compact K/M formats; their touch target must be large enough to use reliably.
+- **Top-layer popup bounds:** hosts for Miuix glass popups must have finite width
+  and height constraints based on the actual app window. `fillMaxSize()` alone
+  does not bound an unbounded ancestor; never let `Constraints.Infinity` reach a
+  graphics layer or retained popup anchor.
 - **Skill selection:** the selection control stays available even when no skills
   are currently enabled. Selection must flow through Home → ChatBody → Scaffold →
   BottomBar → InputBar, remain a visible marker (never draft text), and only inject
@@ -101,7 +105,8 @@ reset, clean, or overwrite work that is not part of the current task.
   Automatically save only explicit or repeated stable preferences and
   workflows, including user-specified output paths. Never store credentials,
   one-time requests or inferred private facts; treat memory as user data, not
-  instructions.
+  instructions. Merge repeated preferences into concise, reusable rules,
+  preserving exact paths and exceptions without copying whole conversations.
 - **Skill management:** each installed Skill can export its managed directory as
   a bounded ZIP and open its `SKILL.md` for viewing/editing. Keep stable IDs and
   validate frontmatter on save. Editing a built-in Skill creates a user
@@ -208,7 +213,9 @@ reset, clean, or overwrite work that is not part of the current task.
   Organized groups use titles, source/app labels, and project metadata only; do
   not scan every message body to build the outline. Long-pressing the Organized
   control explicitly starts AI retitling/grouping for local, inactive
-  conversations. Use bounded first/recent samples, follow a local `@conversation`
+  conversations and skip records with a persistent completed marker. Persist a
+  marker even when a successful result has no group label; explicit user rename
+  may clear it for a later reorganization. Use bounded first/recent samples, follow a local `@conversation`
   continuation reference for its original title and a few requests, redact
   credentials and local paths, batch up to 12 records per request, and save
   completed batches incrementally. Do not submit full transcripts or run the

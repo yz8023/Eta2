@@ -27,6 +27,9 @@ internal data class ConversationHistoryGroup(
  * It deliberately never reads conversation bodies or invokes a model.
  */
 internal object ConversationHistoryOrganizer {
+    /** Persistent sidecar value for a processed conversation whose model returned no group. */
+    const val ORGANIZED_ONLY_MARKER = "__eta_ai_organized__"
+
     private val continuationWrapped = Regex(
         """^\s*(?:续聊|续接|continue)\s*[:：]?\s*[（(](.*?)[）)]\s*(?:[/·-]\s*\d+|\d+)?\s*$""",
         RegexOption.IGNORE_CASE,
@@ -106,7 +109,11 @@ internal object ConversationHistoryOrganizer {
 
         conversation.aiGroupLabel
             ?.trim()
-            ?.takeIf { it.isNotBlank() && !it.equals("其他", ignoreCase = true) }
+            ?.takeIf {
+                it.isNotBlank() &&
+                    !it.equals("其他", ignoreCase = true) &&
+                    !it.equals(ORGANIZED_ONLY_MARKER, ignoreCase = true)
+            }
             ?.let { group ->
                 applicationAliases.firstNotNullOfOrNull { (label, aliases) ->
                     aliases.firstOrNull { alias -> group.containsAlias(alias) }?.let { label }
