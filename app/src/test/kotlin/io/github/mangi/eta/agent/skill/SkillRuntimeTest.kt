@@ -148,6 +148,34 @@ class SkillRuntimeTest {
     }
 
     @Test
+    fun curatedMtAndOwnedScreenCaptureSkillsArePackagedWithChineseLabels() {
+        val workingDirectory = File(requireNotNull(System.getProperty("user.dir")))
+        val assetsRoot = listOf(
+            File(workingDirectory, "app/src/main/assets"),
+            File(workingDirectory, "src/main/assets"),
+        ).first { it.isDirectory }
+        val manifest = JSONObject(File(assetsRoot, "builtin_skills/manifest.json").readText())
+        val skills = manifest.getJSONArray("skills")
+
+        listOf(
+            "mt-manager-safe-analysis" to "MT 管理器与 Smali 入门",
+            "android-own-app-screen-capture-test" to "自有应用截图与屏幕翻译测试",
+        ).forEach { (id, expectedDisplayName) ->
+            val entry = (0 until skills.length())
+                .map { skills.getJSONObject(it) }
+                .single { it.getString("id") == id }
+            val skillFile = File(assetsRoot, "${entry.getString("assetPath")}/SKILL.md")
+            val parsed = SkillParser.parseSkillFile(skillFile)
+
+            assertEquals(id, parsed?.frontmatter?.get("name"))
+            assertEquals(expectedDisplayName, parsed?.frontmatter?.get("display-name"))
+            assertEquals(expectedDisplayName, entry.getString("displayName"))
+            assertTrue(entry.getBoolean("hasReferences"))
+            assertTrue(File(skillFile.parentFile, "references").listFiles().orEmpty().isNotEmpty())
+        }
+    }
+
+    @Test
     fun scanAndDeleteNeverFollowSkillDirectorySymlinkOutsideRoot() {
         val skillsRoot = temporaryFolder.newFolder("symlink-skills")
         val externalRoot = temporaryFolder.newFolder("external-skill")

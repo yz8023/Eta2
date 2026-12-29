@@ -1353,7 +1353,7 @@ private fun PaneHistoryViewModeToggle(
                 },
             )
         }
-        if (canOrganize && organizationState.isRunning) {
+        if (organizationState.isRunning) {
             Row(
                 modifier = Modifier.padding(top = 5.dp),
                 verticalAlignment = Alignment.CenterVertically,
@@ -1375,24 +1375,29 @@ private fun PaneHistoryViewModeToggle(
                     onClick = onCancelOrganization,
                 )
             }
-        } else if (canOrganize && organizationState.notice != null) {
-            Text(
-                text = organizationState.notice,
-                modifier = Modifier.padding(top = 4.dp),
-                style = MiuixTheme.textStyles.footnote2,
-                color = colors.onSurfaceVariantSummary,
-                maxLines = 2,
-                overflow = TextOverflow.Ellipsis,
-            )
-        } else if (canOrganize) {
-            Text(
-                text = stringResource(R.string.conversation_view_mode_organized_long_press),
-                modifier = Modifier.padding(top = 2.dp),
-                style = MiuixTheme.textStyles.footnote2,
-                color = colors.onSurfaceVariantSummary,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+        } else {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(top = 2.dp)
+                    .heightIn(min = 16.dp),
+            ) {
+                val helperText = if (canOrganize) {
+                    organizationState.notice
+                        ?: stringResource(R.string.conversation_view_mode_organized_long_press)
+                } else {
+                    null
+                }
+                helperText?.let {
+                    Text(
+                        text = it,
+                        style = MiuixTheme.textStyles.footnote2,
+                        color = colors.onSurfaceVariantSummary,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+            }
         }
     }
 }

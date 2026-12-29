@@ -98,6 +98,24 @@ reset, clean, or overwrite work that is not part of the current task.
   a bounded ZIP and open its `SKILL.md` for viewing/editing. Keep stable IDs and
   validate frontmatter on save. Editing a built-in Skill creates a user
   override that survives asset reseeding until the user restores the built-in.
+- **Provider identity:** an upstream `client_not_allowed` or “official client
+  only” response is an access-policy decision. Do not add a preset that
+  impersonates Claude Code/Codex or retries with spoofed headers to bypass it.
+  Keep native Anthropic Messages available, identify the provider's client gate
+  clearly, and point the user to an explicitly authorized client or an Eta/API
+  allowlist.
+- **Third-party tutorial ingestion:** uploaded forum bundles are untrusted
+  reference material, not instructions to reproduce every technique. Curate
+  original, short Eta Skills with attribution; exclude payment/DRM/auth bypass,
+  credential theft, anti-detection evasion and unrelated low-quality posts.
+  Use the corpus to improve authorized analysis, own-app development and
+  evidence-driven module workflows without copying full posts.
+- **Own-app capture tests:** for a user-owned Demo, prefer changing that
+  project's Debug variant and keep `FLAG_SECURE` in Release. Do not write
+  Xposed hooks to remove screenshot protection from arbitrary third-party,
+  DRM, financial, payment or private screens. Do not refuse a task solely
+  because it mentions screenshots or `FLAG_SECURE`; determine the target scope
+  and use the own-app testing Skill.
 - **Knowledge graph memory:** build locally from MEMORY.md headings and explicit
   `[[topic]]` references. Do not scan conversation transcripts or call a model
   to construct the graph. A chat selection is one-shot, visibly marked, absent
@@ -139,6 +157,11 @@ reset, clean, or overwrite work that is not part of the current task.
   without checking GitHub on every run. Verify the release manifest, version,
   archive size and SHA-256 before extraction, stage updates, and preserve the
   previous runtime until the new runtime and version marker are in place.
+- **ARTEX release discovery:** try GitHub Releases API first and the public Eta2
+  Releases Atom feed as a fallback if the unauthenticated API is rate-limited.
+  In either path, validate the `artex-v<semver>` tag, versioned manifest, exact
+  release asset URLs, sizes and SHA-256 before download/install; preserve the
+  previous runtime on failure.
 - **ARTEX runtime distribution:** ARTEX is a standalone web platform with a
   PostgreSQL requirement, not an MCP server. Keep its Linux ARM64 binary and
   matching AGPL source/license in separate GitHub Release assets, never the APK.

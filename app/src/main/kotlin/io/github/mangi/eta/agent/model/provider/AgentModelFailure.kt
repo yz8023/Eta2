@@ -257,13 +257,23 @@ internal class AgentModelFailure(
             if (code != "client_not_allowed" && code != "chat_completions_disabled") return null
             val detail = providerDetail(error)
             return if (code == "client_not_allowed") {
+                val providerMessage = error?.optString("message").orEmpty()
+                val claudeCodeOnly = requiresLatestClaudeCode(providerMessage)
                 AgentModelFailure(
                     "CLIENT_NOT_ALLOWED",
                     false,
                     appendDetail(
                         AppStrings.get(
-                            R.string.model_err_client_not_allowed,
-                            "上游拒绝了当前 API 客户端或请求方式（client_not_allowed）。这是服务商访问策略；Eta2 不会自动切换身份或重试。请查看服务商支持列表，或联系服务商确认。",
+                            if (claudeCodeOnly) {
+                                R.string.model_err_claude_code_client_required
+                            } else {
+                                R.string.model_err_client_not_allowed
+                            },
+                            if (claudeCodeOnly) {
+                                "该上游只允许最新版 Claude Code；Eta2 不是 Claude Code，不能靠伪造客户端身份绕过此限制。请使用服务商允许的官方客户端，或联系服务商开通 Eta/API 访问。"
+                            } else {
+                                "上游拒绝了当前 API 客户端或请求方式（client_not_allowed）。这是服务商访问策略；Eta2 不会自动切换身份或重试。请查看服务商支持列表，或联系服务商确认。"
+                            },
                         ),
                         detail,
                     ),
@@ -281,6 +291,15 @@ internal class AgentModelFailure(
                     ),
                 )
             }
+        }
+
+        private fun requiresLatestClaudeCode(message: String): Boolean {
+            if (message.isBlank()) return false
+            val normalized = message.lowercase()
+            val namesClaudeCode = normalized.contains("claude code")
+            val requiresLatest = normalized.contains("latest") || normalized.contains("newest") || normalized.contains("最新")
+            val saysOnly = normalized.contains("only") || normalized.contains("仅") || normalized.contains("只允许")
+            return namesClaudeCode && requiresLatest && saysOnly
         }
 
         /**

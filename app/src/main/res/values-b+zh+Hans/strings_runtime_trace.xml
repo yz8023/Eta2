@@ -719,6 +719,7 @@
     <string name="model_err_connection_failed">模型连接中断或暂时无法建立，请检查网络与服务商状态。</string>
     <string name="model_err_auth_failed">模型接口认证失败，请检查 API Key。</string>
     <string name="model_err_client_not_allowed">上游拒绝了当前 API 客户端或请求方式（client_not_allowed）。这是服务商访问策略；Eta2 不会自动切换身份或重试。请查看服务商支持列表，或联系服务商确认。</string>
+    <string name="model_err_claude_code_client_required">该上游明确只允许最新版 Claude Code。Eta2 不会冒充 Claude Code 或绕过客户端白名单。请使用服务商允许的客户端，或联系服务商开通 Eta/API 访问。</string>
     <string name="model_err_chat_completions_disabled">上游已关闭 Chat Completions 接口。仅在服务商文档明确支持时切换到其他协议；单改客户端身份或请求头不能开启该接口。</string>
     <string name="model_err_upstream_client_policy">服务商返回了第三方客户端/代理调用的策略提示%1$s。Eta2 不会自动重试；请查看服务商支持范围或联系服务商确认。</string>
     <string name="tool_err_virtual_display_backend_unavailable">后台小窗不可用：Root/LSPosed 后端未启用。本次没有把目标应用切到前台。</string>

@@ -49,7 +49,7 @@ class AgentCollaborationModeTransitionTest {
     }
 
     @Test
-    fun switchingBetweenTeamAndTaskBoardDoesNotChangeAuthorizationOrGoalState() {
+    fun switchingBetweenTeamAndTaskBoardDoesNotChangeGoalState() {
         assertEquals(
             AgentGoalStatus.ACTIVE,
             AgentCollaborationModeTransition.goalStatus(
@@ -60,7 +60,7 @@ class AgentCollaborationModeTransitionTest {
             ),
         )
         assertEquals(
-            AgentGoalStatus.PAUSED,
+            AgentGoalStatus.ACTIVE,
             AgentCollaborationModeTransition.goalStatus(
                 currentMode = AgentCollaborationMode.GOAL,
                 nextMode = AgentCollaborationMode.TASK_BOARD,

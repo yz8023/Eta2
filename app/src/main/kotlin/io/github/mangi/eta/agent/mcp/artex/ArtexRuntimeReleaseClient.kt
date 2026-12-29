@@ -12,6 +12,8 @@ import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.ensureActive
 import kotlinx.coroutines.withContext
 import okhttp3.Request
+import org.jsoup.Jsoup
+import org.jsoup.parser.Parser
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -29,11 +31,13 @@ internal data class ArtexRuntimeRelease(
 /** Fetches only versioned ARM64 runtime releases; source and license remain separate assets. */
 internal object ArtexRuntimeReleaseClient {
     private const val RELEASES_URL = "https://api.github.com/repos/yz8023/Eta2/releases?per_page=100"
+    private const val RELEASES_ATOM_URL = "https://github.com/yz8023/Eta2/releases.atom"
     private const val RELEASE_TAG_PREFIX = "artex-v"
     private const val MANIFEST_NAME = "artex-runtime-manifest.json"
     private const val CACHE_FILE_NAME = "artex/release-metadata.json"
     private const val CACHE_TTL_MS = 12L * 60 * 60 * 1000
     private const val MAX_RELEASES_JSON_BYTES = 4 * 1024 * 1024
+    private const val MAX_RELEASES_ATOM_BYTES = 512 * 1024
     private const val MAX_MANIFEST_BYTES = 32 * 1024
     private const val MAX_ARCHIVE_BYTES = 512L * 1024 * 1024
     private const val RESERVE_BYTES = 32L * 1024 * 1024
@@ -143,6 +147,20 @@ internal object ArtexRuntimeReleaseClient {
     }
 
     private fun fetchLatestRelease(): ArtexRuntimeRelease {
+        val apiResult = runCatching { fetchLatestReleaseFromApi() }
+        apiResult.getOrNull()?.let { return it }
+        val apiFailure = apiResult.exceptionOrNull()
+            ?: throw IOException("GitHub Releases API 未返回 ARTEX 版本")
+        return runCatching { fetchLatestReleaseFromAtom() }.getOrElse { feedFailure ->
+            throw IOException(
+                "GitHub Releases API 查询失败（${apiFailure.message ?: apiFailure.javaClass.simpleName}），" +
+                    "备用 Releases Feed 也失败（${feedFailure.message ?: feedFailure.javaClass.simpleName}）",
+                apiFailure,
+            )
+        }
+    }
+
+    private fun fetchLatestReleaseFromApi(): ArtexRuntimeRelease {
         val releases = JSONArray(getText(RELEASES_URL, MAX_RELEASES_JSON_BYTES))
         val latest = buildList {
             for (index in 0 until releases.length()) {
@@ -164,6 +182,78 @@ internal object ArtexRuntimeReleaseClient {
         val manifest = JSONObject(getText(manifestUrl, MAX_MANIFEST_BYTES))
         return parseRuntimeRelease(latest.tag, assets, manifest)
     }
+
+    private fun fetchLatestReleaseFromAtom(): ArtexRuntimeRelease {
+        val feed = getText(
+            url = RELEASES_ATOM_URL,
+            maxBytes = MAX_RELEASES_ATOM_BYTES,
+            accept = "application/atom+xml, application/xml;q=0.9",
+        )
+        val tag = latestArtexTagFromAtom(feed)
+        val manifestUrl = releaseAssetUrl(tag, MANIFEST_NAME)
+        val manifest = JSONObject(
+            getText(
+                url = manifestUrl,
+                maxBytes = MAX_MANIFEST_BYTES,
+                accept = "application/json, application/octet-stream;q=0.9",
+            ),
+        )
+        return parseRuntimeReleaseFromAtom(tag, manifest)
+    }
+
+    internal fun parseRuntimeReleaseFromAtom(
+        tag: String,
+        manifest: JSONObject,
+    ): ArtexRuntimeRelease {
+        val archiveName = manifest.optString("archive")
+        val sourceArchiveName = manifest.optString("sourceArchive")
+        val assets = JSONArray()
+            .put(
+                JSONObject()
+                    .put("name", archiveName)
+                    .put("size", manifest.optLong("sizeBytes", -1L))
+                    .put("digest", "sha256:${manifest.optString("sha256")}")
+                    .put("browser_download_url", releaseAssetUrl(tag, archiveName)),
+            )
+            .put(
+                JSONObject()
+                    .put("name", sourceArchiveName)
+                    .put("size", manifest.optLong("sourceSizeBytes", -1L))
+                    .put("digest", "sha256:${manifest.optString("sourceSha256")}")
+                    .put("browser_download_url", releaseAssetUrl(tag, sourceArchiveName)),
+            )
+        return parseRuntimeRelease(tag, assets, manifest)
+    }
+
+    /** Parses only release links from the repository's public Atom feed; unrelated tags are ignored. */
+    internal fun latestArtexTagFromAtom(feedXml: String): String {
+        val document = Jsoup.parse(feedXml, "", Parser.xmlParser())
+        val matchingTags = document.select("entry link[rel=alternate]")
+            .mapNotNull { link ->
+                val uri = runCatching { URI(link.attr("href")) }.getOrNull() ?: return@mapNotNull null
+                if (uri.scheme != "https" || uri.host != "github.com") return@mapNotNull null
+                val pathPrefix = "/yz8023/Eta2/releases/tag/"
+                if (!uri.path.startsWith(pathPrefix)) return@mapNotNull null
+                val tag = uri.path.removePrefix(pathPrefix).substringBefore('/')
+                if (tag.startsWith(RELEASE_TAG_PREFIX) && parseVersion(tag.removePrefix(RELEASE_TAG_PREFIX)) != null) {
+                    tag
+                } else {
+                    null
+                }
+            }
+            .distinct()
+        return matchingTags.maxWithOrNull(
+            Comparator { left, right ->
+                compareVersions(
+                    left.removePrefix(RELEASE_TAG_PREFIX),
+                    right.removePrefix(RELEASE_TAG_PREFIX),
+                )
+            },
+        ) ?: throw IOException("备用 Releases Feed 中没有有效的 ARTEX 版本")
+    }
+
+    private fun releaseAssetUrl(tag: String, name: String): String =
+        "https://github.com/yz8023/Eta2/releases/download/$tag/$name"
 
     internal fun parseRuntimeRelease(
         tag: String,
@@ -242,15 +332,31 @@ internal object ArtexRuntimeReleaseClient {
         return uri.toASCIIString()
     }
 
-    private fun getText(url: String, maxBytes: Int): String {
+    private fun getText(
+        url: String,
+        maxBytes: Int,
+        accept: String = "application/vnd.github+json",
+    ): String {
         val request = Request.Builder()
             .url(url)
             .header("User-Agent", "Eta2-ARTEX-Runtime-Installer")
-            .header("Accept", "application/vnd.github+json")
-            .header("X-GitHub-Api-Version", "2022-11-28")
+            .header("Accept", accept)
+            .apply {
+                if (runCatching { URI(url).host == "api.github.com" }.getOrDefault(false)) {
+                    header("X-GitHub-Api-Version", "2022-11-28")
+                }
+            }
             .build()
         client.newCall(request).execute().use { response ->
-            if (!response.isSuccessful) throw IOException("GitHub HTTP ${response.code}")
+            if (!response.isSuccessful) {
+                val rateLimitRemaining = response.header("X-RateLimit-Remaining")
+                val rateLimitNote = if (response.code == 403 && rateLimitRemaining == "0") {
+                    "（GitHub API 未认证请求额度已用尽）"
+                } else {
+                    ""
+                }
+                throw IOException("GitHub HTTP ${response.code}$rateLimitNote")
+            }
             val body = response.body ?: throw IOException("GitHub 返回空响应")
             if (body.contentLength() > maxBytes) throw IOException("ARTEX 发布元数据超过大小限制")
             val bytes = body.byteStream().use { it.readNBytes(maxBytes + 1) }

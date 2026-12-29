@@ -35,10 +35,8 @@ internal object AgentCollaborationModeTransition {
     ): AgentGoalStatus = when {
         nextMode == AgentCollaborationMode.GOAL && currentStatus == AgentGoalStatus.PAUSED ->
             AgentGoalStatus.ACTIVE
-        (
-            (currentMode == AgentCollaborationMode.GOAL && nextMode != AgentCollaborationMode.GOAL) ||
-                (currentMode != AgentCollaborationMode.DEFAULT && nextMode == AgentCollaborationMode.DEFAULT)
-            ) &&
+        nextMode == AgentCollaborationMode.DEFAULT &&
+            currentMode != AgentCollaborationMode.DEFAULT &&
             currentStatus == AgentGoalStatus.ACTIVE &&
             hasObjective -> AgentGoalStatus.PAUSED
         else -> currentStatus

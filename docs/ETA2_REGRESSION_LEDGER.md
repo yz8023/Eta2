@@ -976,7 +976,65 @@ GitHub Actions' clean runner for the authoritative build and verification.
   verification and formal Release publication.
 - [ ] Verify the published tag, version, signer, assets and checksums below.
 
+### 2026-12-29 addendum
+
+- **Claude Code 403:** the supplied response is an explicit upstream `client_not_allowed`
+  rule (“latest Claude Code only”), not an Anthropic Messages formatting error.
+  Eta2 already sends native Anthropic Messages requests; adding Claude Code
+  identity headers would impersonate a client that the provider allowlists.
+  Keep the request as Eta, never auto-rotate identities, and make the error
+  state that only a provider-approved client or Eta/API allowlist can resolve it.
+- **ARTEX HTTP 403:** the existing updater queried the unauthenticated
+  `/releases?per_page=100` API and surfaced only `GitHub HTTP 403`; no fallback
+  existed. The captured error has no response headers, so the precise GitHub
+  cause cannot be proved from it. Add a public Releases Atom fallback, then fetch
+  the tag-specific manifest and run the same strict tag/asset/size/SHA checks.
+- **Screenshot-test false refusal:** the refusal came from the model response,
+  not a local Eta detector. The generic module workflow did not clearly separate
+  a user's own Demo Debug build from removing third-party screenshot protections.
+  Add an own-app testing Skill and a compact system rule; keep third-party,
+  DRM, financial, payment and private-window restrictions intact.
+- **Uploaded reverse-engineering corpus:** the ZIP contains 512 posts, including
+  ordinary MT/Smali material and posts on paid-feature, signature, auth and
+  anti-detection bypass. Do not package all 7.6 MiB or copy unsafe tutorials.
+  Curate short original MT/Smali and module-migration references with source
+  attribution; keep API 102 and DexKit 2.3.1 as Eta2's actual build contract.
+  The inspected source titles and selection decisions are documented in
+  [MT_TUTORIAL_CORPUS_REVIEW_2026-12-29.md](MT_TUTORIAL_CORPUS_REVIEW_2026-12-29.md).
+
+- [x] Add specific Claude Code-only policy explanation; do not add an
+  impersonation preset.
+- [x] Add a GitHub Releases Atom fallback for ARTEX discovery, retaining the
+  release manifest and SHA-256 validation and adding parser/manifest tests.
+- [x] Add self-owned Demo screenshot/translation guidance, with Debug-only
+  source changes and third-party protection boundaries.
+- [x] Add curated `mt-manager-safe-analysis` Skill references and Chinese labels.
+- [x] Add regression tests for the provider policy explanation and owned-app
+  screenshot-scope prompt.
+
+### v4.1.29 preflight history
+
+- Run [52432473777](https://github.com/yz8023/Eta2/actions/runs/52432473777)
+  found production compile errors in the collaboration `when` block, ZIP file
+  collection, alias lookup, graph line drawing and one missing string resource.
+  They were fixed before the next run.
+- Run [52433063962](https://github.com/yz8023/Eta2/actions/runs/52433063962)
+  compiled and built Debug/Release APKs, verified signing and ZIP packaging,
+  then failed compiling a new test because `assertFalse` was missing and
+  `runBlocking` needed an explicit result type. Corrected in `4fcdd016`.
+- Run [52434462572](https://github.com/yz8023/Eta2/actions/runs/52434462572)
+  passed Debug/Release compilation, signing and APK/ZIP packaging. Its unit
+  suite completed 2,545 tests with two failures: the goal-transition test
+  expected GOAL→PLAN to preserve ACTIVE status, and the history-panel test
+  found row positions changed when the AI hint disappeared in multi-select.
+  The original goal transition was restored and the hint row now reserves
+  stable height. This run predates the current addendum and is not final
+  verification.
+
+- [ ] Run Lint/unit tests and signed builds against the final addendum commit;
+  publish only after this final revision passes.
+
 ### v4.1.29 verification and release evidence
 
-Pending GitHub Actions completion.
+Pending final full test run and formal Release.
 

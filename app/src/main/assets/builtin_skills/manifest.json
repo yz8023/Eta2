@@ -542,13 +542,35 @@
     {
       "id": "xposed-module-builder",
       "name": "xposed-module-builder",
-      "description": "为选定的已安装 Android 应用生成独立的界面精简 LSPosed 模块；默认使用 libxposed API 102 与 DexKit 2.3.1 做混淆和版本适配，自动构建、检查和报告测试。用户选择应用后要求精简界面时使用。",
+      "description": "为选定的已安装 Android 应用生成独立的界面精简 LSPosed 模块；默认使用 libxposed API 102 与 DexKit 2.3.1 做混淆和版本适配，自动构建、检查和报告测试。用户选择应用后要求精简界面或测试自有 Demo 模块时使用；自有应用 FLAG_SECURE/截图兼容任务同时读取 android-own-app-screen-capture-test。",
       "assetPath": "builtin_skills/xposed-module-builder",
       "hasScripts": false,
       "hasReferences": false,
       "hasAssets": false,
       "hasEvals": false,
       "displayName": "LSPosed 模块生成与适配"
+    },
+    {
+      "id": "android-own-app-screen-capture-test",
+      "name": "android-own-app-screen-capture-test",
+      "description": "为用户自己的 Android 应用或隔离 Demo 验证 FLAG_SECURE、截图、录屏和 ColorOS 屏幕翻译兼容性；优先使用 Debug-only 源码改动、测试页和无障碍文本断言，不移除第三方受保护界面的安全限制。",
+      "assetPath": "builtin_skills/android-own-app-screen-capture-test",
+      "hasScripts": false,
+      "hasReferences": true,
+      "hasAssets": false,
+      "hasEvals": false,
+      "displayName": "自有应用截图与屏幕翻译测试"
+    },
+    {
+      "id": "mt-manager-safe-analysis",
+      "name": "mt-manager-safe-analysis",
+      "description": "学习或使用 MT 管理器做授权 APK 结构、Manifest、资源、DEX 与 Smali 的只读分析；涉及 MT 管理器界面、Smali 读码或用户自有 Demo 的模块验证时触发。调用 MT MCP 工具时改用 mt-mcp-apk-analyzer。",
+      "assetPath": "builtin_skills/mt-manager-safe-analysis",
+      "hasScripts": false,
+      "hasReferences": true,
+      "hasAssets": false,
+      "hasEvals": false,
+      "displayName": "MT 管理器与 Smali 入门"
     },
     {
       "id": "project-evolve",

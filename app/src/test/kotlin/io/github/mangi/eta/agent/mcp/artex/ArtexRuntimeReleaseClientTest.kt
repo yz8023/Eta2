@@ -54,6 +54,35 @@ class ArtexRuntimeReleaseClientTest {
         assertTrue(ArtexRuntimeReleaseClient.compareVersions("0.4.0", "0.3.15") > 0)
     }
 
+    @Test
+    fun atomFallbackSelectsOnlyTheHighestArtexTagFromEta2ReleaseLinks() {
+        val feed = """
+            <?xml version="1.0" encoding="UTF-8"?>
+            <feed xmlns="http://www.w3.org/2005/Atom">
+              <entry><title>Eta2 app</title><link rel="alternate" href="https://github.com/yz8023/Eta2/releases/tag/v4.1.29-eta2"/></entry>
+              <entry><title>ARTEX 0.3.9</title><link rel="alternate" href="https://github.com/yz8023/Eta2/releases/tag/artex-v0.3.9"/></entry>
+              <entry><title>ARTEX 0.3.15</title><link rel="alternate" href="https://github.com/yz8023/Eta2/releases/tag/artex-v0.3.15"/></entry>
+              <entry><title>Not this repository</title><link rel="alternate" href="https://github.com/example/Eta2/releases/tag/artex-v9.9.9"/></entry>
+            </feed>
+        """.trimIndent()
+
+        assertEquals("artex-v0.3.15", ArtexRuntimeReleaseClient.latestArtexTagFromAtom(feed))
+    }
+
+    @Test
+    fun atomManifestBuildsSameValidatedRuntimeMetadataAsApiAssets() {
+        val release = ArtexRuntimeReleaseClient.parseRuntimeReleaseFromAtom(
+            tag = "artex-v0.3.15",
+            manifest = manifest(),
+        )
+
+        assertEquals(runtimeName, release.archiveName)
+        assertEquals(defaultRuntimeUrl(), release.archiveUrl)
+        assertEquals(sourceName, release.sourceArchiveName)
+        assertEquals(sourceHash, release.sourceSha256)
+        assertEquals(sourceSize, release.sourceSizeBytes)
+    }
+
     private fun assets(
         runtimeSize: Long = this.runtimeSize,
         sourceSize: Long = this.sourceSize,

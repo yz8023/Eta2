@@ -26,6 +26,20 @@ class AgentPromptBuilderTest {
     }
 
     @Test
+    fun screenCaptureRequestsDistinguishOwnedDebugAppsFromThirdPartyProtectedWindows() {
+        val prompt = AgentPromptBuilder.buildSystemMessages(
+            config = modelConfig("", terminalTools = false, browserTools = false),
+            skillContext = SkillContext.EMPTY,
+            memoryContext = AgentMemoryContext.DISABLED,
+            rootAvailable = false,
+        ).systemContents().joinToString("\n")
+
+        assertTrue(prompt.contains("不因关键词直接拒绝"))
+        assertTrue(prompt.contains("用户自有应用/Demo"))
+        assertTrue(prompt.contains("不得移除第三方受保护界面"))
+    }
+
+    @Test
     fun planModeExplainsItsReadOnlyScopeAndDecisionCompleteOutput() {
         val prompt = AgentPromptBuilder.buildSystemMessages(
             config = modelConfig("", terminalTools = true, browserTools = true)
