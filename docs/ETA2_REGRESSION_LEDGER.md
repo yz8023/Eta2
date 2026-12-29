@@ -1103,6 +1103,32 @@ GitHub Actions' clean runner for the authoritative build and verification.
   exhaustion with Gradle/Kotlin JVMs requesting a 4 GiB heap. This is neither a
   source failure nor a passing compile; use the GitHub Actions runner as the
   authoritative build result.
-- [ ] Run GitHub Actions lint/tests and signed Debug/Release build, then verify
+- [x] Run GitHub Actions lint/tests and signed Debug/Release build, then verify
   the version/tag and published APK/ZIP assets before marking this section done.
+
+### v4.1.30 formal Release evidence
+
+- Preflight run [52449379089](https://github.com/yz8023/Eta2/actions/runs/52449379089)
+  passed lint, the full unit-test task, signed Debug/Release builds, APK checks
+  and artifact upload for commit `f40a9e2326d73ea125b3a9b086ea502e54437fac`.
+- The first formal tag attempt hit Maven Central HTTP 429 downloading
+  `org.robolectric:nativeruntime-dist-compat:1.0.20`; no unit tests ran in that
+  attempt. The same formal workflow was rerun as attempt 2 and passed lint,
+  unit tests, signing, APK checks and publication. This was a dependency
+  rate-limit response, not a failed test assertion.
+- Final formal Actions run:
+  [52450765404](https://github.com/yz8023/Eta2/actions/runs/52450765404)
+  (attempt 2, success). Tag `v4.1.30-eta2` resolves to commit
+  `f40a9e2326d73ea125b3a9b086ea502e54437fac`.
+- Published Release:
+  https://github.com/yz8023/Eta2/releases/tag/v4.1.30-eta2
+- Assets uploaded: `Eta2-v4.1.30-eta2.apk` (13,137,400 bytes) and
+  `Eta2-v4.1.30-eta2-release.zip` (12,458,156 bytes).
+- Downloaded APK reports package `io.github.mangi.eta2`, version code
+  `2026122902`, and version name `4.1.30-eta2`; `apksigner verify` passed.
+  ZIP integrity passed, and the embedded `SHA256SUMS.txt` matches the APK.
+- APK SHA-256:
+  `c2979a5525c735d975eb3e89b18f9866ed6ebb8f657b4c173bde9ffae6dc565b`
+- ZIP SHA-256:
+  `082d84efd97d781eb502c20f6375a8c0091ecb48f05261a253f1077d4cbff62d`
 
