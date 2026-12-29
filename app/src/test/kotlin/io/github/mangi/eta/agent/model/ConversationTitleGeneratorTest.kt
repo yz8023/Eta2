@@ -18,6 +18,7 @@ import org.json.JSONObject
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -133,7 +134,7 @@ class ConversationTitleGeneratorTest {
     }
 
     @Test
-    fun batchOrganizerRedactsCredentialsAndPathsAndCleansContinuationTitles() = runBlocking {
+    fun batchOrganizerRedactsCredentialsAndPathsAndCleansContinuationTitles() = runBlocking<Unit> {
         val inputs = listOf(
             ConversationOrganizationInput(
                 id = "chat-1",
