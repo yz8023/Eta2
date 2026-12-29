@@ -972,9 +972,9 @@ GitHub Actions' clean runner for the authoritative build and verification.
 - [x] Add regression tests for the mode/prompt/tool boundaries, memory tool
   activation and injection, graph layout collisions, Skill edit/export, sampled
   history order, continuation-title sanitation and persisted AI groups.
-- [ ] GitHub Actions lint, unit tests, signed Debug/Release build, APK/ZIP
-  verification and formal Release publication.
-- [ ] Verify the published tag, version, signer, assets and checksums below.
+- [x] GitHub Actions preflight lint, unit tests, signed Debug/Release build,
+  APK verification, ZIP packaging and artifact upload.
+- [ ] Formal tag Release publication and verification of published assets below.
 
 ### 2026-12-29 addendum
 
@@ -1030,6 +1030,11 @@ GitHub Actions' clean runner for the authoritative build and verification.
   The original goal transition was restored and the hint row now reserves
   stable height. This run predates the current addendum and is not final
   verification.
+- Run [52442454975](https://github.com/yz8023/Eta2/actions/runs/52442454975)
+  passed on final feature commit `2b240153f59a63f0795761ecc1b5f66870cc94af`:
+  Lint, `testDebugUnitTest`, signed Debug/Release APK compilation,
+  `apksigner verify`, APK/ZIP checks and artifact upload succeeded. This was a
+  branch `workflow_dispatch`, so its formal Release job was skipped.
 - Run [52439145723](https://github.com/yz8023/Eta2/actions/runs/52439145723)
   built and signed Debug/Release APKs and passed ZIP checks. Its 2,551-test
   suite found two locale-specific assertions in the new Claude policy test and
