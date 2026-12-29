@@ -50,6 +50,7 @@ import io.github.mangi.eta.core.AndroidAgentLogger
 import io.github.mangi.eta.ui.app.LocalAppearanceSettings
 import io.github.mangi.eta.ui.components.StatusError
 import io.github.mangi.eta.ui.components.StatusSuccess
+import io.github.mangi.eta.ui.components.StatusWarning
 import io.github.mangi.eta.ui.components.currentGlassOverlayBackdrop
 import io.github.mangi.eta.ui.components.iconForTool
 import io.github.mangi.eta.ui.markdown.MarkdownTone
@@ -90,7 +91,8 @@ internal fun SubagentActivityRow(
             (
                 message.status == ToolActivityStatusUi.Unknown &&
                     snapshot.status != SubagentActivitySnapshot.STATUS_COMPLETED &&
-                    snapshot.status != SubagentActivitySnapshot.STATUS_FAILED
+                    snapshot.status != SubagentActivitySnapshot.STATUS_FAILED &&
+                    !snapshot.isPartial
                 )
         )
     val failed = !running && !cancelled && (
@@ -122,6 +124,7 @@ internal fun SubagentActivityRow(
         }
     }
     val activeSnapshot = if (!running && fullSnapshot != null) fullSnapshot!! else snapshot
+    val partial = !running && activeSnapshot.isPartial
 
     val badgeLabel = localizedSubagentBadge(activeSnapshot)
     val taskTitle = activeSnapshot.description.ifBlank { message.argumentsSummary.ifBlank { "Subagent" } }
@@ -134,6 +137,11 @@ internal fun SubagentActivityRow(
             } else {
                 stringResource(R.string.subagent_status_running)
             }
+        partial -> if (activeSnapshot.toolStepCount > 0) {
+            stringResource(R.string.subagent_partial_with_tools, activeSnapshot.toolStepCount)
+        } else {
+            stringResource(R.string.subagent_status_partial)
+        }
         cancelled -> if (activeSnapshot.toolStepCount > 0) {
             stringResource(R.string.subagent_stopped_with_tools, activeSnapshot.toolStepCount)
         } else {
@@ -186,10 +194,10 @@ internal fun SubagentActivityRow(
                     Text(
                         text = subtitle,
                         style = MiuixTheme.textStyles.footnote2,
-                        color = if (failed && !running) {
-                            StatusError
-                        } else {
-                            subtleSummaryColor
+                        color = when {
+                            failed && !running -> StatusError
+                            partial -> StatusWarning
+                            else -> subtleSummaryColor
                         },
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
@@ -230,6 +238,7 @@ internal fun SubagentActivityRow(
             running = running,
             queued = queued,
             cancelled = cancelled,
+            partial = partial,
             failed = failed,
             onStopSubagent = if (canStopSingle) {
                 {
@@ -311,6 +320,7 @@ private fun SubagentInspectorContent(
     running: Boolean,
     queued: Boolean,
     cancelled: Boolean,
+    partial: Boolean,
     failed: Boolean,
     onStopSubagent: (() -> Unit)?,
     contentPadding: PaddingValues,
@@ -350,6 +360,7 @@ private fun SubagentInspectorContent(
                             running -> MiuixTheme.colorScheme.primary
                             failed -> StatusError
                             cancelled -> MiuixTheme.colorScheme.onSurfaceVariantActions
+                            partial -> StatusWarning
                             else -> StatusSuccess
                         },
                     ),
@@ -521,6 +532,24 @@ private fun SubagentInspectorContent(
                     .fillMaxWidth()
                     .squircleSurface(
                         color = MiuixTheme.colorScheme.surfaceContainer,
+                        cornerRadius = 12.dp,
+                    )
+                    .padding(horizontal = 14.dp, vertical = 10.dp),
+            )
+        } else if (partial) {
+            val partialSummary = if (snapshot.toolStepCount > 0) {
+                stringResource(R.string.subagent_partial_with_tools, snapshot.toolStepCount)
+            } else {
+                stringResource(R.string.subagent_status_partial)
+            }
+            Text(
+                text = partialSummary,
+                style = MiuixTheme.textStyles.footnote1,
+                color = StatusWarning,
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .squircleSurface(
+                        color = StatusWarning.copy(alpha = 0.08f),
                         cornerRadius = 12.dp,
                     )
                     .padding(horizontal = 14.dp, vertical = 10.dp),

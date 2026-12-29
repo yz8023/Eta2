@@ -323,12 +323,12 @@
   <string name="chat_sources_open_desc">Open in browser</string>
   <string name="chat_sources_open_failed">Unable to open link</string>
   <string name="xposed_module_builder_title">App lite module</string>
-  <string name="xposed_module_builder_entry_summary">Select an installed app to generate and test a libxposed API 102 + DexKit module</string>
+  <string name="xposed_module_builder_entry_summary">Long-press an installed app in the chat plus picker to prepare a libxposed API 102 + DexKit task draft</string>
   <string name="xposed_module_builder_select_app">Choose target app</string>
   <string name="xposed_module_builder_select_app_summary">Select an installed app</string>
-  <string name="xposed_module_builder_default_scope">Keep core navigation, profile, sign-in, and orders; trim ads and promotions. DexKit-based version adaptation is included by default.</string>
+  <string name="xposed_module_builder_default_scope">Use evidence from the selected app and request to choose scope. Startup ads and verified ad-SDK init/load paths are handled by default; keep unrelated behavior.</string>
   <string name="xposed_module_builder_test_scope">Build, API 102 metadata, DexKit ABI, and signing checks run automatically. The target UI is marked passed only after LSPosed loads the module for this app and it is exercised.</string>
-  <string name="xposed_module_builder_generate">Generate and test module</string>
+  <string name="xposed_module_builder_generate">Prepare module task draft</string>
   <string name="conversation_graph_title">Thinking cloud</string>
   <string name="conversation_graph_count">%1$d nodes · analyzed %2$d messages</string>
   <string name="conversation_graph_count_memory">%1$d nodes · long-term memory</string>

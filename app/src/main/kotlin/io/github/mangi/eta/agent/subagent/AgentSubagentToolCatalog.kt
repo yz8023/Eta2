@@ -24,7 +24,8 @@ internal object AgentSubagentToolCatalog {
     fun schema(): JSONObject {
         val description = "派发独立子智能体执行聚焦子任务并返回汇总结果，将冗长的中间工具输出隔离在子上下文之外。" +
             "互不依赖的多个子任务可在同一轮并行调用。readonly=true 启用只读沙箱，适合多源检索与取证；" +
-            "fork=true 继承当前会话已完成轮次并复用前缀缓存，fork=false 以干净上下文启动。"
+            "fork=true 继承当前会话已完成轮次并复用前缀缓存，fork=false 以干净上下文启动。" +
+            "若结果 status=partial 或 task_complete=false，这是阶段结果，不可报告为完成；检查 notice 后用返回的 subagent_id 续接，或由主 Agent 接手剩余步骤。"
         val properties = JSONObject()
             .put(
                 "description",
@@ -77,7 +78,7 @@ internal object AgentSubagentToolCatalog {
                     .put("maxLength", 64)
                     .put(
                         "description",
-                        "可选，传入当前会话先前返回的 subagent_id（如 \"crash-log\" 或 \"agent-1\"）以续接其上下文。",
+                        "可选，传入当前会话先前返回的 subagent_id（如 \"crash-log\" 或 \"agent-1\"）以续接其上下文。若返回 SUBAGENT_NOT_FOUND，不要重复试同一 ID；检查 Workspace 现状并由主 Agent 接手未完成部分。",
                     ),
             )
         val parameters = JSONObject()

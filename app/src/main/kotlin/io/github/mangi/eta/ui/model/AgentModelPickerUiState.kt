@@ -12,6 +12,7 @@ import java.util.Locale
 internal data class AgentModelPickerUiState(
     val providerGroups: List<AgentModelProviderGroupUi> = emptyList(),
     val selectedModel: AgentModelOptionUi? = null,
+    val activeRunModel: AgentModelOptionUi? = null,
     val isChanging: Boolean = false,
 )
 
@@ -100,6 +101,7 @@ internal object AgentModelPickerProjector {
         providers: List<ProviderSetting>,
         selectedProviderId: String?,
         selectedModelId: String?,
+        activeRunModelId: String? = null,
     ): AgentModelPickerUiState {
         val enabledProviders = providers
             .asSequence()
@@ -119,6 +121,15 @@ internal object AgentModelPickerProjector {
                         .map { model -> provider.toOption(model) }
                 }
                 .firstOrNull { it.id == selectedModelId }
+        val activeRunModel = activeRunModelId?.let { activeId ->
+            enabledProviders.asSequence()
+                .flatMap { provider ->
+                    provider.models.asSequence()
+                        .filter { it.isEnabled }
+                        .map { model -> provider.toOption(model) }
+                }
+                .firstOrNull { it.id == activeId }
+        }
         val groups = enabledProviders
             .asSequence()
             .filter {
@@ -146,6 +157,7 @@ internal object AgentModelPickerProjector {
         return AgentModelPickerUiState(
             providerGroups = groups,
             selectedModel = selectedModel,
+            activeRunModel = activeRunModel,
         )
     }
 

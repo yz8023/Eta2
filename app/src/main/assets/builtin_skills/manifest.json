@@ -58,7 +58,7 @@
     {
       "id": "android-dev",
       "name": "android-dev",
-      "description": "在手机内置 Linux 容器里写代码、跑脚本、构建安卓 APK。涵盖 Java 开发模板、常用语言（Python/JS/C/Shell）速查、以及用 javadev 一条命令「编译→dex→打包→对齐→签名」出可安装 APK 的完整流程。",
+      "description": "检查当前设备/容器的 JDK、Gradle、Android SDK、CPU 架构与 AAPT2 能力；优先用项目现有 Wrapper 构建安卓源码，工具确实可用时再使用 javadev/apkmod 模板。",
       "assetPath": "builtin_skills/android-dev",
       "hasScripts": false,
       "hasReferences": true,
@@ -80,7 +80,7 @@
     {
       "id": "android-gradle-logic",
       "name": "android-gradle-logic",
-      "description": "使用 Convention Plugins 与 Version Catalogs 搭建可扩展、易维护的 Gradle 构建逻辑。",
+      "description": "诊断并构建现有 Android Gradle 工程，核对 Wrapper、JDK/AGP、SDK、AAPT2 架构；再按需要维护 Convention Plugins 与 Version Catalogs。",
       "assetPath": "builtin_skills/android-gradle-logic",
       "hasScripts": false,
       "hasReferences": false,
@@ -542,7 +542,7 @@
     {
       "id": "xposed-module-builder",
       "name": "xposed-module-builder",
-      "description": "为选定的已安装 Android 应用生成独立的界面精简 LSPosed 模块；默认使用 libxposed API 102 与 DexKit 2.3.1 做混淆和版本适配，自动构建、检查和报告测试。用户选择应用后要求精简界面或测试自有 Demo 模块时使用；自有应用 FLAG_SECURE/截图兼容任务同时读取 android-own-app-screen-capture-test。",
+      "description": "按选定应用的实际页面、SDK 和调用证据生成与验证独立 LSPosed 精简模块；默认 libxposed API 102、DexKit 2.3.1、开屏广告与已确认的广告 SDK 初始化/加载。可在授权 Workspace 修改模块工程并自主构建；用户选择应用后要求模块化或测试自有 Demo 时触发。自有应用截图兼容任务同时读取 android-own-app-screen-capture-test。",
       "assetPath": "builtin_skills/xposed-module-builder",
       "hasScripts": false,
       "hasReferences": false,
@@ -564,7 +564,7 @@
     {
       "id": "mt-manager-safe-analysis",
       "name": "mt-manager-safe-analysis",
-      "description": "学习或使用 MT 管理器做授权 APK 结构、Manifest、资源、DEX 与 Smali 的只读分析；涉及 MT 管理器界面、Smali 读码或用户自有 Demo 的模块验证时触发。调用 MT MCP 工具时改用 mt-mcp-apk-analyzer。",
+      "description": "学习或使用 MT 管理器处理授权 APK、Manifest、资源、DEX 与 Smali；按任务支持只读分析或在 Workspace 生成/修改授权模块并验证。MT 工具不一定存在，须按当前可用能力选择；生成 LSPosed 模块时结合 xposed-module-builder。",
       "assetPath": "builtin_skills/mt-manager-safe-analysis",
       "hasScripts": false,
       "hasReferences": true,

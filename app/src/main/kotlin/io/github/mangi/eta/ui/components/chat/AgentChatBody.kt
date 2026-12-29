@@ -322,10 +322,11 @@ internal fun AgentChatBody(
     LaunchedEffect(showCompanionPane) {
         onBrowserCompanionVisibilityChanged(showCompanionPane)
     }
-    val contextUsage = remember(messages, earlierStatsPrefix, liveTurnUsage, modelPickerState.selectedModel) {
+    val contextModel = modelPickerState.activeRunModel ?: modelPickerState.selectedModel
+    val contextUsage = remember(messages, earlierStatsPrefix, liveTurnUsage, contextModel) {
         latestContextUsage(
             messages = messages,
-            selectedModel = modelPickerState.selectedModel,
+            selectedModel = contextModel,
             earlierStatsPrefix = earlierStatsPrefix,
             liveTurnUsage = liveTurnUsage,
         )

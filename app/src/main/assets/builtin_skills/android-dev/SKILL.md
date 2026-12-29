@@ -1,7 +1,7 @@
 ---
 name: android-dev
 display-name: 安卓应用开发
-description: 在手机内置 Linux 容器里写代码、跑脚本、构建安卓 APK。涵盖 Java 开发模板、常用语言（Python/JS/C/Shell）速查、以及用 javadev 一条命令「编译→dex→打包→对齐→签名」出可安装 APK 的完整流程。
+description: 检查当前设备/容器的 JDK、Gradle、Android SDK、CPU 架构与 AAPT2 能力；优先用项目现有 Wrapper 构建安卓源码，工具确实可用时再使用 javadev/apkmod 模板。
 ---
 
 ## Eta2 中文说明
@@ -11,27 +11,39 @@ description: 在手机内置 Linux 容器里写代码、跑脚本、构建安卓
 - **复核**：2026-12-14 按 Eta2 环境复核；命令、版本与下载链接请以容器内实际环境为准。
 
 
-# Android 开发（容器内直接写代码 + 出 APK）
+# Android 开发与构建
 
-你现在处在一台手机上的 Alpine Linux 容器里（PRoot 沙箱，容器内 uid=0）。
-工具链在 `/opt/dt`，**内置版离线可用**；精简版执行 `javadev init` / `apkmod init`
-会从国内镜像（清华 Alpine / 阿里云 Google Maven）补齐。
+执行构建前先确认当前 shell、工作区和目标项目。不要假定当前是 Alpine、PRoot、ARM64，
+也不要假定工具位于 `/opt/dt`；不同 Eta2/Linux 会话的 JDK、SDK、AAPT2 和可执行架构可能不同。
 
-## 0. 先确认环境
-
-```bash
-javadev info          # 看 JDK / aapt2 / r8 / android.jar 是否就绪
-apkmod which          # 看逆向工具链来源（内置 or 需下载）
-```
-
-缺工具就先补：
+## 0. 先确认项目和环境
 
 ```bash
-javadev init                    # JDK + 构建工具（内置版秒过）
-javadev deps python3 nodejs git vim   # 常用运行时/工具（走国内镜像）
+pwd
+uname -a
+command -v java gradle javadev apkmod aapt2
+java -version
 ```
 
-## 1. Java 开发：写工程 → 出 APK
+对已有 Gradle 工程，先检查 `settings.gradle*`、`gradle/wrapper/gradle-wrapper.properties`、
+AGP 版本与 Java toolchain，再运行 `./gradlew --version`。核对 `ANDROID_HOME`/`ANDROID_SDK_ROOT`、
+platform、build-tools，以及 AAPT2 的 CPU 架构是否能在当前宿主执行。不要用虚构路径、
+临时 `local.properties` 或不匹配的二进制包装器掩盖缺失项。
+
+若 `javadev` 或 `apkmod` 命令存在，再运行各自的 `info`/`which` 子命令并按需初始化；
+命令不存在时不要照抄其目录或安装流程。已有 Wrapper 的项目优先执行项目任务，不要另装一套
+Gradle 来覆盖项目要求。
+```
+
+## 1. 选择匹配的构建流程
+
+- 标准 Android Gradle 工程：使用 `./gradlew`，先跑对应的最小编译/测试，再完整构建。
+- 只有在工程明确使用 Eta2 的 `javadev` 模板且该命令实际存在时，才使用下面的 Java 示例。
+- 异步构建必须等到原任务结束并检查退出码与日志；只收到“已启动”不等于构建完成。
+- 构建失败时先归类源码、JDK/AGP、SDK 平台、AAPT2 架构/daemon、下载或签名问题，再修正对应项；
+  不连续盲目下载工具链或反复重试同一失败命令。
+
+## 2. Java 开发：写工程 → 出 APK
 
 ### 1.1 生成一个最小可编译工程
 
@@ -76,32 +88,24 @@ EOF
 javac Hello.java && java Hello 容器
 ```
 
-## 2. 常用语言速查
+## 3. 常用语言速查
 
 - **Java**：`javac X.java && java X`；多文件 `javac -d out $(find . -name '*.java')`；打 jar `jar cf x.jar -C out .`
 - **Python3**：`javadev deps python3` 后用 `python3 x.py`；装库 `pip install -i https://pypi.tuna.tsinghua.edu.cn/simple <包>`
 - **Node.js**：`javadev deps nodejs npm` 后用 `node x.js`；装包 `npm config set registry https://registry.npmmirror.com`
-- **C/C++**：`apk add gcc musl-dev` 后 `gcc -O2 x.c -o x && ./x`（arm64 原生）
+- **C/C++**：按当前发行版安装编译器，再核对 `uname -m` 后构建，不能默认使用 Alpine 的 `apk`。
 - **Shell**：`/bin/ash`（BusyBox），和 bash 基本兼容；写脚本记得 `#!/bin/sh`
-- **Git**：`javadev deps git`；clone GitHub 慢时可 `export GH_ACC=https://ghproxy.net/`
+- **Git**：先检查 `git` 是否可用，再按当前网络和仓库配置选择获取方式。
 
-## 3. 改别人 APK 出包（配合 apkmod）
+## 4. 改 APK（仅使用明确适用且已安装的工具）
 
-```bash
-apkmod d   app.apk          # apktool 拆包
-apkmod dex app.apk          # 反编 dex -> smali
-# 编辑 smali 里的代码
-java -jar /opt/dt/jar/apktool.jar b app.smali -o app-new.apk
-apkmod sign app-new.apk     # 对齐 + 签名
-apkmod push app-new-signed.apk
-```
+先用 `apkmod which`、`apkmod --help` 或 `command -v apktool` 检查实际安装的逆向工具和参数，再按其输出操作；不要假设 JAR 或工具固定在某个绝对路径。
 
-## 4. 关键约束与避坑
+## 5. 关键约束与避坑
 
-- 容器内路径：`/opt/dt`（工具）、`/root`、`/tmp`、`/skills/<技能名>/`。`/sdcard` 需 App 有存储权限。
-- 全部工具是 **arm64** 静态 ELF 或纯 jar，不依赖系统库版本，可直接在 PRoot 里执行。
-- `aapt2 link` 需要 `-I android.jar`（`/opt/dt/platform/android.jar`），否则资源链接失败。
-- `d8` 通过 `java -cp /opt/dt/jar/r8.jar com.android.tools.r8.D8 ...` 调用。
+- 工具路径、可执行架构和存储权限按当前 shell 实测；不要从其他会话复制绝对路径。
+- JDK 与 AGP/Gradle 版本必须满足被构建项目的要求；不使用某个 Eta2 工程的版本去覆盖另一项目的配置。
+- Android SDK 缺失或 AAPT2 不兼容时，优先检查项目 CI/Actions 是否已提供可用构建；完整构建未完成前不要报告成功。
 - 第三方依赖：把 jar 丢进 `libs/`，`javadev build` 会自动加进编译 classpath；
   运行时需要的库放 `libs/` 或 `res/raw`，复杂依赖建议改用 Gradle（见 references/build-apk.md）。
 - 详情见 `references/`：`java-guide.md`（Java 语法/常用 API 速查）、`build-apk.md`（构建细节与 Gradle 方案）。

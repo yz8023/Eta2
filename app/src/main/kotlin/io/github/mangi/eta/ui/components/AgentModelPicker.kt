@@ -119,7 +119,9 @@ internal fun AgentTopBarChatHeader(
     var showSheet by remember { mutableStateOf(false) }
     var sheetSession by remember { mutableIntStateOf(0) }
     val selected = state.selectedModel
-    val enabled = !isStreaming && state.providerGroups.isNotEmpty()
+    val displayedModel = state.activeRunModel ?: selected
+    // 流式期间仍可打开并选择下一轮模型；当前运行继续使用已固定的 activeRunModel。
+    val enabled = state.providerGroups.isNotEmpty()
     val canTriggerPicker = enabled && !state.isChanging
     LaunchedEffect(enabled) {
         if (!enabled) {
@@ -128,8 +130,18 @@ internal fun AgentTopBarChatHeader(
         }
     }
 
-    val currentModel = selected?.displayName ?: stringResource(R.string.model_not_selected)
+    val currentModel = displayedModel?.let { modelHeaderLabel(it, it.displayName) }
+        ?: stringResource(R.string.model_not_selected)
     val switchModelDescription = stringResource(R.string.model_switch_current, currentModel)
+    val activeRunHint = when {
+        !isStreaming -> null
+        state.activeRunModel != null -> stringResource(
+            R.string.model_picker_active_run_hint,
+            state.activeRunModel.providerName,
+            state.activeRunModel.displayName,
+        )
+        else -> stringResource(R.string.model_picker_active_run_unknown_hint)
+    }
     val popupAnchor = rememberGlassPopupAnchor()
     val isDark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
     val ink = MiuixTheme.colorScheme.onSurface.copy(alpha = 1f)
@@ -214,8 +226,8 @@ internal fun AgentTopBarChatHeader(
                             overflow = TextOverflow.Ellipsis,
                         )
                         ModelSubtitleRow(
-                            selected = selected,
-                            modelName = currentModel,
+                            selected = displayedModel,
+                            modelName = displayedModel?.displayName ?: currentModel,
                             textColor = subtitleColor,
                             chevronColor = chevronColor,
                             showChevron = enabled,
@@ -256,8 +268,8 @@ internal fun AgentTopBarChatHeader(
                         overflow = TextOverflow.Ellipsis,
                     )
                     ModelSubtitleRow(
-                        selected = selected,
-                        modelName = currentModel,
+                        selected = displayedModel,
+                        modelName = displayedModel?.displayName ?: currentModel,
                         textColor = subtitleColor,
                         chevronColor = chevronColor,
                         showChevron = enabled,
@@ -288,8 +300,8 @@ internal fun AgentTopBarChatHeader(
                 ) {
                     NewConversationModelPill(
                         backdrop = resolvedBackdrop,
-                        selected = selected,
-                        modelName = currentModel,
+                        selected = displayedModel,
+                        modelName = displayedModel?.displayName ?: currentModel,
                         chevronColor = chevronColor,
                         showChevron = enabled,
                     )
@@ -303,7 +315,7 @@ internal fun AgentTopBarChatHeader(
             if (modelId != null) onModelSelected(modelId)
         }
         val selectedId = select.pending?.let { it.modelId } ?: state.selectedModel?.id
-        val showGroupLabels = state.providerGroups.size > 1
+        val showGroupLabels = true
 
         TopLayer {
             GlassTransformPopup(
@@ -334,8 +346,8 @@ internal fun AgentTopBarChatHeader(
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 ModelSubtitleRow(
-                                    selected = selected,
-                                    modelName = currentModel,
+                                    selected = displayedModel,
+                                    modelName = displayedModel?.displayName ?: currentModel,
                                     textColor = subtitleColor,
                                     chevronColor = chevronColor,
                                     showChevron = enabled,
@@ -359,8 +371,8 @@ internal fun AgentTopBarChatHeader(
                                     overflow = TextOverflow.Ellipsis,
                                 )
                                 ModelSubtitleRow(
-                                    selected = selected,
-                                    modelName = currentModel,
+                                    selected = displayedModel,
+                                    modelName = displayedModel?.displayName ?: currentModel,
                                     textColor = subtitleColor,
                                     chevronColor = chevronColor,
                                     showChevron = enabled,
@@ -370,8 +382,8 @@ internal fun AgentTopBarChatHeader(
                         else -> {
                             NewConversationModelPill(
                                 backdrop = resolvedBackdrop,
-                                selected = selected,
-                                modelName = currentModel,
+                                selected = displayedModel,
+                                modelName = displayedModel?.displayName ?: currentModel,
                                 chevronColor = chevronColor,
                                 showChevron = enabled,
                             )
@@ -379,6 +391,16 @@ internal fun AgentTopBarChatHeader(
                     }
                 },
             ) {
+                if (activeRunHint != null) {
+                    Text(
+                        text = activeRunHint,
+                        style = MiuixTheme.textStyles.footnote2,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .padding(horizontal = 16.dp, vertical = 8.dp),
+                    )
+                }
                 state.providerGroups.forEachIndexed { groupIndex, group ->
                     if (showGroupLabels && groupIndex > 0) {
                         HorizontalDivider(
@@ -412,6 +434,7 @@ internal fun AgentTopBarChatHeader(
             key(sheetSession) {
                 ModelSheetContent(
                     state = state,
+                    headerHint = activeRunHint,
                     onModelSelected = { modelId ->
                         showSheet = false
                         onModelSelected(modelId)
@@ -536,7 +559,7 @@ private fun NewConversationModelPill(
         )
         Spacer(modifier = Modifier.width(6.dp))
         Text(
-            text = modelName,
+            text = modelHeaderLabel(selected, modelName),
             style = MiuixTheme.textStyles.body2.copy(
                 fontSize = 14.sp,
                 lineHeight = 18.sp,
@@ -578,7 +601,7 @@ private fun ModelSubtitleRow(
         )
         Spacer(modifier = Modifier.width(4.dp))
         Text(
-            text = modelName,
+            text = modelHeaderLabel(selected, modelName),
             style = MiuixTheme.textStyles.footnote2.copy(
                 fontSize = 11.5.sp,
                 lineHeight = 14.sp,
@@ -597,6 +620,11 @@ private fun ModelSubtitleRow(
             )
         }
     }
+}
+
+private fun modelHeaderLabel(selected: AgentModelOptionUi?, modelName: String): String {
+    val providerName = selected?.providerName?.trim().orEmpty()
+    return if (providerName.isBlank()) modelName else "$providerName · $modelName"
 }
 
 internal data class ModelPickerFollowOption(
@@ -625,12 +653,14 @@ private sealed interface ModelSheetEntry {
 @Composable
 private fun ModelSheetContent(
     state: AgentModelPickerUiState,
+    headerHint: String?,
     onModelSelected: (String) -> Unit,
 ) {
     ModelPickerSheetContent(
         pickerState = state,
         selectedModelId = state.selectedModel?.id,
         followOption = null,
+        headerHint = headerHint,
         onSelectModel = { modelId ->
             if (modelId != null) onModelSelected(modelId)
         },
@@ -643,6 +673,7 @@ internal fun ModelPickerSheetContent(
     selectedModelId: String?,
     followOption: ModelPickerFollowOption?,
     onSelectModel: (String?) -> Unit,
+    headerHint: String? = null,
 ) {
     var query by remember { mutableStateOf("") }
     var providerFilter by remember { mutableStateOf<String?>(null) }
@@ -705,6 +736,14 @@ internal fun ModelPickerSheetContent(
                 .padding(horizontal = 16.dp)
                 .padding(top = 4.dp, bottom = 8.dp),
         )
+        if (!headerHint.isNullOrBlank()) {
+            Text(
+                text = headerHint,
+                style = MiuixTheme.textStyles.footnote2,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                modifier = Modifier.padding(horizontal = 16.dp, vertical = 4.dp),
+            )
+        }
         if (pickerState.providerGroups.size > 1) {
             LazyRow(
                 contentPadding = PaddingValues(horizontal = 16.dp),

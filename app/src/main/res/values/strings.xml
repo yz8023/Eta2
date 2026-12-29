@@ -1293,6 +1293,8 @@
   <string name="model_switch_current">Switch model. Current: %1$s</string>
   <string name="model_picker_title">Choose model</string>
   <string name="model_picker_filter_all">All</string>
+  <string name="model_picker_active_run_hint">This run uses %1$s · %2$s. A selection here applies to the next message.</string>
+  <string name="model_picker_active_run_unknown_hint">This run keeps its original model. A selection here applies to the next message.</string>
   <string name="context_no_previous_usage">No usage data yet</string>
   <string name="context_no_model_limit">Context window unknown, so automatic compaction is off. You can still compact manually, or set the window in Settings → Model Providers.</string>
   <string name="context_usage_after_response">Measured after the first response</string>
@@ -1343,6 +1345,8 @@
   <string name="app_picker_count">%1$d apps</string>
   <string name="app_picker_hide_system">Hide system apps</string>
   <string name="app_picker_show_system">Show system apps</string>
+  <string name="app_picker_long_press_module_hint">Long-press an app to prepare a lightweight module prompt.</string>
+  <string name="app_picker_generate_module">Prepare lightweight module task</string>
   <string name="attachment_add">Add</string>
   <string name="suggestion_analyze_screen_prompt">Take a screenshot and describe the current screen</string>
   <string name="suggestion_open_wechat_prompt">Open WeChat</string>
@@ -1812,6 +1816,8 @@
   <string name="subagent_status_running">Running…</string>
   <string name="subagent_status_stopped">Stopped</string>
   <string name="subagent_status_completed">Completed</string>
+  <string name="subagent_status_partial">Partial result · resume needed</string>
+  <string name="subagent_partial_with_tools">Partial result · %1$d tool calls · resume needed</string>
   <string name="subagent_status_incomplete">Incomplete</string>
   <string name="subagent_action_stop">Stop</string>
   <string name="subagent_mode_general">Subagent</string>

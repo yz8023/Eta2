@@ -77,6 +77,10 @@ internal data class SubagentActivitySnapshot(
     val isActive: Boolean
         get() = status == STATUS_RUNNING || status == STATUS_QUEUED
 
+    /** 旧快照可能把步数耗尽保存为 completed；stopReason 仍应使其显示为阶段结果。 */
+    val isPartial: Boolean
+        get() = status == STATUS_PARTIAL || isPartialStopReason(stopReason)
+
     fun encode(): String = json.encodeToString(this)
 
     fun encodeSteps(): String = json.encodeToString(steps)
@@ -226,6 +230,7 @@ internal data class SubagentActivitySnapshot(
         const val STATUS_QUEUED = "queued"
         const val STATUS_RUNNING = "running"
         const val STATUS_COMPLETED = "completed"
+        const val STATUS_PARTIAL = "partial"
         const val STATUS_FAILED = "failed"
         const val STATUS_CANCELLED = "cancelled"
 
@@ -239,6 +244,14 @@ internal data class SubagentActivitySnapshot(
         const val STOP_USER_CANCELLED = "user_cancelled"
         const val STOP_PARENT_CANCELLED = "parent_cancelled"
 
+        private val partialStopReasons = setOf(
+            STOP_MAX_STEPS,
+            STOP_REPEAT_BREAKER,
+            STOP_TOOL_RECOVERY_EXHAUSTED,
+            STOP_MAX_TOKENS,
+        )
+
+        fun isPartialStopReason(reason: String): Boolean = reason in partialStopReasons
         const val MODE_READONLY = "readonly"
         const val MODE_FORK = "fork"
         const val DEFAULT_MODE_LABEL = "subagent"

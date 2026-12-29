@@ -1,7 +1,7 @@
 ---
 name: android-gradle-logic
 display-name: Android Gradle 构建逻辑
-description: Expert guidance on setting up scalable Gradle build logic using Convention Plugins and Version Catalogs.
+description: 诊断并构建现有 Android Gradle 工程，核对 Wrapper、JDK/AGP、SDK、AAPT2 架构；再按需要维护 Convention Plugins 与 Version Catalogs。
 ---
 
 ## Eta2 中文说明
@@ -14,6 +14,26 @@ description: Expert guidance on setting up scalable Gradle build logic using Con
 # Android Gradle Build Logic & Convention Plugins
 
 This skill helps you configure a scalable, maintainable build system for Android apps using **Gradle Convention Plugins** and **Version Catalogs**, following the "Now in Android" (NiA) architecture.
+
+## Existing project build preflight
+
+Before editing build files or downloading tools, confirm the project root and inspect its own versions:
+
+```bash
+pwd
+ls settings.gradle* gradle/wrapper/gradle-wrapper.properties
+cat gradle/wrapper/gradle-wrapper.properties
+java -version
+uname -m
+./gradlew --version
+```
+
+Read the project's Android Gradle Plugin and Java toolchain settings. Check `ANDROID_HOME`/
+`ANDROID_SDK_ROOT`, required platform/build-tools, and whether the installed AAPT2 executable
+matches the current host architecture. Prefer the existing Wrapper and installed SDK. If the
+environment cannot satisfy the project, use its CI/Actions build when available; don't repeatedly
+download partial SDKs, replace `local.properties` with guessed paths, or report an asynchronous
+command as complete before collecting its exit status.
 
 ## Goal
 Stop copy-pasting code between `build.gradle.kts` files. Centralize build logic (Compose setup, Kotlin options, Hilt, etc.) in reusable plugins.

@@ -134,7 +134,7 @@ internal class SubagentExecutor(
                         controllerBinding.close()
                         return errorResult(
                             "SUBAGENT_NOT_FOUND",
-                            "未找到可续接的子智能体：$resumeId（不存在或不属于当前会话）",
+                            "当前会话没有可续接的子智能体：$resumeId（不存在或不属于当前会话）。不要重复尝试此 ID；检查 Workspace 中已有改动，由主 Agent 接手剩余工作。",
                         )
                     }
                 }
@@ -337,6 +337,11 @@ internal class SubagentExecutor(
                 AgentModelClient.buildUserHistoryMessage(effectiveUserPrompt, emptyList()) +
                 response.transcript
             val stopReason = response.stopReason.ifBlank { SubagentActivitySnapshot.STOP_COMPLETED }
+            val terminalStatus = if (SubagentActivitySnapshot.isPartialStopReason(stopReason)) {
+                SubagentActivitySnapshot.STATUS_PARTIAL
+            } else {
+                SubagentActivitySnapshot.STATUS_COMPLETED
+            }
             tracker.markCompleted(response.content, stopReason)
             SubagentSessionStore.settle(
                 context = appContext,
@@ -346,7 +351,7 @@ internal class SubagentExecutor(
                 prompt = rawPrompt,
                 modelId = resolvedConfig.model,
                 modelDisplayName = modelLabel,
-                status = SubagentActivitySnapshot.STATUS_COMPLETED,
+                status = terminalStatus,
                 stopReason = stopReason,
                 updatedHistory = updatedHistory,
                 fullSteps = tracker.fullSteps(),
@@ -368,6 +373,7 @@ internal class SubagentExecutor(
                     forked = effectiveForked,
                     description = description,
                     modelLabel = modelLabel,
+                    status = terminalStatus,
                     stopReason = stopReason,
                     toolCalls = tracker.toolCount(),
                     summary = response.content,
@@ -478,6 +484,7 @@ internal class SubagentExecutor(
         forked: Boolean,
         description: String,
         modelLabel: String,
+        status: String,
         stopReason: String,
         toolCalls: Int,
         summary: String,
@@ -485,6 +492,7 @@ internal class SubagentExecutor(
         startedJobs: List<String>,
     ): String = JSONObject()
         .put("ok", true)
+        .put("task_complete", status == SubagentActivitySnapshot.STATUS_COMPLETED)
         .put("subagent_id", subagentId)
         .put("subagent_type", modeLabel)
         .put("resumed", resumed)
@@ -492,7 +500,7 @@ internal class SubagentExecutor(
         .put("forked", forked)
         .put("description", description)
         .put("model", modelLabel)
-        .put("status", SubagentActivitySnapshot.STATUS_COMPLETED)
+        .put("status", status)
         .put("stop_reason", stopReason)
         .put("tool_calls", toolCalls)
         .put("summary", summary)
@@ -511,16 +519,20 @@ internal class SubagentExecutor(
             if (startedJobs.isNotEmpty()) {
                 put("started_background_jobs", JSONArray(startedJobs))
             }
-            if (stopReason == SubagentActivitySnapshot.STOP_MAX_STEPS) {
-                put(
-                    "notice",
-                    "该子智能体已触达单次步数上限（max_steps）并输出阶段交接；若仍有关键步骤未完成，可通过 resume 续接继续推进。",
-                )
-            } else if (stopReason == SubagentActivitySnapshot.STOP_REPEAT_BREAKER) {
-                put(
-                    "notice",
-                    "该子智能体因连续重复相同工具调用触发防空转收尾（repeat_breaker）；如需继续，请在 resume 时补充缺失输入或明确更换执行路径。",
-                )
+            val notice = when (stopReason) {
+                SubagentActivitySnapshot.STOP_MAX_STEPS ->
+                    "子智能体达到单次步数上限；这是阶段结果，不代表任务完成。检查缺失步骤并续接同一实例。"
+                SubagentActivitySnapshot.STOP_REPEAT_BREAKER ->
+                    "子智能体因重复调用保护停止；这是阶段结果。检查循环原因后再续接。"
+                SubagentActivitySnapshot.STOP_TOOL_RECOVERY_EXHAUSTED ->
+                    "子智能体的工具恢复次数已用尽；这是阶段结果。检查工具错误并续接。"
+                SubagentActivitySnapshot.STOP_MAX_TOKENS ->
+                    "子智能体的模型输出达到长度上限；结果可能不完整，必要时续接。"
+                else -> null
+            }
+            if (notice != null) {
+                put("notice", notice)
+                put("next_action", "未完成：按 notice 检查剩余工作，并使用 resume=\"$subagentId\" 继续。")
             }
             put(
                 "resume_hint",
@@ -917,11 +929,20 @@ internal class SubagentExecutor(
 
         fun markCompleted(content: String, reason: String) = synchronized(lock) {
             finishRunningThinkingSteps()
-            status = SubagentActivitySnapshot.STATUS_COMPLETED
+            val partial = SubagentActivitySnapshot.isPartialStopReason(reason)
+            status = if (partial) {
+                SubagentActivitySnapshot.STATUS_PARTIAL
+            } else {
+                SubagentActivitySnapshot.STATUS_COMPLETED
+            }
             stopReason = reason
             finalOutput = content.trim().takeUtf16Safe(MAX_PERSISTED_OUTPUT_CHARS)
             val tools = toolCount()
-            currentAction = if (tools > 0) {
+            currentAction = if (partial && tools > 0) {
+                AppStrings.get(R.string.subagent_partial_with_tools, "阶段结果待续接 · %1\$d 次工具调用", tools)
+            } else if (partial) {
+                AppStrings.get(R.string.subagent_status_partial, "阶段结果待续接")
+            } else if (tools > 0) {
                 AppStrings.get(R.string.subagent_completed_with_tools, "完成 · %1\$d 次工具调用", tools)
             } else {
                 AppStrings.get(R.string.subagent_status_completed, "完成")

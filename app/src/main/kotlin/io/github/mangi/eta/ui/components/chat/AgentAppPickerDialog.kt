@@ -1,8 +1,10 @@
 package io.github.mangi.eta.ui.components.chat
 
 import androidx.compose.foundation.Image
+import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -49,9 +51,17 @@ import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassDialog
+import top.yukonga.miuix.kmp.glass.GlassPopupItem
+import top.yukonga.miuix.kmp.glass.GlassPopupSizing
 import top.yukonga.miuix.kmp.glass.GlassTextField
+import top.yukonga.miuix.kmp.glass.GlassTransformPopup
+import top.yukonga.miuix.kmp.glass.glassPopupAnchor
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Search
+import top.yukonga.miuix.kmp.icon.symbol.Layers
+import io.github.mangi.eta.ui.components.TopLayer
+import io.github.mangi.eta.ui.components.rememberSymbolVector
+import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
 /** 从本机已安装应用中选择一个，作为对话中的应用引用附件。 */
@@ -60,6 +70,7 @@ internal fun AgentAppPickerDialog(
     show: Boolean,
     onDismiss: () -> Unit,
     onSelect: (AgentFileReference) -> Unit,
+    onGenerateModule: ((AgentFileReference) -> Unit)? = null,
 ) {
     val context = LocalContext.current
     LaunchedEffect(show) {
@@ -69,10 +80,19 @@ internal fun AgentAppPickerDialog(
         show = show,
         backdrop = currentGlassOverlayBackdrop(),
         title = stringResource(R.string.app_picker_title),
+        summary = if (onGenerateModule != null) {
+            stringResource(R.string.app_picker_long_press_module_hint)
+        } else {
+            null
+        },
         onDismissRequest = onDismiss,
     ) {
         key(show) {
-            AppPickerBody(onDismiss = onDismiss, onSelect = onSelect)
+            AppPickerBody(
+                onDismiss = onDismiss,
+                onSelect = onSelect,
+                onGenerateModule = onGenerateModule,
+            )
         }
     }
 }
@@ -81,6 +101,7 @@ internal fun AgentAppPickerDialog(
 private fun AppPickerBody(
     onDismiss: () -> Unit,
     onSelect: (AgentFileReference) -> Unit,
+    onGenerateModule: ((AgentFileReference) -> Unit)?,
 ) {
     val context = LocalContext.current
     val apps by InstalledAppCatalog.apps.collectAsStateWithLifecycle()
@@ -158,18 +179,17 @@ private fun AppPickerBody(
                     }
                 }
                 items(filtered, key = { it.packageName + "|" + it.apkPath }) { app ->
+                    val reference = AgentFileReference(
+                        displayName = app.label,
+                        absolutePath = app.apkPath,
+                        kind = AgentFileReferenceKind.App,
+                        packageName = app.packageName,
+                    )
                     AppPickerRow(
                         app = app,
-                        onClick = {
-                            onSelect(
-                                AgentFileReference(
-                                    displayName = app.label,
-                                    absolutePath = app.apkPath,
-                                    kind = AgentFileReferenceKind.App,
-                                    packageName = app.packageName,
-                                ),
-                            )
-                            onDismiss()
+                        onClick = { onSelect(reference); onDismiss() },
+                        onGenerateModule = onGenerateModule?.let { generate ->
+                            { generate(reference); onDismiss() }
                         },
                     )
                 }
@@ -191,15 +211,29 @@ private fun filterApps(
 }
 
 @Composable
+@OptIn(ExperimentalFoundationApi::class)
 private fun AppPickerRow(
     app: InstalledAppInfo,
     onClick: () -> Unit,
+    onGenerateModule: (() -> Unit)?,
 ) {
+    val popupAnchor = rememberGlassPopupAnchor()
+    var showModulePopup by remember(app.packageName) { mutableStateOf(false) }
     Row(
         modifier = Modifier
             .fillMaxWidth()
+            .glassPopupAnchor(anchor = popupAnchor, cornerRadius = 12.dp)
             .clip(RoundedCornerShape(12.dp))
-            .clickable(onClick = onClick)
+            .then(
+                if (onGenerateModule == null) {
+                    Modifier.clickable(onClick = onClick)
+                } else {
+                    Modifier.combinedClickable(
+                        onClick = onClick,
+                        onLongClick = { showModulePopup = true },
+                    )
+                },
+            )
             .padding(horizontal = 8.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -220,6 +254,29 @@ private fun AppPickerRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
+        }
+    }
+    if (onGenerateModule != null) {
+        TopLayer {
+            GlassTransformPopup(
+                show = showModulePopup,
+                onDismissRequest = { showModulePopup = false },
+                anchor = popupAnchor,
+                backdrop = currentGlassOverlayBackdrop(),
+                sizing = GlassPopupSizing(maxHeight = 76.dp),
+                anchorContent = {
+                    AppIcon(app = app)
+                },
+            ) {
+                GlassPopupItem(
+                    text = stringResource(R.string.app_picker_generate_module),
+                    icon = rememberSymbolVector(MiuixIcons.Symbol.Layers),
+                    onClick = {
+                        showModulePopup = false
+                        onGenerateModule()
+                    },
+                )
+            }
         }
     }
 }

@@ -201,6 +201,7 @@ internal fun AgentAttachmentPickerButton(
     onAttachFolder: (String) -> Unit,
     onAttachFilePath: (String) -> Unit,
     onAttachApp: (AgentFileReference) -> Unit,
+    onGenerateModule: ((AgentFileReference) -> Unit)? = null,
     onOpenChatOptions: () -> Unit = {},
     modifier: Modifier = Modifier,
 ) {
@@ -337,6 +338,7 @@ internal fun AgentAttachmentPickerButton(
         show = showAppPicker,
         onDismiss = { showAppPicker = false },
         onSelect = onAttachApp,
+        onGenerateModule = onGenerateModule,
     )
 
     GlassDialog(

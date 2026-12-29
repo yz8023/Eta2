@@ -86,7 +86,15 @@ reset, clean, or overwrite work that is not part of the current task.
   reviewer/rework request loop. Task Board mode stays single-Agent, removes the
   Subagent tool at runtime, and keeps its short checklist in the saved
   conversation. Both choices persist per conversation and never change
-  authorization.
+  authorization. A Subagent stopped by `max_steps`, `repeat_breaker`,
+  `max_tokens` or tool-recovery exhaustion is a partial result: expose
+  `status=partial` and `task_complete=false`, preserve its resume ID, and never
+  present it as complete. The main Agent must resume it or finish the remaining
+  work itself.
+- **Model picker during a run:** the top-bar picker remains openable while a
+  request is active. Changing the model applies to later messages; the active
+  run keeps its captured provider/model, and the header, context window and
+  usage attribution continue to show that active model until settlement.
 - **Memory activation:** when the user enables persistent memory, `memory_get`
   and `memory_write` must be available to the runtime even if an older
   per-tool preference disabled them; reconcile those switches in settings.
@@ -173,12 +181,21 @@ reset, clean, or overwrite work that is not part of the current task.
   Eta's Android installer or manager; any change to those Kotlin paths requires
   the Eta Build Action to pass before the app Release can publish.
 - **Generated app modules:** the one-click slimming workflow targets an installed
-  app through an isolated conversation and attached APK reference. Generated
-  LSPosed modules use `io.github.libxposed:api:102.0.0` and default to a
-  DexKit 2.3.1 resolver plus a verified-version fallback; do not regress to API 82.
-  Build/static checks and live target-app behavior are separate results. Claim
-  functional success only with evidence that the target package loaded the
-  enabled module and the requested UI behavior passed.
+  app from the chat `+` app picker: long-press opens “Prepare lightweight
+  module task,” which attaches the selected package and fills the current draft.
+  It never creates/sends a task automatically and is not a Tools-list-only
+  workflow. The prompt and Skill derive removal scope from the selected app and
+  actual evidence; default to startup ads and verified ad-SDK init/load paths,
+  with no fixed page checklist. With `authorize_all`, perform ordinary
+  in-scope Workspace reads, edits, builds and tests autonomously; do not modify
+  the original APK. Generated LSPosed modules use
+  `io.github.libxposed:api:102.0.0` and default to a DexKit 2.3.1 resolver plus
+  a verified-version fallback; do not regress to API 82. Before builds, inspect
+  the project's Wrapper, JDK/AGP, SDK, host architecture and AAPT2; collect the
+  final result of every async job. Build/static checks and live target-app
+  behavior are separate results. Claim functional success only with evidence
+  that the target package loaded the enabled module and the requested UI
+  behavior passed.
 - **Batch conversation export:** multi-select export writes one Markdown file per
   selected local conversation into a ZIP through Android's document picker;
   duplicate selections and filenames must not overwrite one another.

@@ -417,12 +417,30 @@ internal class AgentAppState(
      */
     private fun refreshConversationModel() {
         val bound = providers.enabledModel(homeState.modelId)
+        val activeRunModelId = homeState.activeRunModelId
+            ?: homeState.effectiveModelId.takeIf { homeState.isStreaming }
         val pickerState = if (bound != null) {
-            AgentModelPickerProjector.project(providers, bound.provider.id, bound.model.id)
+            AgentModelPickerProjector.project(
+                providers,
+                bound.provider.id,
+                bound.model.id,
+                activeRunModelId,
+            )
         } else {
-            AgentModelPickerProjector.project(providers, defaultProviderId, defaultModelId)
+            AgentModelPickerProjector.project(
+                providers,
+                defaultProviderId,
+                defaultModelId,
+                activeRunModelId,
+            )
         }
-        modelPickerState = pickerState.copy(isChanging = modelPickerState.isChanging)
+        val activeRunModel = pickerState.activeRunModel
+            ?: modelPickerState.activeRunModel?.takeIf { it.id == activeRunModelId }
+            ?: modelPickerState.selectedModel?.takeIf { it.id == activeRunModelId }
+        modelPickerState = pickerState.copy(
+            activeRunModel = activeRunModel,
+            isChanging = modelPickerState.isChanging,
+        )
         val effective = bound ?: providers.enabledModel(pickerState.selectedModel?.id)
         currentReasoningCapabilities = effective?.let { (provider, model) ->
             RuntimeConfigRepository.reasoningCapabilities(provider, model)
@@ -1217,13 +1235,21 @@ internal class AgentAppState(
     fun selectModel(modelId: String) {
         if (
             !homeState.isConversationLoaded ||
-            homeState.isStreaming ||
             modelPickerState.isChanging ||
             modelPickerState.selectedModel?.id == modelId
         ) {
             return
         }
-        updateCurrentConversation(homeState.copy(modelId = modelId))
+        updateCurrentConversation(
+            homeState.copy(
+                modelId = modelId,
+                activeRunModelId = if (homeState.isStreaming) {
+                    homeState.activeRunModelId ?: homeState.modelId ?: modelPickerState.activeRunModel?.id
+                } else {
+                    null
+                },
+            ),
+        )
         refreshConversationModel()
         if (selectedConversationId != null) persistConversations()
         modelPickerState = modelPickerState.copy(isChanging = true)
@@ -2883,6 +2909,30 @@ internal class AgentAppState(
         submitOrQueueCurrentMessage(submittedText = submittedText, immediateInterrupt = false)
     }
 
+    /** 将生成的任务模板留在输入框中，等待用户检查并手动发送。 */
+    fun appendCurrentDraft(text: String) {
+        val current = homeState
+        if (
+            text.isBlank() ||
+            !current.isConversationLoaded ||
+            current.isStreaming ||
+            current.isCompacting ||
+            current.messageEdit != null
+        ) {
+            return
+        }
+        val existing = current.input.trimEnd()
+        val merged = if (existing.isBlank()) text.trim() else "$existing\n\n${text.trim()}"
+        updateCurrentConversation(
+            current.copy(
+                input = merged,
+                inputSyncVersion = current.inputSyncVersion + 1,
+                focusInputOnSync = true,
+            ),
+            updateTimestamp = false,
+        )
+    }
+
     fun interruptAndSendCurrentMessage(submittedText: String? = null) {
         submitOrQueueCurrentMessage(submittedText = submittedText, immediateInterrupt = true)
     }
@@ -3620,6 +3670,7 @@ internal class AgentAppState(
             conversationId,
             persistedState.copy(
                 modelId = runModelId,
+                activeRunModelId = runModelId,
                 isStreaming = true,
                 history = if (operation == AgentRuntimeWire.OP_REWRITE_REPLY) state.history else history + listOfNotNull(userHistoryMessage),
                 journal = state.journal.ifEmpty { state.history } + listOfNotNull(userHistoryMessage),
@@ -3629,6 +3680,7 @@ internal class AgentAppState(
                 messageEdit = null,
             )
         )
+        refreshConversationModel()
         refreshConversationSummaries()
         val initialPersistence = persistConversations()
 
@@ -3962,7 +4014,7 @@ internal class AgentAppState(
         if (promptDelta <= 0 && completionDelta <= 0 && cachedDelta <= 0) return
         insertUsageRecord(
             conversationId = conversationId,
-            modelId = conversation.modelId,
+            modelId = conversation.activeRunModelId ?: conversation.modelId,
             source = io.github.mangi.eta.data.db.UsageSource.CHAT,
             promptTokens = promptDelta,
             completionTokens = completionDelta,
@@ -3979,7 +4031,7 @@ internal class AgentAppState(
         val conversation = conversationsById[conversationId] ?: return
         insertUsageRecord(
             conversationId = conversationId,
-            modelId = conversation.modelId,
+            modelId = conversation.activeRunModelId ?: conversation.modelId,
             source = io.github.mangi.eta.data.db.UsageSource.COMPRESSION,
             promptTokens = usage.inputTokens ?: 0,
             completionTokens = usage.outputTokens ?: 0,
@@ -4386,10 +4438,16 @@ internal class AgentAppState(
             conversationId,
             state.copy(
                 isStreaming = isStreaming,
+                activeRunModelId = if (isStreaming) {
+                    state.activeRunModelId ?: state.effectiveModelId
+                } else {
+                    null
+                },
                 isCompacting = state.isCompacting && isStreaming,
                 liveTurnUsage = if (isStreaming) state.liveTurnUsage else null,
             ),
         )
+        if (conversationId == selectedConversationId) refreshConversationModel()
     }
 
     private fun conversationIdForRun(runId: String): String? = runStore.conversationId(runId)

@@ -57,7 +57,6 @@ sealed interface PermissionHealthAction {
 }
 
 sealed interface AgentToolsAction {
-    data object OpenXposedModuleBuilder : AgentToolsAction
     data object OpenEnhancements : AgentToolsAction
     data object OpenPermissions : AgentToolsAction
     data object NavigateBack : AgentToolsAction

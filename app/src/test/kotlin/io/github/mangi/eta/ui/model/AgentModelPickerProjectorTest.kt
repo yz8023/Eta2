@@ -100,6 +100,28 @@ class AgentModelPickerProjectorTest {
     }
 
     @Test
+    fun projectKeepsTheInFlightModelSeparateFromASelectionForTheNextMessage() {
+        val running = model(id = "running-model", displayName = "Running")
+        val next = model(id = "next-model", displayName = "Next")
+        val provider = provider(
+            id = "provider",
+            name = "Current Provider",
+            models = listOf(running, next),
+        )
+
+        val result = AgentModelPickerProjector.project(
+            providers = listOf(provider),
+            selectedProviderId = provider.id,
+            selectedModelId = next.id,
+            activeRunModelId = running.id,
+        )
+
+        assertEquals(next.id, result.selectedModel?.id)
+        assertEquals(running.id, result.activeRunModel?.id)
+        assertEquals("Current Provider", result.activeRunModel?.providerName)
+    }
+
+    @Test
     fun project_doesNotTreatUnknownAuthModesAsConfiguredApiKeys() {
         val result = AgentModelPickerProjector.project(
             providers = listOf(provider("unknown", authMode = "unsupported", models = listOf(model("model")))),

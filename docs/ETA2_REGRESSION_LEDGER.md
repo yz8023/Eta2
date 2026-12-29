@@ -974,7 +974,7 @@ GitHub Actions' clean runner for the authoritative build and verification.
   history order, continuation-title sanitation and persisted AI groups.
 - [x] GitHub Actions preflight lint, unit tests, signed Debug/Release build,
   APK verification, ZIP packaging and artifact upload.
-- [ ] Formal tag Release publication and verification of published assets below.
+- [x] Formal tag Release publication and verification of published assets below.
 
 ### 2026-12-29 addendum
 
@@ -1043,10 +1043,66 @@ GitHub Actions' clean runner for the authoritative build and verification.
   the helper text remains composed at zero alpha with semantics cleared so the
   row keeps the same height in selection mode.
 
-- [ ] Run Lint/unit tests and signed builds against the final addendum commit;
-  publish only after this final revision passes.
+- [x] Final lint/unit tests, signed build, APK/ZIP checks, and formal tag Release
+  publication completed on `v4.1.29-eta2`.
 
 ### v4.1.29 verification and release evidence
 
-Pending final full test run and formal Release.
+- GitHub Actions run [52443792039](https://github.com/yz8023/Eta2/actions/runs/52443792039)
+  completed successfully for tag `v4.1.29-eta2` at commit
+  `98e7212ed64956daa19a24cfb2df596f31b07fc3`.
+- Published Release:
+  https://github.com/yz8023/Eta2/releases/tag/v4.1.29-eta2
+- Uploaded assets: `Eta2-v4.1.29-eta2.apk` (13,130,804 bytes) and
+  `Eta2-v4.1.29-eta2-release.zip` (12,452,485 bytes).
+
+## v4.1.30 model visibility, module-draft flow, and honest partial status
+
+### Findings and root causes
+
+- The top-bar model trigger used `!isStreaming`, so the model/provider list was
+  impossible to open during a long-running request. `selectModel` also rejected
+  active runs even though each run already captures its model/config before
+  dispatch.
+- The app-lite builder was discoverable only from Tools. Its legacy route called
+  `sendCurrentMessage` immediately; the prompt said “read-only APK” and repeated
+  a fixed page preservation list. That blocked authorized Workspace edits and
+  generalized one app's requirements to unrelated targets.
+- The supplied GodViewer conversation shows child Agents reaching `max_steps`
+  while the UI and JSON still reported `completed`; the transcript's own child
+  output says some Kotlin wiring and the full Gradle build were unfinished.
+- Android build Skills described a fixed Alpine/PRoot `/opt/dt` environment.
+  In the supplied conversation, JDK 25, Gradle 8.7, project AGP 8.5.2, an
+  asynchronously started toolchain download, failed relative paths and
+  `SUBAGENT_NOT_FOUND` resumes were mixed together. The conversation does not
+  include a final full Gradle failure log, so the exact GodViewer compile error
+  cannot be proven from it.
+- Detailed evidence and limits are recorded in
+  [ETA2_CONVERSATION_REVIEW_2026-12-29.md](ETA2_CONVERSATION_REVIEW_2026-12-29.md).
+
+### Implementation checklist
+
+- [x] Keep the top-bar model picker open during active runs; allow choosing a
+  model for the next message and show the provider/model actually bound to the
+  current run. Keep live context and token usage attributed to that model.
+- [x] Replace the Tools-list builder entry with chat `+` → app picker → long
+  press → “Prepare lightweight module task”. Attach the selected app, fill the
+  current draft, focus the composer, and never auto-send.
+- [x] Generate the module prompt from target evidence and the user request;
+  remove the fixed feature checklist/read-only wording while retaining API 102,
+  DexKit 2.3.1, test evidence and protected-flow boundaries.
+- [x] Mark max-step/repeat/output/tool-recovery cutoffs as partial, return
+  `task_complete=false`, show a continuation state in old and new snapshots, and
+  direct the main Agent to resume or finish remaining work.
+- [x] Remove environment-specific JDK/SDK/AAPT2 path assumptions from Android
+  Skills; require project/architecture preflight and final async exit evidence.
+- [x] Add regression coverage for prompt scope/draft preservation, active vs
+  next model projection and max-step partial status.
+- Local `:app:compileDebugKotlin` reached resource generation, KSP and Kotlin
+  compilation, then was stopped after the 3.8 GiB workspace approached
+  exhaustion with Gradle/Kotlin JVMs requesting a 4 GiB heap. This is neither a
+  source failure nor a passing compile; use the GitHub Actions runner as the
+  authoritative build result.
+- [ ] Run GitHub Actions lint/tests and signed Debug/Release build, then verify
+  the version/tag and published APK/ZIP assets before marking this section done.
 

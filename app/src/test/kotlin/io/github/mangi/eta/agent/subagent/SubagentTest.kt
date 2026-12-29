@@ -631,14 +631,26 @@ class SubagentTest {
             )
             val budgetPayload = JSONObject(budgetResult.content)
             assertTrue(budgetPayload.getBoolean("ok"))
+            assertFalse(budgetPayload.getBoolean("task_complete"))
+            assertEquals(SubagentActivitySnapshot.STATUS_PARTIAL, budgetPayload.getString("status"))
             assertEquals(SubagentActivitySnapshot.STOP_MAX_STEPS, budgetPayload.getString("stop_reason"))
+            assertTrue(budgetPayload.getString("next_action").contains("resume="))
             assertEquals("步数达上限前的阶段性汇总结论", budgetPayload.getString("summary"))
             assertTrue("Final wrap-up request preserves tools schema for KV Cache stability", maxStepsRequests.last().tools.isNotEmpty())
 
             val budgetSnapshot = SubagentActivitySnapshot.decode(budgetResult.command)!!
+            assertEquals(SubagentActivitySnapshot.STATUS_PARTIAL, budgetSnapshot.status)
+            assertTrue(budgetSnapshot.isPartial)
             assertTrue(
                 "Sensitive tool details must never leak into SubagentActivitySnapshot steps",
                 budgetSnapshot.steps.none { it.detail.contains("OTP-998877") },
+            )
+            assertTrue(
+                "Legacy snapshots that marked max_steps as completed must still be shown as partial",
+                SubagentActivitySnapshot(
+                    status = SubagentActivitySnapshot.STATUS_COMPLETED,
+                    stopReason = SubagentActivitySnapshot.STOP_MAX_STEPS,
+                ).isPartial,
             )
 
             // 2. 验证连续相同工具与参数调用触发循环熔断（3 次警告，6 次强制收尾并标记 stop_reason=repeat_breaker）。

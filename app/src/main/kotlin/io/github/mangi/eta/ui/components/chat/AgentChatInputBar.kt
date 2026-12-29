@@ -89,6 +89,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.mangi.eta.R
+import io.github.mangi.eta.agent.modulebuilder.XposedModuleTaskPrompt
 import io.github.mangi.eta.agent.model.AgentFileReference
 import io.github.mangi.eta.config.AgentAuthorizationMode
 import io.github.mangi.eta.config.AgentCollaborationMode
@@ -247,6 +248,7 @@ internal fun AgentChatInputBar(
     var holdCancelling by remember { mutableStateOf(false) }
     var showGoalEditor by rememberSaveable { mutableStateOf(false) }
     var showChatOptions by rememberSaveable { mutableStateOf(false) }
+    var moduleDraftFocusVersion by remember { mutableIntStateOf(0) }
     val isHoldingSpeech =
         dictationState.active && dictationState.holdToTalk &&
             dictationState.phase != io.github.mangi.eta.agent.voice.ui.EtaSpeechPhase.RECOGNIZING
@@ -273,6 +275,12 @@ internal fun AgentChatInputBar(
         }
         wasEditingMessage = isEditingMessage
         syncedVersion = inputSyncVersion
+    }
+    LaunchedEffect(moduleDraftFocusVersion) {
+        if (moduleDraftFocusVersion > 0) {
+            focusRequester.requestFocus()
+            keyboard?.show()
+        }
     }
 
     Column(
@@ -585,6 +593,24 @@ internal fun AgentChatInputBar(
                             onAttachFolder = onAttachFolder,
                             onAttachFilePath = onAttachFilePath,
                             onAttachApp = onAttachApp,
+                            onGenerateModule = { reference ->
+                                val moduleSkill = availableSkills.firstOrNull {
+                                    it.id == XposedModuleTaskPrompt.BUILTIN_SKILL_ID &&
+                                        it.installed &&
+                                        it.enabled
+                                }
+                                if (moduleSkill != null && moduleSkill.id !in selectedSkillIds) {
+                                    onApplySkillSelection((selectedSkillIds + moduleSkill.id).distinct())
+                                }
+                                onAttachApp(reference)
+                                textFieldState.setTextAndPlaceCursorAtEnd(
+                                    XposedModuleTaskPrompt.appendToDraft(
+                                        existing = textFieldState.text.toString(),
+                                        target = reference,
+                                    ),
+                                )
+                                moduleDraftFocusVersion += 1
+                            },
                             onOpenChatOptions = { showChatOptions = true },
                         )
                         AgentCollaborationModeChip(

@@ -312,12 +312,12 @@
   <string name="chat_sources_open_desc">在浏览器中打开</string>
   <string name="chat_sources_open_failed">无法打开该链接</string>
   <string name="xposed_module_builder_title">应用精简模块</string>
-  <string name="xposed_module_builder_entry_summary">选择已安装应用，自动生成并测试 libxposed API 102 + DexKit 模块</string>
+  <string name="xposed_module_builder_entry_summary">长按聊天加号中的已安装应用，准备 libxposed API 102 + DexKit 模块任务草稿</string>
   <string name="xposed_module_builder_select_app">选择目标应用</string>
   <string name="xposed_module_builder_select_app_summary">从已安装应用中选择</string>
-  <string name="xposed_module_builder_default_scope">保留核心导航、个人信息、登录和订单，精简广告与推广；默认加入 DexKit 版本适配。</string>
+  <string name="xposed_module_builder_default_scope">根据目标应用和本次要求的证据决定精简范围；默认处理开屏广告及已确认广告 SDK 初始化/加载，保留未要求删除的功能。</string>
   <string name="xposed_module_builder_test_scope">自动构建并检查 API 102 元数据、DexKit ABI 和签名。只有 LSPosed 为目标应用加载模块并实测后，才标记界面功能通过。</string>
-  <string name="xposed_module_builder_generate">生成并测试模块</string>
+  <string name="xposed_module_builder_generate">准备模块任务草稿</string>
   <string name="conversation_graph_title">思维云图</string>
   <string name="conversation_graph_count">%1$d 个节点 · 已分析 %2$d 条消息</string>
   <string name="conversation_graph_count_memory">%1$d 个节点 · 长期记忆</string>

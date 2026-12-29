@@ -1279,6 +1279,8 @@
   <string name="model_switch_current">切換模型，目前為 %1$s</string>
   <string name="model_picker_title">選擇模型</string>
   <string name="model_picker_filter_all">全部</string>
+  <string name="model_picker_active_run_hint">本輪使用 %1$s · %2$s；此處選擇的新模型從下一則訊息生效。</string>
+  <string name="model_picker_active_run_unknown_hint">本輪繼續使用開始時的模型；此處選擇的新模型從下一則訊息生效。</string>
   <string name="context_no_previous_usage">暫無上輪用量</string>
   <string name="context_no_model_limit">未知上下文視窗，自動壓縮已關閉。仍可手動壓縮，也可在設定 → 模型提供商中填寫視窗。</string>
   <string name="context_usage_after_response">完成首次回覆後顯示實測用量</string>
@@ -1337,6 +1339,8 @@
   <string name="app_picker_count">%1$d 個應用程式</string>
   <string name="app_picker_hide_system">隱藏系統應用程式</string>
   <string name="app_picker_show_system">顯示系統應用程式</string>
+  <string name="app_picker_long_press_module_hint">長按應用可準備精簡模組任務草稿。</string>
+  <string name="app_picker_generate_module">準備應用精簡模組任務</string>
   <string name="attachment_add">新增</string>
   <string name="suggestion_analyze_screen_prompt">擷取螢幕畫面並描述目前內容</string>
   <string name="suggestion_open_wechat_prompt">幫我開啟微信</string>
@@ -1705,6 +1709,8 @@
   <string name="subagent_status_running">正在執行…</string>
   <string name="subagent_status_stopped">已停止</string>
   <string name="subagent_status_completed">完成</string>
+  <string name="subagent_status_partial">階段結果待續接</string>
+  <string name="subagent_partial_with_tools">階段結果待續接 · %1$d 次工具呼叫</string>
   <string name="subagent_status_incomplete">執行未完成</string>
   <string name="subagent_action_stop">停止</string>
   <string name="subagent_mode_general">子任務</string>

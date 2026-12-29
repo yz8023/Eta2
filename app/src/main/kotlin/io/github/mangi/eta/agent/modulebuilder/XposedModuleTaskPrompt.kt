@@ -18,6 +18,12 @@ internal object XposedModuleTaskPrompt {
         val packageName = target.packageName
             ?.takeIf(packageNamePattern::matches)
             ?: throw IllegalArgumentException("目标应用包名无效")
-        return "为已选应用 $packageName 生成独立界面精简 LSPosed 模块。只读分析所附 APK；隐藏广告/推荐/开屏推广，保留导航、个人信息、登录、订单/支付与安全，不改原 APK。用 libxposed API 102（compileOnly io.github.libxposed:api:$LIBXPOSED_API_VERSION），默认接入 DexKit $DEXKIT_VERSION；用 DexKitBridge + MethodMatcher 组合类/参数/返回值/字符串特征，singleOrNull 后复核完整签名；缓存绑定目标 DEX 内容，更新即失效。未命中/歧义时保持原界面，并保留当前版本签名回退；仅回退到已实测签名。禁止旧 API 82。自动跑单测、Release 构建、元数据/作用域/DexKit ABI/签名检查；只有目标包已在 LSPosed 启用并实测效果才报告功能测试通过，否则标未验证。交付源码、APK、测试报告。"
+        return "为已选应用 $packageName 生成独立 LSPosed 精简模块。先检查可用源码/工程、APK、日志和本机工具/Skills；按目标实际页面与调用证据决定范围，不套固定页面清单。默认处理开屏广告和已确认的广告 SDK 初始化/加载；保留未要求删除的功能。按当前授权在 Workspace 自主分析、修改模块源码、构建和验证，不改写原 APK；常规技术路线自行择优。使用 libxposed API $LIBXPOSED_API_VERSION 与 DexKit $DEXKIT_VERSION；唯一命中并校验完整签名，按目标 DEX 使缓存失效，失败时保持原行为。勿绕过登录、支付、DRM 或受保护界面。自动做可运行测试、Release 构建和 API/作用域/ABI/签名检查；没有目标包实测证据就标明运行效果未验证。"
+    }
+
+    fun appendToDraft(existing: String, target: AgentFileReference): String {
+        val prompt = build(target)
+        val current = existing.trimEnd()
+        return if (current.isBlank()) prompt else "$current\n\n$prompt"
     }
 }

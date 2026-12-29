@@ -772,7 +772,6 @@ fun AgentAppRoot(
                 onAction = { action ->
                     when (action) {
                         AgentToolsAction.NavigateBack -> onPop()
-                        AgentToolsAction.OpenXposedModuleBuilder -> onPush(AppRoute.XposedModuleBuilder)
                         AgentToolsAction.OpenBrowser -> openConversationBrowser()
                         AgentToolsAction.OpenWebToolsSettings -> onPush(AppRoute.WebToolsSettings)
                         AgentToolsAction.OpenImageGenSettings -> onPush(AppRoute.ImageGenSettings)
@@ -797,11 +796,10 @@ fun AgentAppRoot(
                         agentState.applySkillSelection(listOf(XposedModuleTaskPrompt.BUILTIN_SKILL_ID))
                     }
                     agentState.attachAppReference(target)
+                    agentState.appendCurrentDraft(XposedModuleTaskPrompt.build(target))
                     navigator.popToHome()
                     closeConversationPane(animate = false)
                     navigationResetKey++
-                    requestExecutionNotifications()
-                    agentState.sendCurrentMessage(XposedModuleTaskPrompt.build(target))
                 },
             )
         }
