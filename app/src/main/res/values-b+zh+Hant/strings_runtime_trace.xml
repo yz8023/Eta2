@@ -690,8 +690,8 @@
     <string name="loop_err_empty_response">模型介面第 %1$d 輪回傳為空</string>
     <string name="loop_err_empty_response_reason">模型介面第 %1$d 輪回傳為空：%2$s</string>
     <string name="loop_tool_recovery_exhausted">【未完成】工具呼叫失敗後，Eta 已自動嘗試復原，但仍未驗證任務完成。</string>
-    <string name="loop_err_content_filter">模型供應商攔截了本次回覆，未完成的內容已捨棄。請修改或刪除觸發攔截的請求後重試，或改用其他模型。</string>
-    <string name="loop_err_content_filter_detail">模型供應商攔截了本次回覆，未完成的內容已捨棄。供應商說明：%1$s請修改或刪除觸發攔截的請求後重試，或改用其他模型。</string>
+    <string name="loop_err_content_filter">模型服務商的內容審核拒絕了本次回覆；這是上游回應，不是 Eta 本機判定使用者違規。未完成內容已捨棄。可改寫請求後重試，或改用服務商允許的模型。</string>
+    <string name="loop_err_content_filter_detail">模型服務商的內容審核拒絕了本次回覆；這是上游回應，不是 Eta 本機判定使用者違規。未完成內容已捨棄。服務商說明：%1$s 可改寫請求後重試，或改用服務商允許的模型。</string>
     <string name="loop_err_output_limit">模型輸出額度已耗盡但未產生正文，請檢查輸出上限或降低思考強度。</string>
     <string name="loop_err_empty_model_response">模型未回傳正文或工具呼叫，請檢查供應商狀態。</string>
 
@@ -719,7 +719,7 @@
     <string name="model_err_connection_failed">模型連線中斷或暫時無法建立，請檢查網路與供應商狀態。</string>
     <string name="model_err_auth_failed">模型介面驗證失敗，請檢查 API Key。</string>
     <string name="model_err_client_not_allowed">上游拒絕了目前的 API 用戶端或請求方式（client_not_allowed）。這是服務商存取策略；Eta2 不會自動切換身份或重試。請查看服務商支援清單，或聯絡服務商確認。</string>
-    <string name="model_err_claude_code_client_required">該上游明確只允許最新版 Claude Code。Eta2 不會冒充 Claude Code 或繞過用戶端白名單。請使用服務商允許的用戶端，或聯絡服務商開通 Eta/API 存取。</string>
+    <string name="model_err_claude_code_client_required">服務商目前只接受指定版本的 Claude Code 請求。Eta2 請求被上游閘門拒絕；可依服務商文件設定受支援的 API 協定，或聯絡服務商開通 Eta/API 存取。</string>
     <string name="model_err_chat_completions_disabled">上游已關閉 Chat Completions 介面。僅在服務商文件明確支援時切換至其他協定；只改用戶端身份或請求標頭無法開啟此介面。</string>
     <string name="model_err_upstream_client_policy">服務商傳回了第三方用戶端／代理呼叫的策略提示%1$s。Eta2 不會自動重試；請查看服務商支援範圍或聯絡服務商確認。</string>
     <string name="tool_err_virtual_display_backend_unavailable">背景小窗不可用：Root/LSPosed 後端未啟用。本次沒有將目標應用切到前景。</string>

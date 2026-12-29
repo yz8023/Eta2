@@ -750,8 +750,8 @@
     <string name="loop_err_empty_response">Model API returned an empty response on round %1$d</string>
     <string name="loop_err_empty_response_reason">Model API returned an empty response on round %1$d: %2$s</string>
     <string name="loop_tool_recovery_exhausted">Incomplete: tool calls failed and Eta could not verify that the task was completed after automatic recovery.</string>
-    <string name="loop_err_content_filter">The model provider blocked this reply and discarded incomplete output. Edit or delete the triggering request and retry, or switch models.</string>
-    <string name="loop_err_content_filter_detail">The model provider blocked this reply and discarded incomplete output. Provider note: %1$s Edit or delete the triggering request and retry, or switch models.</string>
+    <string name="loop_err_content_filter">The provider's content filter blocked this reply and discarded incomplete output. This is an upstream result, not an Eta local violation judgment. Rewrite the request and retry, or choose a model the provider allows.</string>
+    <string name="loop_err_content_filter_detail">The provider's content filter blocked this reply and discarded incomplete output. This is an upstream result, not an Eta local violation judgment. Provider note: %1$s Rewrite the request and retry, or choose a model the provider allows.</string>
     <string name="loop_err_output_limit">Model output limit was exhausted without generating text. Check the output limit or lower reasoning effort.</string>
     <string name="loop_err_empty_model_response">The model returned neither text nor tool calls. Check the provider status.</string>
 
@@ -779,7 +779,7 @@
     <string name="model_err_connection_failed">Model connection was interrupted or could not be established. Check your network and provider status.</string>
     <string name="model_err_auth_failed">Model API authentication failed. Check your API key.</string>
     <string name="model_err_client_not_allowed">The provider rejected this API client or request mode (client_not_allowed). This is the provider’s access policy; Eta2 will not switch identities or retry automatically. Check the provider’s supported clients or contact its support.</string>
-    <string name="model_err_claude_code_client_required">This upstream explicitly allows only the latest Claude Code client. Eta2 will not impersonate Claude Code or bypass that allowlist. Use the provider-approved client or ask the provider to enable Eta/API access.</string>
+    <string name="model_err_claude_code_client_required">This provider currently accepts only its specified Claude Code client version. The upstream gate rejected Eta2’s request; configure an API protocol the provider documents as supported, or ask the provider to enable Eta/API access.</string>
     <string name="model_err_chat_completions_disabled">The provider has disabled the Chat Completions endpoint. Switch protocols only when the provider documents support for them; changing client identity or headers cannot enable this endpoint.</string>
     <string name="model_err_upstream_client_policy">The provider returned a third-party client/proxy policy notice%1$s. Eta2 will not retry automatically; check the provider’s supported clients or contact its support.</string>
     <string name="tool_err_virtual_display_backend_unavailable">Background small-window mode is unavailable because its Root/LSPosed backend is not active. The target app was not brought to the foreground.</string>

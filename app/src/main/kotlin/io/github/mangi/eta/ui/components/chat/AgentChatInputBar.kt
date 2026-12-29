@@ -81,6 +81,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.selected
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.TextRange
 import androidx.compose.ui.text.font.FontWeight
@@ -119,8 +120,8 @@ import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Close1
 import top.yukonga.miuix.kmp.icon.symbol.Layers
+import top.yukonga.miuix.kmp.icon.symbol.Ok
 import top.yukonga.miuix.kmp.icon.symbol.Play
-import top.yukonga.miuix.kmp.icon.symbol.Security2
 import top.yukonga.miuix.kmp.icon.symbol.Search
 import top.yukonga.miuix.kmp.icon.symbol.Send
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
@@ -846,10 +847,8 @@ private fun AgentChatOptionsDialog(
             ChatOptionGroup(
                 title = stringResource(R.string.chat_option_authorization),
             ) {
-                AuthorizationModeChip(
+                AuthorizationModeSelector(
                     mode = authorizationMode,
-                    glassBackdrop = glassBackdrop,
-                    inputContainerTopPx = inputContainerTopPx,
                     onModeChange = onAuthorizationModeChange,
                 )
             }
@@ -1229,142 +1228,103 @@ private fun SelectedSkillsStrip(
 }
 
 @Composable
-private fun AuthorizationModeChip(
+private fun AuthorizationModeSelector(
     mode: AgentAuthorizationMode,
-    glassBackdrop: Backdrop?,
-    inputContainerTopPx: Float,
     onModeChange: (AgentAuthorizationMode) -> Unit,
     modifier: Modifier = Modifier,
 ) {
-    var showPopup by remember { mutableStateOf(false) }
-    var chipTopPx by remember { mutableFloatStateOf(0f) }
-    var chipBottomPx by remember { mutableFloatStateOf(0f) }
-    var measuredPopupHeightPx by remember { mutableFloatStateOf(0f) }
-    val popupAnchor = rememberGlassPopupAnchor()
-    val popupLayout = rememberInputBarPopupLayout(
-        inputContainerTopPx = inputContainerTopPx,
-        anchorTopPx = chipTopPx,
-        anchorBottomPx = chipBottomPx,
-        measuredHeightPx = measuredPopupHeightPx,
-    )
+    val isDark = MiuixTheme.colorScheme.surface.luminance() < 0.5f
+    val grantColor = if (isDark) Color(0xFF9BBBA2) else Color(0xFF557D61)
+    Column(
+        modifier = modifier.fillMaxWidth(),
+        verticalArrangement = Arrangement.spacedBy(8.dp),
+    ) {
+        Row(
+            modifier = Modifier.fillMaxWidth(),
+            horizontalArrangement = Arrangement.spacedBy(8.dp),
+        ) {
+            AuthorizationModeOption(
+                text = stringResource(R.string.chat_authorization_mode_all),
+                selected = mode == AgentAuthorizationMode.AUTHORIZE_ALL,
+                selectedColor = grantColor,
+                modifier = Modifier.weight(1f),
+                onClick = { onModeChange(AgentAuthorizationMode.AUTHORIZE_ALL) },
+            )
+            AuthorizationModeOption(
+                text = stringResource(R.string.chat_authorization_mode_ask),
+                selected = mode == AgentAuthorizationMode.ASK_EVERY_TIME,
+                selectedColor = MiuixTheme.colorScheme.onSurface,
+                modifier = Modifier.weight(1f),
+                onClick = { onModeChange(AgentAuthorizationMode.ASK_EVERY_TIME) },
+            )
+        }
+        Text(
+            text = stringResource(
+                if (mode == AgentAuthorizationMode.AUTHORIZE_ALL) {
+                    R.string.chat_authorization_mode_summary_all
+                } else {
+                    R.string.chat_authorization_mode_summary_ask
+                },
+            ),
+            style = MiuixTheme.textStyles.footnote1,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        )
+    }
+}
+
+@Composable
+private fun AuthorizationModeOption(
+    text: String,
+    selected: Boolean,
+    selectedColor: Color,
+    modifier: Modifier = Modifier,
+    onClick: () -> Unit,
+) {
     val colors = MiuixTheme.colorScheme
     val isDark = colors.surface.luminance() < 0.5f
-    val selected = mode == AgentAuthorizationMode.AUTHORIZE_ALL
-    val grantedColor = if (isDark) Color(0xFF9BBBA2) else Color(0xFF557D61)
     val contentColor = if (selected) {
-        grantedColor
+        selectedColor
     } else {
         colors.onSurface.copy(alpha = if (isDark) 0.66f else 0.62f)
     }
     val backgroundColor = if (selected) {
-        grantedColor.copy(alpha = if (isDark) 0.18f else 0.11f)
+        selectedColor.copy(alpha = if (isDark) 0.20f else 0.11f)
     } else {
         colors.onSurface.copy(alpha = if (isDark) 0.06f else 0.038f)
     }
-    val modeLabel = stringResource(
-        if (selected) R.string.chat_authorization_mode_all else R.string.chat_authorization_mode_ask,
-    )
-    val accessibilityLabel = stringResource(
-        R.string.chat_authorization_mode_accessibility,
-        modeLabel,
-    )
-    val chipContent: @Composable () -> Unit = {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
-        ) {
+    Row(
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+        modifier = modifier
+            .heightIn(min = 44.dp)
+            .clip(RoundedCornerShape(14.dp))
+            .background(backgroundColor)
+            .semantics {
+                this.selected = selected
+                contentDescription = text
+            }
+            .clickable(role = Role.RadioButton, onClick = onClick)
+            .padding(horizontal = 10.dp, vertical = 8.dp),
+    ) {
+        if (selected) {
             Icon(
-                painter = rememberSymbolPainter(MiuixIcons.Symbol.Security2),
+                painter = rememberSymbolPainter(MiuixIcons.Symbol.Ok),
                 contentDescription = null,
                 modifier = Modifier.size(15.dp),
                 tint = contentColor,
             )
-            Text(
-                text = modeLabel,
-                style = MiuixTheme.textStyles.footnote1.copy(
-                    fontSize = 12.sp,
-                    lineHeight = 16.sp,
-                    fontWeight = FontWeight.Medium,
-                ),
-                color = contentColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
         }
-    }
-    Box(modifier = modifier) {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            modifier = Modifier
-                .glassPopupAnchor(anchor = popupAnchor, cornerRadius = 15.dp)
-                .onGloballyPositioned {
-                    val bounds = it.boundsInWindow()
-                    chipTopPx = bounds.top
-                    chipBottomPx = bounds.bottom
-                }
-                .heightIn(min = 44.dp)
-                .clip(CircleShape)
-                .background(backgroundColor, CircleShape)
-                .clickable(
-                    role = Role.Button,
-                    onClick = { showPopup = true },
-                )
-                .semantics {
-                    contentDescription = accessibilityLabel
-                }
-                .padding(horizontal = 10.dp, vertical = 5.dp),
-        ) {
-            chipContent()
-        }
-        val overlayBackdrop = currentGlassOverlayBackdrop() ?: glassBackdrop
-        TopLayer {
-            GlassTransformPopup(
-                show = showPopup,
-                onDismissRequest = { showPopup = false },
-                anchor = popupAnchor,
-                backdrop = overlayBackdrop,
-                gap = popupLayout.gap,
-                sizing = GlassPopupSizing(maxHeight = popupLayout.maxHeight),
-                onMeasured = { measuredPopupHeightPx = it.height },
-                anchorContent = {
-                    Row(
-                        verticalAlignment = Alignment.CenterVertically,
-                        modifier = Modifier
-                            .heightIn(min = 44.dp)
-                            .clip(CircleShape)
-                            .background(backgroundColor, CircleShape)
-                            .padding(horizontal = 10.dp, vertical = 5.dp),
-                    ) {
-                        chipContent()
-                    }
-                },
-            ) {
-                Text(
-                    text = stringResource(R.string.chat_authorization_mode_help),
-                    style = MiuixTheme.textStyles.footnote1,
-                    color = colors.onSurfaceVariantSummary,
-                    modifier = Modifier
-                        .widthIn(max = 280.dp)
-                        .padding(horizontal = 14.dp, vertical = 10.dp),
-                )
-                GlassPopupItem(
-                    text = stringResource(R.string.chat_authorization_mode_all),
-                    selected = mode == AgentAuthorizationMode.AUTHORIZE_ALL,
-                    onClick = {
-                        showPopup = false
-                        onModeChange(AgentAuthorizationMode.AUTHORIZE_ALL)
-                    },
-                )
-                GlassPopupItem(
-                    text = stringResource(R.string.chat_authorization_mode_ask),
-                    selected = mode == AgentAuthorizationMode.ASK_EVERY_TIME,
-                    onClick = {
-                        showPopup = false
-                        onModeChange(AgentAuthorizationMode.ASK_EVERY_TIME)
-                    },
-                )
-            }
-        }
+        Text(
+            text = text,
+            style = MiuixTheme.textStyles.footnote1.copy(
+                fontSize = 12.sp,
+                lineHeight = 16.sp,
+                fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+            ),
+            color = contentColor,
+            maxLines = 1,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 

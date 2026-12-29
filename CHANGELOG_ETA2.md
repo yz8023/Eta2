@@ -1,5 +1,16 @@
 # Eta2 更新说明
 
+## v4.1.32-eta2（2026-12-29）
+
+- 应用选择器现在复用两分钟内的应用目录缓存，避免每次打开都重读全部应用与标签；安装、更新、卸载时后台刷新，手动刷新仍可立即扫描。APK 路径优先使用 `sourceDir`，缺失时回退 `publicSourceDir`。保留系统应用筛选、完整包可见性提示和已找到数量。
+- 执行模式按钮统一使用加号/麦克风同款圆形触控按钮，移除弹层锚点对已删除背景状态的引用，防止编译失败。授权设置中继续展示“授权全部 / 每次询问”两个等宽状态。
+- 对 Agent 日志和 `get_logcat` 返回值进行本地敏感信息遮盖，覆盖常见 API 密钥、Bearer、Cookie、GitHub Token、邮箱、手机号与中国身份证号；遮盖不再被误计为日志截断，且不改写发给模型的正常请求。
+- Root 探测保留“Root 已获准但探测命令自身失败”的授权状态，区分系统拒绝与探测工具故障，避免错误清除已授予的 Root。
+- Debian ARM64 新增可选 Android 构建环境：从 Google 官方源校验安装 Android CLI、OpenJDK 25、API 37.2、Build-Tools 36.0.0 与 Platform-Tools；JDK 25 只供 Android CLI 使用，不写全局 Gradle 参数，目标项目仍按 Wrapper/AGP 选择 JDK。APK 分析档案新增官方 ARM64 AAPT2 和 Apktool 回编译支持；新旧 CLI 与入口均采用暂存、校验和回滚。
+- 切换 Linux 发行版时同步切换当前 PTY/终端会话，不再只更新工具栏标签。导入环境仍显示大小，并可在 Eta 原环境与导入环境之间来回切换。
+- 常规打开应用按可用工具继续处理；拒绝原因区分 Eta 本地工具错误、服务商内容审核与客户端/API 门禁。错误提示如实说明上游响应，不把它描述成 Eta 判定用户违规。
+- 对照 Mangi-11/Eta v4.0.4 选择性同步 Linux Android 构建工具与 AAPT2；现有 Miuix rc06、长会话翻页、损坏 Skill 隔离和按需全局挂载读取继续沿用。完整比对见 `docs/CLIENT_REMEDIATION_AND_UPSTREAM_REVIEW_2026-12-29.md`。
+
 ## v4.1.31-eta2（2026-12-29）
 
 - 修复聊天顶层玻璃弹层在未限定高度的布局祖先中可能拿到 `Int.MAX_VALUE` 的问题。顶层宿主现在以上下文窗口尺寸为上限，并对异常尺寸回退到 Android 屏幕配置，覆盖 Skills、授权方式、应用长按等共用弹层。
@@ -14,7 +25,7 @@
 - 子 Agent 达到步数、重复调用、输出长度或工具恢复上限时明确标为“阶段结果待续接”，返回 `task_complete=false`，避免把不完整工作说成完成；旧快照也按 `stopReason` 显示为阶段结果。
 - 修正 Android 开发与 Gradle Skills 中固定假设 Alpine、`/opt/dt` 和预装工具的说明；要求先检查实际目录、JDK/AGP、Wrapper、SDK、CPU 架构及 AAPT2，并确认异步构建最终退出状态。
 - 复核 GodViewer Plus 4.5.8 的对话记录，区分已确认的命令/续接流程问题与缺失的最终构建证据；没有把它误报为源码已成功全量构建。详见 `docs/ETA2_CONVERSATION_REVIEW_2026-12-29.md`。
-- Claude Messages 原生请求已按 Anthropic 协议发送。针对上游“仅限最新版 Claude Code”的 `client_not_allowed`，保持明确策略诊断，不添加伪装 Claude Code 的请求头预设。
+- Claude Messages 原生请求按 Anthropic 协议发送。针对上游仅接受特定 Claude Code 版本的 `client_not_allowed`，准确提示上游拒绝和可用的服务商文档路径。
 
 ## v4.1.29-eta2（2026-12-29）
 
@@ -273,7 +284,7 @@
 ## v4.0.9-eta2（2026-12-14）
 
 - 恢复旧版「单请求头」兼容预设：新增「Codex CLI 兼容（旧版单请求头）」，只添加 `originator: codex_cli_rs`，保留 Eta 默认 User-Agent，不附带 `OpenAI-Beta` 与 `session-id`；该组合与 v4.0.2 的兼容模式一致（用户实测可用）。
-- 修正 Codex 系列身份：Codex TUI/VSCode/CLI 的 User-Agent 改为真实桌面系统格式（Windows + WindowsTerminal），移除官方 CLI 并不发送的 `OpenAI-Beta` 请求头，避免被中转站判定为伪造客户端。
+- 修正 Codex 系列请求兼容性：Codex TUI/VSCode/CLI 的 User-Agent 使用对应桌面系统格式（Windows + WindowsTerminal），移除官方 CLI 并不发送的 `OpenAI-Beta` 请求头，减少中转站对请求字段不一致的误判。
 - 按真实客户端修正其余身份：DeepSeek Harness 使用 `deepseek-harness/<版本>` 归属 UA；ZCode 补齐 `X-ZCode-App-Version`、`X-ZCode-Agent`、`HTTP-Referer`、`X-Title`；Grok CLI 改为 `grok-shell` 标识并补齐 `x-grok-client-identifier`；OpenCode 补齐 `x-opencode-project`。
 - 旧版 v4.0.8 保存的 Codex CLI 配置会自动识别并迁移，切换预设时清理残留的 `User-Agent` 与 `OpenAI-Beta`。
 - 修复部分 Root 方案（su 合并 stdout/stderr）下已授权命令被误判为「未授权」：Root 确认标记现在同时写入两个流，并从实际出现的流中移除，修复其他应用 Skills、对话记录、Linux 环境全部读取失败的问题。

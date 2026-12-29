@@ -84,6 +84,7 @@ internal class BoundedRootCommandExecutor(
                 stderr = rootOutput.stderr,
                 timedOut = !completed,
                 truncated = stdout.truncated || stderr.truncated,
+                rootGranted = rootOutput.granted,
                 errorCode = when {
                     !inputWritten -> "ROOT_INPUT_FAILED"
                     stdoutRead == null || stderrRead == null -> "ROOT_OUTPUT_FAILED"
@@ -146,6 +147,7 @@ internal class BoundedRootCommandExecutor(
         val stderr: String,
         val timedOut: Boolean,
         val truncated: Boolean,
+        val rootGranted: Boolean = false,
         val errorCode: String = "",
     ) {
         val ok: Boolean get() = exitCode == 0 && !timedOut && errorCode.isBlank()

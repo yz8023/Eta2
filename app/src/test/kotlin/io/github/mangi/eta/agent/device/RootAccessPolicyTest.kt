@@ -52,6 +52,26 @@ class RootAccessPolicyTest {
         assertEquals(RootAccessStatus.GRANTED to true, classifyRootProbeOutcome(wasGranted = false, granted))
     }
 
+    @Test fun grantedRootWithFailedProbeCommandIsUnavailableNotDenied() {
+        val commandFailure = BoundedRootCommandExecutor.Result(
+            exitCode = 127,
+            stdout = "",
+            stderr = "id: not found",
+            timedOut = false,
+            truncated = false,
+            rootGranted = true,
+        )
+
+        assertEquals(
+            RootAccessStatus.UNAVAILABLE to true,
+            classifyRootProbeOutcome(wasGranted = false, result = commandFailure),
+        )
+        assertEquals(
+            RootAccessStatus.UNAVAILABLE to true,
+            classifyRootProbeOutcome(wasGranted = true, result = commandFailure),
+        )
+    }
+
     @Test fun autoRetryRunsOnlyForPreviouslyGrantedNonDeniedStatesAfterCooldown() {
         assertTrue(shouldAutoRetryOnUse(RootAccessStatus.UNAVAILABLE, wasGranted = true, elapsedSinceLastRetryMs = 5_000L))
         assertTrue(shouldAutoRetryOnUse(RootAccessStatus.TIMED_OUT, wasGranted = true, elapsedSinceLastRetryMs = 6_000L))

@@ -50,13 +50,28 @@ internal fun linuxApkAnalysisReady(rootfs: File): Boolean {
     }
 }
 
-internal fun linuxApkJavaInstallCommand(distribution: LinuxDistribution): String =
-    when (distribution) {
+internal fun linuxApkJavaInstallCommand(distribution: LinuxDistribution): String {
+    val install = when (distribution) {
         LinuxDistribution.ALPINE -> "/usr/local/bin/eta-apk install openjdk25-jdk"
         LinuxDistribution.DEBIAN -> "/usr/local/bin/eta-apt install openjdk-25-jdk-headless"
     }
+    return buildString {
+        appendLine("eta_previous_java=\$(readlink -f /usr/bin/java 2>/dev/null || true)")
+        appendLine("eta_previous_javac=\$(readlink -f /usr/bin/javac 2>/dev/null || true)")
+        appendLine(install)
+        appendLine("eta_install_status=\$?")
+        if (distribution == LinuxDistribution.DEBIAN) {
+            appendLine("if [ -n \"\$eta_previous_java\" ] && [ -x \"\$eta_previous_java\" ]; then update-alternatives --set java \"\$eta_previous_java\" >/dev/null 2>&1 || true; fi")
+            appendLine("if [ -n \"\$eta_previous_javac\" ] && [ -x \"\$eta_previous_javac\" ]; then update-alternatives --set javac \"\$eta_previous_javac\" >/dev/null 2>&1 || true; fi")
+        } else {
+            appendLine("if [ -n \"\$eta_previous_java\" ] && [ -x \"\$eta_previous_java\" ]; then ln -sfn \"\$eta_previous_java\" /usr/bin/java || true; fi")
+            appendLine("if [ -n \"\$eta_previous_javac\" ] && [ -x \"\$eta_previous_javac\" ]; then ln -sfn \"\$eta_previous_javac\" /usr/bin/javac || true; fi")
+        }
+        append("exit \$eta_install_status")
+    }
+}
 
-/** 为当前 Linux 发行版安装 Java 分析工具；APK 资源回编译仍需 ARM64 AAPT2 支持。 */
+/** 为当前 Linux 发行版安装 JADX/Apktool/smali/baksmali 与 ARM64 AAPT2。 */
 internal class LinuxApkAnalysisInstaller(
     private val context: Context,
     private val distribution: LinuxDistribution,
@@ -161,12 +176,15 @@ internal class LinuxApkAnalysisInstaller(
         check(staging.mkdirs())
         val jadxArchive = artifacts.getValue(JADX_ARTIFACT)
         check(extractJadx(jadxArchive, staging))
+        val aapt2Archive = artifacts.getValue(AAPT2_ARTIFACT)
+        check(extractAapt2(aapt2Archive, staging))
         val libraryDir = File(staging, "lib").apply { check(mkdirs()) }
         artifacts.getValue(APKTOOL_ARTIFACT).copyTo(File(libraryDir, "apktool.jar"), overwrite = true)
         artifacts.getValue(SMALI_ARTIFACT).copyTo(File(libraryDir, "smali.jar"), overwrite = true)
         artifacts.getValue(BAKSMALI_ARTIFACT).copyTo(File(libraryDir, "baksmali.jar"), overwrite = true)
         val binDir = File(staging, "bin").apply { check(mkdirs()) }
         File(binDir, "java").writeText(JAVA_WRAPPER)
+        File(binDir, "aapt2").writeText(AAPT2_WRAPPER)
         File(binDir, "apktool").writeText(APKTOOL_WRAPPER)
         File(binDir, "smali").writeText(javaJarWrapper("smali.jar"))
         File(binDir, "baksmali").writeText(javaJarWrapper("baksmali.jar"))
@@ -181,12 +199,32 @@ internal class LinuxApkAnalysisInstaller(
         false
     }
 
-    private fun extractJadx(archive: File, staging: File): Boolean {
-        val targets = mapOf(
+    private fun extractJadx(archive: File, staging: File): Boolean = extractZipTargets(
+        archive = archive,
+        targets = mapOf(
             "bin/jadx" to File(staging, "jadx/bin/jadx"),
             "lib/jadx-$JADX_VERSION-all.jar" to File(staging, "jadx/lib/jadx-$JADX_VERSION-all.jar"),
             "LICENSE" to File(staging, "licenses/jadx-LICENSE"),
-        )
+        ),
+        maxExtractedBytes = MAX_JADX_EXTRACTED_BYTES,
+    )
+
+    private fun extractAapt2(archive: File, staging: File): Boolean = extractZipTargets(
+        archive = archive,
+        targets = mapOf(
+            "aapt2" to File(staging, "aapt2/aapt2"),
+            "lib64/libc++.so" to File(staging, "aapt2/lib64/libc++.so"),
+            "lib64/libc_musl.so" to File(staging, "aapt2/lib64/libc_musl.so"),
+            "NOTICE" to File(staging, "licenses/aapt2-NOTICE"),
+        ),
+        maxExtractedBytes = MAX_AAPT2_EXTRACTED_BYTES,
+    )
+
+    private fun extractZipTargets(
+        archive: File,
+        targets: Map<String, File>,
+        maxExtractedBytes: Long,
+    ): Boolean {
         val extracted = mutableSetOf<String>()
         var extractedBytes = 0L
         ZipInputStream(archive.inputStream().buffered()).use { zip ->
@@ -202,7 +240,7 @@ internal class LinuxApkAnalysisInstaller(
                             val count = zip.read(buffer)
                             if (count < 0) break
                             extractedBytes += count.toLong()
-                            check(extractedBytes <= MAX_JADX_EXTRACTED_BYTES)
+                            check(extractedBytes <= maxExtractedBytes)
                             output.write(buffer, 0, count)
                         }
                     }
@@ -246,17 +284,27 @@ internal class LinuxApkAnalysisInstaller(
             "${'$'}eta_busybox" mv ${shellQuote(staging.absolutePath)} ${shellQuote(installing.absolutePath)} || exit 71
             "${'$'}eta_busybox" chmod 0755 \
               ${shellQuote(File(installing, "jadx/bin/jadx").absolutePath)} \
+              ${shellQuote(File(installing, "aapt2/aapt2").absolutePath)} \
               ${shellQuote(File(installing, "bin/java").absolutePath)} \
+              ${shellQuote(File(installing, "bin/aapt2").absolutePath)} \
               ${shellQuote(File(installing, "bin/apktool").absolutePath)} \
               ${shellQuote(File(installing, "bin/smali").absolutePath)} \
               ${shellQuote(File(installing, "bin/baksmali").absolutePath)} || exit 72
+            "${'$'}eta_busybox" chmod 0644 \
+              ${shellQuote(File(installing, "aapt2/lib64/libc++.so").absolutePath)} \
+              ${shellQuote(File(installing, "aapt2/lib64/libc_musl.so").absolutePath)} || exit 72
             eta_link_commands() {
               "${'$'}eta_busybox" mkdir -p ${shellQuote(File(rootfs, "usr/local/bin").absolutePath)} || return 1
-              for eta_command in java jadx apktool smali baksmali; do
+              for eta_command in aapt2 jadx apktool smali baksmali; do
                 "${'$'}eta_busybox" rm -f ${shellQuote(File(rootfs, "usr/local/bin").absolutePath)}/"${'$'}eta_command"
               done
-              "${'$'}eta_busybox" ln -s ../../../opt/eta/apk-analysis/current/bin/java \
-                ${shellQuote(File(rootfs, "usr/local/bin/java").absolutePath)} || return 1
+              eta_java_link=${shellQuote(File(rootfs, "usr/local/bin/java").absolutePath)}
+              if [ -L "${'$'}eta_java_link" ] && \
+                [ "${'$'}("${'$'}eta_busybox" readlink "${'$'}eta_java_link" 2>/dev/null)" = "../../../opt/eta/apk-analysis/current/bin/java" ]; then
+                "${'$'}eta_busybox" rm -f "${'$'}eta_java_link" || return 1
+              fi
+              "${'$'}eta_busybox" ln -s ../../../opt/eta/apk-analysis/current/bin/aapt2 \
+                ${shellQuote(File(rootfs, "usr/local/bin/aapt2").absolutePath)} || return 1
               "${'$'}eta_busybox" ln -s ../../../opt/eta/apk-analysis/current/jadx/bin/jadx \
                 ${shellQuote(File(rootfs, "usr/local/bin/jadx").absolutePath)} || return 1
               for eta_command in apktool smali baksmali; do
@@ -299,18 +347,20 @@ internal class LinuxApkAnalysisInstaller(
     private suspend fun verifyAndMark(rootfs: File): Boolean {
         val command = """
             rm -f /${AlpineEnvironmentPaths.APK_ANALYSIS_MARKER}
-            java -version >/dev/null 2>&1 || exit 81
+            /opt/eta/apk-analysis/current/bin/java -version >/dev/null 2>&1 || exit 81
             jadx --version >/dev/null 2>&1 || exit 82
             apktool --version >/dev/null 2>&1 || exit 83
             smali --version >/dev/null 2>&1 || exit 84
             baksmali --version >/dev/null 2>&1 || exit 85
+            aapt2 version >/dev/null 2>&1 || exit 86
             cat > /${AlpineEnvironmentPaths.APK_ANALYSIS_MARKER} <<'ETA_APK_ANALYSIS_EOF'
             profile=${AlpineEnvironmentPaths.APK_ANALYSIS_REVISION}
             jadx=$JADX_VERSION
             apktool=$APKTOOL_VERSION
             smali=$SMALI_VERSION
+            aapt2=$AAPT2_VERSION
             ETA_APK_ANALYSIS_EOF
-            chmod 0644 /${AlpineEnvironmentPaths.APK_ANALYSIS_MARKER} || exit 86
+            chmod 0644 /${AlpineEnvironmentPaths.APK_ANALYSIS_MARKER} || exit 87
         """.trimIndent()
         val result = InstallerShellRunner.run(
             command = command,
@@ -371,14 +421,29 @@ internal class LinuxApkAnalysisInstaller(
         if (current.exists() && !current.renameTo(previous)) return false
         try {
             if (!staging.renameTo(current)) throw java.io.IOException("无法激活工具目录")
-            listOf("jadx/bin/jadx", "bin/java", "bin/apktool", "bin/smali", "bin/baksmali").forEach {
+            listOf("jadx/bin/jadx", "aapt2/aapt2", "bin/java", "bin/aapt2", "bin/apktool", "bin/smali", "bin/baksmali").forEach {
                 if (!File(current, it).setExecutable(true, false)) throw java.io.IOException("无法设置工具权限")
             }
+            listOf("aapt2/lib64/libc++.so", "aapt2/lib64/libc_musl.so").forEach {
+                File(current, it).setReadable(true, false)
+            }
             val localBin = File(rootfs, "usr/local/bin").apply { mkdirs() }
-            listOf("java", "jadx", "apktool", "smali", "baksmali").forEach { name ->
+            val managedJavaLink = File(localBin, "java").toPath()
+            if (
+                java.nio.file.Files.isSymbolicLink(managedJavaLink) &&
+                java.nio.file.Files.readSymbolicLink(managedJavaLink).toString() ==
+                "../../../opt/eta/apk-analysis/current/bin/java"
+            ) {
+                java.nio.file.Files.deleteIfExists(managedJavaLink)
+            }
+            listOf("aapt2", "jadx", "apktool", "smali", "baksmali").forEach { name ->
                 val path = File(localBin, name).toPath()
                 java.nio.file.Files.deleteIfExists(path)
-                val relative = if (name == "jadx") "jadx/bin/jadx" else "bin/$name"
+                val relative = when (name) {
+                    "jadx" -> "jadx/bin/jadx"
+                    "aapt2" -> "bin/aapt2"
+                    else -> "bin/$name"
+                }
                 java.nio.file.Files.createSymbolicLink(path, java.nio.file.Paths.get("../../../opt/eta/apk-analysis/current/$relative"))
             }
             File(rootfs, AlpineEnvironmentPaths.APK_ANALYSIS_MARKER).delete()
@@ -395,7 +460,9 @@ internal class LinuxApkAnalysisInstaller(
         private const val JADX_VERSION = "1.5.6"
         private const val APKTOOL_VERSION = "3.0.3"
         private const val SMALI_VERSION = "3.0.10"
+        private const val AAPT2_VERSION = "9.5.3-16666295"
         private const val MAX_JADX_EXTRACTED_BYTES = 128L * 1024L * 1024L
+        private const val MAX_AAPT2_EXTRACTED_BYTES = 16L * 1024L * 1024L
         internal const val MIN_AVAILABLE_BYTES = 768L * 1024L * 1024L
 
         private val installMutex = Mutex()
@@ -439,11 +506,20 @@ internal class LinuxApkAnalysisInstaller(
             sha256 = "37ae4a41a8886e15c20b8362fa4250f96bbdb55e1a608199ad8b5dff068b588f",
             sizeBytes = 4_447_943L,
         )
+        internal val AAPT2_ARTIFACT = VerifiedArtifact(
+            id = "aapt2",
+            version = AAPT2_VERSION,
+            fileName = "aapt2-$AAPT2_VERSION-linux_arm64.jar",
+            url = "https://dl.google.com/dl/android/maven2/com/android/tools/build/aapt2/$AAPT2_VERSION/aapt2-$AAPT2_VERSION-linux_arm64.jar",
+            sha256 = "d70e41c4d103bdff6ce2620447238b7e2042dda583d5db8ff0ff81e80058b028",
+            sizeBytes = 3_269_937L,
+        )
         internal val ARTIFACTS = listOf(
             JADX_ARTIFACT,
             APKTOOL_ARTIFACT,
             SMALI_ARTIFACT,
             BAKSMALI_ARTIFACT,
+            AAPT2_ARTIFACT,
         )
 
         private fun githubReleaseArtifact(
@@ -467,23 +543,47 @@ internal class LinuxApkAnalysisInstaller(
             )
         }
 
+        internal val AAPT2_WRAPPER = """
+            #!/bin/sh
+            export LD_LIBRARY_PATH="/opt/eta/apk-analysis/current/aapt2/lib64${'$'}{LD_LIBRARY_PATH:+:${'$'}LD_LIBRARY_PATH}"
+            exec /opt/eta/apk-analysis/current/aapt2/aapt2 "${'$'}@"
+        """.trimIndent() + "\n"
+
         internal val APKTOOL_WRAPPER = """
             #!/bin/sh
-            case "${'$'}{1:-}" in
-              b|build)
-                echo "APKTOOL_BUILD_UNAVAILABLE: Eta APK 分析档案暂不包含 ARM64 AAPT2，仅支持解码与检查。" >&2
-                exit 64
-                ;;
-            esac
-            exec java -jar /opt/eta/apk-analysis/current/lib/apktool.jar "${'$'}@"
+            eta_aapt2=/opt/eta/apk-analysis/current/aapt2/aapt2
+            export LD_LIBRARY_PATH="/opt/eta/apk-analysis/current/aapt2/lib64${'$'}{LD_LIBRARY_PATH:+:${'$'}LD_LIBRARY_PATH}"
+            eta_subcommand=""
+            eta_has_aapt=0
+            eta_has_help=0
+            for eta_arg in "${'$'}@"; do
+              case "${'$'}eta_arg" in
+                -a|--aapt|--aapt=*) eta_has_aapt=1 ;;
+                -h|--help) eta_has_help=1 ;;
+                -*) ;;
+                *) [ -z "${'$'}eta_subcommand" ] && eta_subcommand="${'$'}eta_arg" ;;
+              esac
+            done
+            if [ "${'$'}eta_subcommand" = "b" ] || [ "${'$'}eta_subcommand" = "build" ]; then
+              if [ "${'$'}eta_has_aapt" -eq 0 ] && [ "${'$'}eta_has_help" -eq 0 ] && [ -x "${'$'}eta_aapt2" ]; then
+                eta_command="${'$'}1"
+                shift
+                exec /opt/eta/apk-analysis/current/bin/java -jar /opt/eta/apk-analysis/current/lib/apktool.jar \
+                  "${'$'}eta_command" --aapt "${'$'}eta_aapt2" "${'$'}@"
+              fi
+            fi
+            exec /opt/eta/apk-analysis/current/bin/java -jar /opt/eta/apk-analysis/current/lib/apktool.jar "${'$'}@"
         """.trimIndent() + "\n"
 
         internal val JAVA_WRAPPER = """
             #!/bin/sh
+            if [ -n "${'$'}{JAVA_HOME:-}" ] && [ -x "${'$'}JAVA_HOME/bin/java" ]; then
+              exec "${'$'}JAVA_HOME/bin/java" "${'$'}@"
+            fi
             exec /usr/bin/java "${'$'}@"
         """.trimIndent() + "\n"
 
         private fun javaJarWrapper(fileName: String): String =
-            "#!/bin/sh\nexec java -jar /opt/eta/apk-analysis/current/lib/$fileName \"${'$'}@\"\n"
+            "#!/bin/sh\nexec /opt/eta/apk-analysis/current/bin/java -jar /opt/eta/apk-analysis/current/lib/$fileName \"${'$'}@\"\n"
     }
 }

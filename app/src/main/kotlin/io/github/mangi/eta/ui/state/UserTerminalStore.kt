@@ -144,12 +144,12 @@ internal class UserTerminalStore(
     fun refreshLinuxReady() {
         val selected = LinuxEnvironmentSettingsRepository.current(appContext).terminalEnvironment
         val ready = isReady(selected)
-        _uiState.update {
-            it.copy(
-                linuxEnvironment = selected,
-                environment = if (it.environment.isLinux) selected else it.environment,
-                linuxReady = ready,
-            )
+        val activeEnvironment = _uiState.value.environment
+        _uiState.update { it.copy(linuxEnvironment = selected, linuxReady = ready) }
+        if (activeEnvironment.isLinux && activeEnvironment != selected) {
+            // A distro selection change must also switch/rebind the active session. Updating only
+            // the label made the toolbar show the new distro while commands still ran in the old rootfs.
+            switchEnvironment(selected)
         }
     }
 

@@ -141,11 +141,12 @@ internal class ConsoleStore(
 
     fun refreshLinuxEnvironment() {
         val selected = LinuxEnvironmentSettingsRepository.current(appContext).terminalEnvironment
-        _uiState.update { state ->
-            state.copy(
-                linuxEnvironment = selected,
-                environment = if (state.environment.isLinux) selected else state.environment,
-            )
+        val activeEnvironment = _uiState.value.environment
+        _uiState.update { it.copy(linuxEnvironment = selected) }
+        if (activeEnvironment.isLinux && activeEnvironment != selected) {
+            // Keep the selected distro and active PTY bound together; otherwise the toolbar can
+            // advertise Debian while stdin and the visible terminal session still use Alpine.
+            switchEnvironment(selected)
         }
     }
 

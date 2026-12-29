@@ -98,6 +98,41 @@ class TerminalExecutionContextTest {
         )
     }
 
+    @Test fun androidBuildProfileIsReportedOnlyWhenItsSdkAndJdkFilesExist() {
+        val rootfs = File(temporary.root, "terminal-user/proot/debian/rootfs").apply { mkdirs() }
+        File(rootfs, LinuxEnvironmentPaths.READY_MARKER).writeText("ready")
+        File(rootfs, AlpineEnvironmentPaths.COMMON_TOOLS_MARKER)
+            .writeText("toolset=${AlpineEnvironmentPaths.TOOLSET_REVISION}\n")
+        File(rootfs, AlpineEnvironmentPaths.ANDROID_BUILD_MARKER)
+            .writeText("profile=${AlpineEnvironmentPaths.ANDROID_BUILD_REVISION}\n")
+        val context = TerminalExecutionContext(
+            linuxEnvironment = TerminalEnvironment.DEBIAN,
+            linuxRootfsPath = rootfs.path,
+            userWorkspacePath = "/eta/workspace",
+        )
+
+        assertFalse("android_build" in context.linuxInstalledProfiles)
+        listOf(
+            "opt/eta/android-build/current/bin/android",
+            "opt/eta/android-build/current/bin/android-launcher",
+            "root/.android/bin/android-cli",
+            "etc/profile.d/eta-android.sh",
+            "root/Android/Sdk/platforms/android-37.2/android.jar",
+            "root/Android/Sdk/build-tools/36.0.0/source.properties",
+            "root/Android/Sdk/platform-tools/adb",
+            "usr/lib/jvm/java-25-openjdk-arm64/bin/java",
+            "usr/lib/jvm/java-25-openjdk-arm64/bin/javac",
+        ).forEach { relativePath ->
+            File(rootfs, relativePath).apply {
+                parentFile?.mkdirs()
+                writeText("fixture")
+            }
+        }
+
+        assertTrue("android_build" in context.linuxInstalledProfiles)
+        assertTrue(context.description(rootAvailable = false).contains("Gradle must use the Java version"))
+    }
+
     @Test fun descriptionIncludesConfiguredSharedFolderMappings() {
         val context = TerminalExecutionContext(
             linuxEnvironment = TerminalEnvironment.DEBIAN,

@@ -2,6 +2,7 @@ package io.github.mangi.eta.agent.tool.device
 
 import io.github.mangi.eta.agent.device.BoundedRootCommandExecutor
 import io.github.mangi.eta.agent.device.DeviceToolContract
+import io.github.mangi.eta.core.SensitiveTextRedactor
 import java.time.Instant
 import java.time.format.DateTimeParseException
 import org.json.JSONArray
@@ -57,9 +58,10 @@ internal class LogcatQuery(
         val selected = mutableListOf<Line>()
         for (line in matches.asReversed()) {
             if (selected.size >= maxLines) break
-            val visible = line.raw.take(MAX_LINE_CHARS)
+            val isLineClipped = line.raw.length > MAX_LINE_CHARS
+            val visible = SensitiveTextRedactor.redact(line.raw.take(MAX_LINE_CHARS))
             if (textChars + visible.length > MAX_RESULT_CHARS) break
-            if (visible.length < line.raw.length) clippedLines++
+            if (isLineClipped) clippedLines++
             selected += line.copy(raw = visible)
             textChars += visible.length
         }

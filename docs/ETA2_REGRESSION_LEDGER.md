@@ -110,6 +110,39 @@ exist.
 - Before editing, inspect Git status. Keep user changes. Update the release
   checklist and changelog. A release is complete only after Actions and its
   published APK/ZIP assets are verified.
+- The installed-app picker keeps a two-minute cache and manual refresh; opening
+  it must not force another full package/label scan. Package change broadcasts
+  refresh the catalog in the background. `QUERY_ALL_PACKAGES` remains declared,
+  there is no arbitrary result cap, and any visibility limitation is shown.
+- Diagnostic logs and Logcat results pass through `SensitiveTextRedactor`.
+  Ordinary provider request content remains unchanged unless a separately
+  designed privacy setting explicitly enables request transformation. Redacted
+  characters do not count as clipped Logcat text.
+- Debian Android build tools use pinned official ARM64 artifacts and keep the
+  old runtime until the launcher and full SDK profile verify. JDK 25 is scoped
+  to Android CLI commands; never add global Gradle settings or assume it is
+  suitable for a project's Wrapper/AGP.
+
+## v4.1.32 client remediation checklist
+
+- [x] Preserve the two authorization modes in the plus-menu Chat options and
+  keep selection state connected to the active run.
+- [x] Stop forcing an app-package scan on every picker open, retain manual
+  refresh, and fall back from `sourceDir` to `publicSourceDir`.
+- [x] Match the execution-mode action button to the plus/microphone touch style
+  and remove the stale popup background reference.
+- [x] Add centralized diagnostic/logcat redaction and fix clipped-line counts
+  so redacted text is not presented as truncated.
+- [x] Keep provider client/API gate errors separate from content-filter and
+  local tool errors; make the explanation neutral.
+- [x] Preserve a confirmed Root grant when a later probe command fails after
+  the executor verified UID 0.
+- [x] Add Debian ARM64 Android CLI/SDK installation and official ARM64 AAPT2,
+  including staged activation, old-runtime backup, and readiness verification.
+- [x] Compare Mangi-11/Eta v4.0.4 and the supplied Melon/AiCode references;
+  document adopted items, existing matches, and deferred candidates.
+- [ ] GitHub Actions Lint/unit tests, signed APK build, tag/version check, and
+  published APK/ZIP verification.
 
 ## v4.1.18-eta2 remediation checklist
 

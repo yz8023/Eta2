@@ -23,23 +23,27 @@ class LinuxApkAnalysisInstallerTest {
     @Test
     fun artifactManifestPinsOfficialHttpsDownloadsAndIntegrityMetadata() {
         val artifacts = LinuxApkAnalysisInstaller.ARTIFACTS
+        val githubArtifacts = artifacts.filterNot { it.id == "aapt2" }
+        val aapt2 = artifacts.single { it.id == "aapt2" }
 
-        assertEquals(listOf("jadx", "apktool", "smali", "baksmali"), artifacts.map { it.id })
-        assertTrue(artifacts.all { artifact -> artifact.url.startsWith("https://github.com/") })
-        assertTrue(artifacts.all { artifact -> artifact.preferredUrls.size == 1 })
+        assertEquals(listOf("jadx", "apktool", "smali", "baksmali", "aapt2"), artifacts.map { it.id })
+        assertTrue(githubArtifacts.all { artifact -> artifact.url.startsWith("https://github.com/") })
+        assertTrue(githubArtifacts.all { artifact -> artifact.preferredUrls.size == 1 })
         assertTrue(
-            artifacts.all { artifact ->
+            githubArtifacts.all { artifact ->
                 artifact.preferredUrls.single().startsWith("https://gh-proxy.com/")
             },
         )
         assertTrue(
-            artifacts.all { artifact ->
+            githubArtifacts.all { artifact ->
                 artifact.preferredUrls.all { preferred -> preferred.endsWith(artifact.url) }
             },
         )
         assertTrue(artifacts.all { artifact -> artifact.sha256.matches(Regex("[0-9a-f]{64}")) })
         assertTrue(artifacts.all { artifact -> artifact.sizeBytes > 1_000_000L })
-        assertEquals(97_957_320L, artifacts.sumOf { artifact -> artifact.sizeBytes })
+        assertTrue(aapt2.url.startsWith("https://dl.google.com/"))
+        assertTrue(aapt2.preferredUrls.isEmpty())
+        assertEquals(101_227_257L, artifacts.sumOf { artifact -> artifact.sizeBytes })
         assertTrue(LinuxApkAnalysisInstaller.MIN_AVAILABLE_BYTES > artifacts.sumOf { it.sizeBytes } * 2)
     }
 
@@ -65,13 +69,14 @@ class LinuxApkAnalysisInstallerTest {
     }
 
     @Test
-    fun apktoolWrapperRejectsBuildWithoutArm64Aapt2() {
+    fun apktoolWrapperInjectsArm64Aapt2ForBuild() {
         val wrapper = LinuxApkAnalysisInstaller.APKTOOL_WRAPPER
 
         assertTrue(wrapper.contains("b|build"))
-        assertTrue(wrapper.contains("APKTOOL_BUILD_UNAVAILABLE"))
-        assertTrue(wrapper.contains("exit 64"))
-        assertTrue(wrapper.contains("exec java -jar"))
+        assertTrue(wrapper.contains("--aapt"))
+        assertTrue(wrapper.contains("/opt/eta/apk-analysis/current/aapt2/aapt2"))
+        assertFalse(wrapper.contains("APKTOOL_BUILD_UNAVAILABLE"))
+        assertTrue(wrapper.contains("exec /opt/eta/apk-analysis/current/bin/java -jar"))
     }
 
     @Test
@@ -83,14 +88,12 @@ class LinuxApkAnalysisInstallerTest {
 
     @Test
     fun javaRuntimeUsesSelectedDistributionStablePackage() {
-        assertEquals(
-            "/usr/local/bin/eta-apk install openjdk25-jdk",
-            linuxApkJavaInstallCommand(LinuxDistribution.ALPINE),
-        )
-        assertEquals(
-            "/usr/local/bin/eta-apt install openjdk-25-jdk-headless",
-            linuxApkJavaInstallCommand(LinuxDistribution.DEBIAN),
-        )
+        val alpine = linuxApkJavaInstallCommand(LinuxDistribution.ALPINE)
+        val debian = linuxApkJavaInstallCommand(LinuxDistribution.DEBIAN)
+        assertTrue(alpine.contains("/usr/local/bin/eta-apk install openjdk25-jdk"))
+        assertTrue(debian.contains("/usr/local/bin/eta-apt install openjdk-25-jdk-headless"))
+        assertTrue(alpine.contains("eta_previous_java"))
+        assertTrue(debian.contains("update-alternatives --set java"))
     }
 
     @Test

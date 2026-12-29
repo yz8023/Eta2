@@ -19,15 +19,15 @@ internal object AndroidAgentLogger : AgentLogger {
     private val logThrottle = LogThrottle()
 
     override fun debug(message: () -> String) {
-        Log.d(ModuleConfig.TAG, message())
+        Log.d(ModuleConfig.TAG, SensitiveTextRedactor.redact(message()))
     }
 
     override fun info(message: String) {
-        Log.i(ModuleConfig.TAG, message)
+        Log.i(ModuleConfig.TAG, SensitiveTextRedactor.redact(message))
     }
 
     override fun warn(message: String) {
-        Log.w(ModuleConfig.TAG, message)
+        Log.w(ModuleConfig.TAG, SensitiveTextRedactor.redact(message))
     }
 
     fun warnThrottled(
@@ -41,11 +41,12 @@ internal object AndroidAgentLogger : AgentLogger {
     }
 
     override fun error(message: String, throwable: Throwable?) {
-        if (throwable == null) {
-            Log.e(ModuleConfig.TAG, message)
-        } else {
-            Log.e(ModuleConfig.TAG, message, throwable)
-        }
+        val safeMessage = SensitiveTextRedactor.redact(message)
+        val safeTrace = throwable?.safeStackTrace().orEmpty()
+        Log.e(
+            ModuleConfig.TAG,
+            if (safeTrace.isBlank()) safeMessage else "$safeMessage\n$safeTrace",
+        )
     }
 
     fun errorThrottled(

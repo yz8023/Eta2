@@ -157,7 +157,12 @@ Eta 不把下列工具打包进 APK。用户在 Linux 工具环境页面主动�
 | JADX | [skylot/jadx](https://github.com/skylot/jadx) | Apache License 2.0 |
 | Apktool | [iBotPeaches/Apktool](https://github.com/iBotPeaches/Apktool) | Apache License 2.0 |
 | smali / baksmali | [google/smali](https://github.com/google/smali) | BSD 3-Clause License |
+| AAPT2 (Linux ARM64) | Google Maven `com.android.tools.build:aapt2` | Apache License 2.0, with the artifact's `NOTICE` |
 
-JADX 的发行包许可证会随所需 CLI 文件一并保留；Apktool、smali 与 baksmali 的许可证和第三方声明保留在各自 JAR 制品中。Eta 仅提供经过校验的安装、命令入口和能力边界，不对这些工具重新授权。
+JADX 与 AAPT2 的许可证 / `NOTICE` 会随所需文件一并保留；Apktool、smali 与 baksmali 的许可证和第三方声明保留在各自 JAR 制品中。Eta 仅提供经过校验的安装、命令入口和能力边界，不对这些工具重新授权。
+
+## 可选 Android 构建工具
+
+Eta 不把 Android CLI 或 Android SDK 打包进 APK。用户在 Debian 环境中手动安装“Android 构建工具”后，Eta 会从 Google 官方地址下载并校验固定版本的 Linux ARM64 Android CLI，再安装 SDK 平台、Build-Tools 和 Platform-Tools。Android CLI 调用自身专用的 JDK 25；安装过程不写入全局 `gradle.properties`，也不会覆盖已经选择的系统 Java。Gradle 构建仍需按项目的 Gradle Wrapper 与 AGP 选择兼容 JDK，并可按需安装其他 SDK 平台/Build-Tools。Android CLI 与 SDK 适用 [Android SDK 许可协议](https://developer.android.com/studio/terms)。
 
 GitHub 的实际制品域名不可达或较慢时，安装器可能通过 `gh-proxy.com` 请求同一个公开 Release URL；Node.js 制品可能先通过 `cdn.npmmirror.com` 请求。下载入口会获知用户的网络地址及所请求的公开制品；Eta 不向其发送账号、Cookie、API Key 或其他 Eta 数据，并在落盘前继续校验内置的官方制品大小与 SHA-256。不希望使用下载入口的用户可以不安装对应可选档案。

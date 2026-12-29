@@ -5,6 +5,7 @@ import java.io.File
 import org.json.JSONObject
 import io.github.mangi.eta.agent.terminal.linux.AlpineEnvironmentPaths
 import io.github.mangi.eta.agent.terminal.linux.LinuxEnvironmentPaths
+import io.github.mangi.eta.agent.terminal.linux.linuxAndroidBuildReady
 import io.github.mangi.eta.agent.terminal.linux.LinuxPackageProfiles
 import io.github.mangi.eta.agent.terminal.linux.SharedFolderMount
 import io.github.mangi.eta.agent.terminal.linux.SharedFolderMounts
@@ -78,6 +79,9 @@ internal data class TerminalExecutionContext(
                     if (linuxPackageProfileReady(rootfs, profile)) add(profile.id)
                 }
                 if (linuxApkAnalysisReady(rootfs)) add(APK_ANALYSIS_PROFILE_ID)
+                if (linuxEnvironment == TerminalEnvironment.DEBIAN && linuxAndroidBuildReady(rootfs)) {
+                    add(ANDROID_BUILD_PROFILE_ID)
+                }
             }
         }
 
@@ -87,7 +91,8 @@ internal data class TerminalExecutionContext(
     fun description(rootAvailable: Boolean): String = buildString {
         val androidIdentity = identityFor(TerminalEnvironment.ANDROID, rootAvailable)
         val androidCwd = androidCwdFor(androidIdentity)
-        val profiles = linuxInstalledProfiles.ifEmpty { listOf("none") }.joinToString("/")
+        val installedProfiles = linuxInstalledProfiles
+        val profiles = installedProfiles.ifEmpty { listOf("none") }.joinToString("/")
         appendLine("<execution_context>")
         append("linux: ")
             .append(linuxEnvironment.wireName)
@@ -132,6 +137,9 @@ internal data class TerminalExecutionContext(
             )
         }
         appendLine("file_policy: generated files (including build output, caches and extracted packages) must stay inside the conversation or project working directory shown above. Before creating or modifying files anywhere else, explain why and ask the user for explicit approval.")
+        if (ANDROID_BUILD_PROFILE_ID in installedProfiles) {
+            appendLine("Android build profile is installed: Android CLI and SDK are ready. The android launcher uses its own JDK 25 only for SDK commands; Gradle must use the Java version required by the target project's Wrapper/AGP. Inspect the project before building and do not write global Gradle settings or assume JDK 25 fits.")
+        }
         if (linuxBackend == LinuxExecutionBackend.CHROOT) {
             appendLine("host_storage_in_linux: \"/storage/emulated/0\" (symlink \"/sdcard\") and \"/data/local/tmp\" mounted at same paths")
         } else {
@@ -142,6 +150,7 @@ internal data class TerminalExecutionContext(
 
     companion object {
         private const val APK_ANALYSIS_PROFILE_ID = "apk_analysis"
+        private const val ANDROID_BUILD_PROFILE_ID = "android_build"
 
         fun capture(context: Context): TerminalExecutionContext {
             val appContext = context.applicationContext

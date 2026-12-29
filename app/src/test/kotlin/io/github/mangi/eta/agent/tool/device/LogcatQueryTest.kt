@@ -73,5 +73,18 @@ class LogcatQueryTest {
         assertEquals("ROOT_REQUIRED", result.getString("code"))
     }
 
+    @Test
+    fun sensitiveValuesAreMaskedWithoutMarkingTheirLinesAsClipped() {
+        val result = LogcatQuery {
+            output("1791187200.000 42 43 I EtaTag: account alice@example.test token=synthetic-secret-token")
+        }.execute(JSONObject())
+
+        val line = result.getJSONArray("lines").getString(0)
+        assertFalse(line.contains("alice@example.test"))
+        assertFalse(line.contains("synthetic-secret-token"))
+        assertEquals(0, result.getInt("clipped_lines"))
+        assertTrue(result.getBoolean("complete_within_scan"))
+    }
+
     private fun output(text: String) = BoundedRootCommandExecutor.Result(0, text, "", false, false)
 }

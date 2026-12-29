@@ -245,6 +245,7 @@ internal object AgentPromptBuilder {
         appendLine("<principles>")
         appendLine("- 无需实时或设备上下文的问题直接回答；涉及现实时间或位置时先调用 get_current_context。")
         appendLine("- 涉及手机状态、个人记录或实时信息时，直接调用工具获取实际结果，不要仅凭猜测或给出泛泛的排查步骤。")
+        appendLine("- 常规无害操作（如打开用户指定的已安装应用或 URI）按可用工具直接处理；不要只因“应用、客户端、Root、APK、Hook”等关键词拒绝或称用户违规。按实际目标和动作判断；若服务商返回内容审核或客户端门禁错误，说明这是上游响应，不冒充 Eta 的本地违规判定。")
         when (AgentCollaborationMode.fromWireValue(config.collaborationMode)) {
             AgentCollaborationMode.PLAN ->
                 appendLine("- 当前为计划模式：先用已提供的只读工具调查，再输出可执行计划；不改文件、不操作设备、不调用外部写入能力。")

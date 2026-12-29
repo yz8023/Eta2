@@ -43,6 +43,7 @@ import io.github.mangi.eta.ui.components.DialogActions
 import io.github.mangi.eta.ui.components.TopLayer
 import io.github.mangi.eta.ui.components.currentGlassOverlayBackdrop
 import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Bookmark
@@ -91,11 +92,6 @@ internal fun AgentCollaborationModeChip(
     val contentColor = if (selected) activeColor else {
         colors.onSurface.copy(alpha = if (isDark) 0.66f else 0.62f)
     }
-    val backgroundColor = if (selected) {
-        activeColor.copy(alpha = if (isDark) 0.18f else 0.11f)
-    } else {
-        colors.onSurface.copy(alpha = if (isDark) 0.06f else 0.038f)
-    }
     val label = stringResource(mode.labelResource())
     val accessibilityLabel = stringResource(R.string.chat_collaboration_mode_accessibility, label)
     val modeIcon = when (mode) {
@@ -106,44 +102,47 @@ internal fun AgentCollaborationModeChip(
         AgentCollaborationMode.GOAL -> MiuixIcons.Symbol.Bookmark
     }
     val chipContent: @Composable () -> Unit = {
-        Row(
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp),
+        Box(
+            modifier = Modifier
+                .size(34.dp)
+                .clip(CircleShape)
+                .background(
+                    if (selected) activeColor.copy(alpha = if (isDark) 0.20f else 0.11f)
+                    else Color.Transparent,
+                ),
+            contentAlignment = Alignment.Center,
         ) {
             Icon(
                 painter = rememberSymbolPainter(modeIcon),
                 contentDescription = null,
-                modifier = Modifier.size(15.dp),
+                modifier = Modifier.size(22.dp),
                 tint = contentColor,
             )
-            Text(
-                text = label,
-                style = MiuixTheme.textStyles.footnote1.copy(fontSize = 12.sp, lineHeight = 16.sp),
-                color = contentColor,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
+            if (selected) {
+                Box(
+                    modifier = Modifier
+                        .align(Alignment.BottomEnd)
+                        .padding(end = 2.dp, bottom = 2.dp)
+                        .size(5.dp)
+                        .clip(CircleShape)
+                        .background(activeColor),
+                )
+            }
         }
     }
-    Row(
-        verticalAlignment = Alignment.CenterVertically,
+    IconButton(
+        onClick = { showPopup = true },
+        enabled = enabled,
+        minWidth = ChatInputActionSize,
+        minHeight = ChatInputActionSize,
         modifier = modifier
-            .glassPopupAnchor(anchor = popupAnchor, cornerRadius = 15.dp)
+            .glassPopupAnchor(anchor = popupAnchor, cornerRadius = 17.dp)
             .onGloballyPositioned {
                 val bounds = it.boundsInWindow()
                 chipTopPx = bounds.top
                 chipBottomPx = bounds.bottom
             }
-            .heightIn(min = 44.dp)
-            .clip(CircleShape)
-            .background(backgroundColor, CircleShape)
-            .clickable(
-                enabled = enabled,
-                role = Role.Button,
-                onClick = { showPopup = true },
-            )
             .semantics { contentDescription = accessibilityLabel }
-            .padding(horizontal = 10.dp, vertical = 5.dp),
     ) {
         chipContent()
     }
@@ -162,7 +161,6 @@ internal fun AgentCollaborationModeChip(
                     modifier = Modifier
                         .heightIn(min = 44.dp)
                         .clip(CircleShape)
-                        .background(backgroundColor, CircleShape)
                         .padding(horizontal = 10.dp, vertical = 5.dp),
                 ) {
                     chipContent()

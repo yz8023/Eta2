@@ -236,4 +236,27 @@ reset, clean, or overwrite work that is not part of the current task.
 - **Linux environment import:** show an estimated source size, preserve the
   existing Eta environment, and provide reversible switches between the saved
   Eta environment and the imported environment. Never overlay two rootfs trees.
+- **Installed-app picker:** `QUERY_ALL_PACKAGES` remains declared and the picker
+  has no arbitrary result cap. Reuse the two-minute process cache when opening;
+  refresh on package add/change/remove/replace broadcasts or an explicit user
+  tap. Keep the manual refresh control and the visible package-visibility
+  warning. Prefer `sourceDir`, then `publicSourceDir`; do not treat identifier
+  redaction as row truncation.
+- **Diagnostic privacy:** route Android logs and Logcat output through
+  `SensitiveTextRedactor`. This is best-effort diagnostics protection; do not
+  silently rewrite ordinary conversation or provider request text. Count
+  truncation from the original line length, not from characters replaced by
+  masking. Keep the implementation covered by synthetic secret/PII fixtures.
+- **Android build profile:** install Android CLI/SDK only in the selected Debian
+  ARM64 rootfs from size- and SHA-256-pinned official artifacts. Keep the prior
+  CLI/runtime until the new SDK profile verifies, then clean it; roll back on
+  activation/verification failure. Scope JDK 25 to Android CLI commands, never
+  write global Gradle properties, and inspect each project's Wrapper/AGP before
+  running Gradle. Mark the profile ready only when its launcher, runtime, JDK,
+  SDK platform, Build-Tools and Platform-Tools are present.
+- **Provider request diagnostics:** support standard documented API protocols
+  directly and distinguish local failures, provider content-filter responses,
+  and provider client/API gates. Report the source neutrally; a client gate is
+  not an Eta-local judgment about the user request. Never retry a permanent
+  gate as a transient transport error.
 

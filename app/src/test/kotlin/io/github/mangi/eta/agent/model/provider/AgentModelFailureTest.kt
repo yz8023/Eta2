@@ -76,7 +76,7 @@ class AgentModelFailureTest {
     }
 
     @Test
-    fun clientNotAllowedExplainsProviderPolicyWithoutImpersonationAdvice() {
+    fun clientNotAllowedReportsTheProviderGateWithoutInventingAnUpgrade() {
         val failure = AgentModelFailure.http(
             403,
             """{"error":{"code":"client_not_allowed","type":"permission_error",
@@ -91,7 +91,7 @@ class AgentModelFailureTest {
     }
 
     @Test
-    fun claudeCodeOnlyPolicyExplainsThatEtaCannotImpersonateTheOfficialClient() {
+    fun claudeCodeOnlyPolicyIdentifiesTheUpstreamGateAndSupportedNextStep() {
         val failure = AgentModelFailure.http(
             403,
             """{"error":{"code":"client_not_allowed","type":"permission_error",
@@ -102,13 +102,11 @@ class AgentModelFailureTest {
         assertFalse(failure.retryable)
         val message = failure.message.orEmpty()
         assertTrue(message.contains("Claude Code"))
-        assertTrue(message.contains("latest") || message.contains("最新"))
-        assertTrue(
-            message.contains("impersonate") ||
-                message.contains("冒充") ||
-                message.contains("伪造客户端身份"),
-        )
+        assertTrue(message.contains("指定版本") || message.contains("specified") || message.contains("version"))
+        assertTrue(message.contains("门禁") || message.contains("gate"))
+        assertTrue(message.contains("服务商") || message.contains("provider"))
         assertFalse(message.contains("User-Agent"))
+        assertFalse(message.contains("伪造"))
     }
 
     @Test

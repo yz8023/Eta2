@@ -181,9 +181,10 @@ internal fun classifyRootProbeOutcome(
         result.errorCode == "ROOT_UNAVAILABLE" -> RootAccessStatus.UNAVAILABLE
         result.timedOut -> RootAccessStatus.TIMED_OUT
         result.errorCode == "ROOT_INPUT_FAILED" || result.errorCode == "ROOT_OUTPUT_FAILED" -> RootAccessStatus.UNAVAILABLE
+        result.rootGranted -> RootAccessStatus.UNAVAILABLE
         else -> RootAccessStatus.DENIED
     }
     // 临时不可用或超时不擦除历史授权，仅在确认被拒绝时清除 last_granted。
-    val keepLastGranted = wasGranted && status != RootAccessStatus.DENIED
+    val keepLastGranted = (wasGranted || result.rootGranted) && status != RootAccessStatus.DENIED
     return status to keepLastGranted
 }

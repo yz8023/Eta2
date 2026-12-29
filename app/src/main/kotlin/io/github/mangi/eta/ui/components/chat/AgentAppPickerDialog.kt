@@ -1,5 +1,7 @@
 package io.github.mangi.eta.ui.components.chat
 
+import android.Manifest
+import android.content.pm.PackageManager
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
@@ -35,6 +37,8 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -49,6 +53,8 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
+import top.yukonga.miuix.kmp.basic.Icon
+import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassPopupItem
@@ -59,7 +65,9 @@ import top.yukonga.miuix.kmp.glass.glassPopupAnchor
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Search
 import top.yukonga.miuix.kmp.icon.symbol.Layers
+import top.yukonga.miuix.kmp.icon.symbol.Refresh
 import io.github.mangi.eta.ui.components.TopLayer
+import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import io.github.mangi.eta.ui.components.rememberSymbolVector
 import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -105,11 +113,17 @@ private fun AppPickerBody(
 ) {
     val context = LocalContext.current
     val apps by InstalledAppCatalog.apps.collectAsStateWithLifecycle()
+    val isRefreshing by InstalledAppCatalog.isLoading.collectAsStateWithLifecycle()
+    val hasLoaded by InstalledAppCatalog.isLoaded.collectAsStateWithLifecycle()
+    val loadFailed by InstalledAppCatalog.loadFailed.collectAsStateWithLifecycle()
     val searchState = remember { TextFieldState() }
     var hideSystem by rememberSaveable { mutableStateOf(false) }
     var filtered by remember { mutableStateOf(apps) }
     val query = searchState.text.toString()
     val colors = MiuixTheme.colorScheme
+    val refreshDescription = stringResource(R.string.app_picker_refresh)
+    val fullPackageVisibility =
+        context.checkSelfPermission(Manifest.permission.QUERY_ALL_PACKAGES) == PackageManager.PERMISSION_GRANTED
 
     LaunchedEffect(apps, query, hideSystem) {
         if (query.isNotBlank()) delay(120)
@@ -145,8 +159,43 @@ private fun AppPickerBody(
                 color = colors.onSurfaceVariantSummary,
                 maxLines = 1,
             )
+            Spacer(modifier = Modifier.weight(1f))
+            if (isRefreshing) {
+                InfiniteProgressIndicator(size = 18.dp)
+            }
+            IconButton(
+                onClick = { InstalledAppCatalog.ensureLoaded(context, forceRefresh = true) },
+                minWidth = 44.dp,
+                minHeight = 44.dp,
+                modifier = Modifier.semantics {
+                    contentDescription = refreshDescription
+                },
+            ) {
+                Icon(
+                    painter = rememberSymbolPainter(MiuixIcons.Symbol.Refresh),
+                    contentDescription = null,
+                    modifier = Modifier.size(20.dp),
+                    tint = colors.onSurfaceVariantSummary,
+                )
+            }
         }
-        if (apps.isEmpty()) {
+        if (!fullPackageVisibility) {
+            Text(
+                text = stringResource(R.string.app_picker_visibility_limited),
+                style = MiuixTheme.textStyles.footnote1,
+                color = colors.error,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
+        if (loadFailed && apps.isNotEmpty()) {
+            Text(
+                text = stringResource(R.string.app_picker_refresh_failed),
+                style = MiuixTheme.textStyles.footnote1,
+                color = colors.error,
+                modifier = Modifier.padding(top = 4.dp),
+            )
+        }
+        if (apps.isEmpty() && isRefreshing) {
             Box(
                 modifier = Modifier
                     .fillMaxWidth()
@@ -163,6 +212,25 @@ private fun AppPickerBody(
                     )
                 }
             }
+        } else if (apps.isEmpty() && loadFailed) {
+            ListEmptyState(
+                title = stringResource(R.string.app_picker_load_failed),
+                icon = MiuixIcons.Symbol.Refresh,
+            )
+        } else if (apps.isEmpty() && !hasLoaded) {
+            Box(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(vertical = 32.dp),
+                contentAlignment = Alignment.Center,
+            ) {
+                InfiniteProgressIndicator(size = 22.dp)
+            }
+        } else if (apps.isEmpty()) {
+            ListEmptyState(
+                title = stringResource(R.string.app_picker_empty),
+                icon = MiuixIcons.Symbol.Search,
+            )
         } else {
             LazyColumn(
                 modifier = Modifier

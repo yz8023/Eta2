@@ -270,7 +270,7 @@ internal class AgentModelFailure(
                                 R.string.model_err_client_not_allowed
                             },
                             if (claudeCodeOnly) {
-                                "该上游只允许最新版 Claude Code；Eta2 不是 Claude Code，不能靠伪造客户端身份绕过此限制。请使用服务商允许的官方客户端，或联系服务商开通 Eta/API 访问。"
+                                "服务商当前只接受指定版本的 Claude Code 请求。Eta2 请求被上游门禁拒绝；可按服务商文档配置受支持的 API 协议，或联系服务商开通 Eta/API 访问。"
                             } else {
                                 "上游拒绝了当前 API 客户端或请求方式（client_not_allowed）。这是服务商访问策略；Eta2 不会自动切换身份或重试。请查看服务商支持列表，或联系服务商确认。"
                             },
