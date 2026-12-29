@@ -16,6 +16,7 @@
 | 应用列表打开慢、感觉显示不全 | `AgentAppPickerDialog` 每次 `show=true` 都传 `forceRefresh=true`，`InstalledAppCatalog` 因此重新枚举包、读取标签。目录本身没有分页截断；系统应用默认可见。 | 打开时复用两分钟缓存，安装/更新/卸载广播会在后台刷新，刷新按钮仍可强制扫描；APK 路径使用 `sourceDir`，空值时回退 `publicSourceDir`。`QUERY_ALL_PACKAGES` 不可用时继续显示明确提示。 |
 | “授权全部”好像只剩一个授权 | 两个模式已从输入栏主操作行收进加号菜单的对话选项；选择器本身仍是“授权全部 / 每次询问”两项。运行时配置与聊天 UI 使用同一 `AgentAuthorizationMode` 状态。 | 保留两项选择，保留运行中的授权变更通道；把执行模式按钮统一为圆形图标触控样式，并移除锚点中失效的颜色变量引用。 |
 | 普通打开应用被模型说成“违规” | Eta2 的应用启动工具不会按关键词屏蔽“应用/Root/APK”等字样；模型自行拒绝和服务商 HTTP 拒绝属于不同来源。原有 Claude-only 门禁文案容易让用户感觉在指责请求本身。 | 系统提示明确要求正常打开用户指定应用时调用可用工具；错误文案改为客观说明“请求被上游门禁拒绝”，不把它表述成 Eta2 的本地违规判定。支持的标准协议按服务商文档配置；不会自动轮换请求身份。 |
+| 快速向上翻页时可能得到裁剪后的会话窗口 | 触底即启动旧页释放；用户几乎同时滚回历史时，释放协程可能先完成，后续只再读一页。 | 旧页释放加入 100ms 稳定窗口，让视口回滚事件先取消释放，再按当前页起点读取历史。 |
 | Logcat/诊断内容可能带出密钥或个人信息 | 原日志框架没有统一的文本脱敏入口。Magpie Android 的 `Redact.java` 对要外发的日志和诊断包做密钥打码，使用查询参数、键值、Bearer、Cookie、`sk-`、环境变量和裸十六进制等特征。 | Eta2 新增集中式 `SensitiveTextRedactor`，用于 Android 日志与 `get_logcat` 返回文本，另遮盖邮箱、手机号、中国身份证号；保留周边诊断信息。脱敏不修改普通会话文本或发给模型的请求，也不把脱敏长度误记成日志截断。 |
 | Linux 下切换 Alpine/Debian 后，终端工具栏和实际 PTY 可能不一致 | 设置页更新了选中的发行版，但活动终端会话仍绑定旧 rootfs。 | 选中发行版变化时同步切换到该发行版已有会话；没有会话时进入空态，由终端正常新建。 |
 | 手机上缺少可直接使用的 Android 构建工具 | 上游新增 Android CLI 与 API 37.2，但 Eta2 原有 Debian/Alpine 可选工具没有这套 SDK 引导。 | 添加 Debian ARM64 可选 Android Build profile：官方下载 Android CLI，校验版本、文件大小和 SHA-256；调用 SDK 安装 Android 37.2、Build-Tools 36.0.0、Platform-Tools。JDK 25 仅由 Android CLI wrapper 使用；不写全局 Gradle 设置，Gradle 仍须根据项目 Wrapper/AGP 选择 JDK。升级前暂存旧 CLI，失败时回滚。 |

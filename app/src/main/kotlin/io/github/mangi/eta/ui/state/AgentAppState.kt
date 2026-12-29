@@ -1929,6 +1929,9 @@ internal class AgentAppState(
         historyLoadState = ConversationHistoryLoadState.Loading
         historyPageJob = scope.launch {
             try {
+                // Let the viewport report a quick scroll-back before committing a recent-only
+                // window. This keeps a brief arrival at the latest message from dropping pages.
+                delay(HISTORY_RELEASE_SETTLE_MS)
                 conversationLoadMutex.withLock {
                     if (historyPageVersion != pageVersion) return@withLock
                     // 释放旧页前先提交当前窗口，避免覆盖编辑结果或丢弃未保存的记录。
@@ -4564,6 +4567,7 @@ internal class AgentAppState(
         const val HISTORY_AI_SAMPLE_USER_REQUESTS = 3
         const val HISTORY_AI_SAMPLE_CHARS = 240
         const val HISTORY_AI_TITLE_CHARS = 80
+        const val HISTORY_RELEASE_SETTLE_MS = 100L
         private val CONTINUATION_REFERENCE = Regex("""^@([A-Za-z0-9_.:-]{4,128})(?:\s+|$)""")
         private val CONTINUATION_ONLY_REQUESTS = setOf(
             "继续",

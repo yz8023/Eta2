@@ -122,6 +122,9 @@ exist.
   old runtime until the launcher and full SDK profile verify. JDK 25 is scoped
   to Android CLI commands; never add global Gradle settings or assume it is
   suitable for a project's Wrapper/AGP.
+- Returning to history immediately after reaching the latest messages cancels a
+  short pending page-release window; the subsequent read must preserve the
+  previous page set and continue loading from its original start index.
 
 ## v4.1.32 client remediation checklist
 
@@ -139,6 +142,8 @@ exist.
   the executor verified UID 0.
 - [x] Add Debian ARM64 Android CLI/SDK installation and official ARM64 AAPT2,
   including staged activation, old-runtime backup, and readiness verification.
+- [x] Debounce old-message release so a quick scroll-back cancels it before the
+  visible message window is replaced.
 - [x] Compare Mangi-11/Eta v4.0.4 and the supplied Melon/AiCode references;
   document adopted items, existing matches, and deferred candidates.
 - [ ] GitHub Actions Lint/unit tests, signed APK build, tag/version check, and

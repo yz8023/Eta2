@@ -64,6 +64,11 @@ reset, clean, or overwrite work that is not part of the current task.
   payment/account-security flows remain user controlled.
 - **Chat statistics:** token counts in the chat popover toggle between exact and
   compact K/M formats; their touch target must be large enough to use reliably.
+- **History viewport release:** releasing old conversation pages at the latest
+  message waits a short cancellable settle interval. If the user scrolls back
+  during that window, cancel the release before replacing the in-memory window;
+  the next page read must start from the preserved window and keep every stored
+  message reachable.
 - **Top-layer popup bounds:** hosts for Miuix glass popups must have finite width
   and height constraints based on the actual app window. `fillMaxSize()` alone
   does not bound an unbounded ancestor; never let `Constraints.Infinity` reach a

@@ -72,7 +72,8 @@ class LinuxApkAnalysisInstallerTest {
     fun apktoolWrapperInjectsArm64Aapt2ForBuild() {
         val wrapper = LinuxApkAnalysisInstaller.APKTOOL_WRAPPER
 
-        assertTrue(wrapper.contains("b|build"))
+        assertTrue(wrapper.contains("[ \"\$eta_subcommand\" = \"b\" ]"))
+        assertTrue(wrapper.contains("[ \"\$eta_subcommand\" = \"build\" ]"))
         assertTrue(wrapper.contains("--aapt"))
         assertTrue(wrapper.contains("/opt/eta/apk-analysis/current/aapt2/aapt2"))
         assertFalse(wrapper.contains("APKTOOL_BUILD_UNAVAILABLE"))
