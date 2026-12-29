@@ -1030,6 +1030,13 @@ GitHub Actions' clean runner for the authoritative build and verification.
   The original goal transition was restored and the hint row now reserves
   stable height. This run predates the current addendum and is not final
   verification.
+- Run [52439145723](https://github.com/yz8023/Eta2/actions/runs/52439145723)
+  built and signed Debug/Release APKs and passed ZIP checks. Its 2,551-test
+  suite found two locale-specific assertions in the new Claude policy test and
+  confirmed that the AI hint still reduced a history row by 19 dp when
+  multi-select hid the hint. The test now accepts English/Chinese resources;
+  the helper text remains composed at zero alpha with semantics cleared so the
+  row keeps the same height in selection mode.
 
 - [ ] Run Lint/unit tests and signed builds against the final addendum commit;
   publish only after this final revision passes.

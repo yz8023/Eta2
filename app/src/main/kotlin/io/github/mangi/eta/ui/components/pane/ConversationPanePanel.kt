@@ -1376,28 +1376,18 @@ private fun PaneHistoryViewModeToggle(
                 )
             }
         } else {
-            Box(
+            Text(
+                text = organizationState.notice
+                    ?: stringResource(R.string.conversation_view_mode_organized_long_press),
                 modifier = Modifier
-                    .fillMaxWidth()
                     .padding(top = 2.dp)
-                    .heightIn(min = 16.dp),
-            ) {
-                val helperText = if (canOrganize) {
-                    organizationState.notice
-                        ?: stringResource(R.string.conversation_view_mode_organized_long_press)
-                } else {
-                    null
-                }
-                helperText?.let {
-                    Text(
-                        text = it,
-                        style = MiuixTheme.textStyles.footnote2,
-                        color = colors.onSurfaceVariantSummary,
-                        maxLines = 1,
-                        overflow = TextOverflow.Ellipsis,
-                    )
-                }
-            }
+                    .graphicsLayer { alpha = if (canOrganize) 1f else 0f }
+                    .then(if (canOrganize) Modifier else Modifier.clearAndSetSemantics {}),
+                style = MiuixTheme.textStyles.footnote2,
+                color = colors.onSurfaceVariantSummary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
         }
     }
 }

@@ -91,21 +91,6 @@ class AgentModelFailureTest {
     }
 
     @Test
-    fun latestClaudeCodeAllowlistErrorIsDiagnosedWithoutAddingAnImpersonationPreset() {
-        val failure = AgentModelFailure.http(
-            403,
-            """{"error":{"code":"client_not_allowed","type":"permission_error",
-                "message":"本站 Claude 模型仅支持最新 Claude Code 客户端使用"}}""",
-        )
-
-        assertEquals("CLIENT_NOT_ALLOWED", failure.code)
-        assertFalse(failure.retryable)
-        assertTrue(failure.message.orEmpty().contains("只允许最新版 Claude Code"))
-        assertTrue(failure.message.orEmpty().contains("不会冒充 Claude Code"))
-        assertFalse(failure.message.orEmpty().contains("User-Agent"))
-    }
-
-    @Test
     fun claudeCodeOnlyPolicyExplainsThatEtaCannotImpersonateTheOfficialClient() {
         val failure = AgentModelFailure.http(
             403,
@@ -115,8 +100,11 @@ class AgentModelFailureTest {
 
         assertEquals("CLIENT_NOT_ALLOWED", failure.code)
         assertFalse(failure.retryable)
-        assertTrue(failure.message.orEmpty().contains("只允许最新版 Claude Code"))
-        assertTrue(failure.message.orEmpty().contains("不会冒充 Claude Code"))
+        val message = failure.message.orEmpty()
+        assertTrue(message.contains("Claude Code"))
+        assertTrue(message.contains("latest") || message.contains("最新"))
+        assertTrue(message.contains("impersonate") || message.contains("冒充"))
+        assertFalse(message.contains("User-Agent"))
     }
 
     @Test
