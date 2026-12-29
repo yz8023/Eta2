@@ -6,6 +6,8 @@ import io.github.mangi.eta.data.repository.AgentMemoryStore
 @Immutable
 data class AgentMemoryUiState(
     val enabled: Boolean = true,
+    val readToolEnabled: Boolean = true,
+    val writeToolEnabled: Boolean = true,
     val isLoading: Boolean = true,
     val isSaving: Boolean = false,
     val draft: String = "",

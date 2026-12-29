@@ -46,6 +46,8 @@ import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Bookmark
+import top.yukonga.miuix.kmp.icon.symbol.Folder
+import top.yukonga.miuix.kmp.icon.symbol.ListView
 import top.yukonga.miuix.kmp.icon.symbol.Notes
 import top.yukonga.miuix.kmp.icon.symbol.Play
 import top.yukonga.miuix.kmp.glass.GlassDialog
@@ -98,6 +100,8 @@ internal fun AgentCollaborationModeChip(
     val accessibilityLabel = stringResource(R.string.chat_collaboration_mode_accessibility, label)
     val modeIcon = when (mode) {
         AgentCollaborationMode.DEFAULT -> MiuixIcons.Symbol.Play
+        AgentCollaborationMode.TEAM -> MiuixIcons.Symbol.Folder
+        AgentCollaborationMode.TASK_BOARD -> MiuixIcons.Symbol.ListView
         AgentCollaborationMode.PLAN -> MiuixIcons.Symbol.Notes
         AgentCollaborationMode.GOAL -> MiuixIcons.Symbol.Bookmark
     }
@@ -179,6 +183,24 @@ internal fun AgentCollaborationModeChip(
                 onClick = {
                     showPopup = false
                     onModeChange(AgentCollaborationMode.DEFAULT)
+                },
+            )
+            CollaborationModeMenuItem(
+                text = stringResource(R.string.chat_collaboration_mode_team),
+                summary = stringResource(R.string.chat_collaboration_mode_team_summary),
+                selected = mode == AgentCollaborationMode.TEAM,
+                onClick = {
+                    showPopup = false
+                    onModeChange(AgentCollaborationMode.TEAM)
+                },
+            )
+            CollaborationModeMenuItem(
+                text = stringResource(R.string.chat_collaboration_mode_task_board),
+                summary = stringResource(R.string.chat_collaboration_mode_task_board_summary),
+                selected = mode == AgentCollaborationMode.TASK_BOARD,
+                onClick = {
+                    showPopup = false
+                    onModeChange(AgentCollaborationMode.TASK_BOARD)
                 },
             )
             CollaborationModeMenuItem(
@@ -363,6 +385,8 @@ internal fun AgentGoalEditorDialog(
 
 private fun AgentCollaborationMode.labelResource(): Int = when (this) {
     AgentCollaborationMode.DEFAULT -> R.string.chat_collaboration_mode_default
+    AgentCollaborationMode.TEAM -> R.string.chat_collaboration_mode_team
+    AgentCollaborationMode.TASK_BOARD -> R.string.chat_collaboration_mode_task_board
     AgentCollaborationMode.PLAN -> R.string.chat_collaboration_mode_plan
     AgentCollaborationMode.GOAL -> R.string.chat_collaboration_mode_goal
 }

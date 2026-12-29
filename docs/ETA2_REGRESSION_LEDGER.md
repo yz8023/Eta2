@@ -929,3 +929,54 @@ GitHub Actions' clean runner for the authoritative build and verification.
 - This workspace has no attached Android device. UI touch behavior and actual
   import from an installed RikkaHub-DC database were not device-verified here.
 
+## v4.1.29 collaboration, memory, Skill management, graph and history organization
+
+### Findings and root causes
+
+- The multi-Agent work had only one user-visible collaboration choice in the
+  interrupted changes. A second choice needs a different runtime contract, not
+  another planner/reviewer engine: Subagent mode delegates independent work;
+  Task Board mode keeps one Agent and writes a resumable checklist in the
+  existing conversation.
+- The graph had been changed to compact category constellations, but its layout
+  no longer had a collision pass. The UI capped inferred edges but accidentally
+  left extracted edges unbounded, so dense memories could still look crowded.
+- Memory could be enabled in settings while legacy per-tool preferences still
+  hid `memory_get` or `memory_write` from request construction. The prompt could
+  therefore ask the model to remember data without actually exposing the tool.
+- Skill management had no managed-directory export or Markdown editor. Editing
+  a built-in file in place would also allow the next asset sync to overwrite the
+  user's changes, so saves must become user overrides.
+- History organization was being implemented from only recent requests. A
+  continuation may contain only “continue” while the original conversation
+  holds the topic; use a bounded first/recent sample and resolve a local
+  `@conversation` source before summarizing it.
+
+### Implementation checklist
+
+- [x] Add persistent Multi-Agent and Task Board choices. Multi-Agent reuses
+  existing Subagents, resumability and read-only safeguards with no default
+  reviewer/rework loop. Task Board filters `subagent` at runtime and tracks a
+  short checklist in the normal saved transcript.
+- [x] Restore collision-aware deterministic star-map node positions and cap
+  both extracted and inferred edges shown while unfocused.
+- [x] Make the memory master switch ensure the runtime's read/write tools are
+  available, including legacy disabled-tool configurations. Use a bounded
+  memory snapshot and automatically save only explicit/repeated stable
+  preferences.
+- [x] Add safe bounded Skill ZIP export and a `SKILL.md` editor. Preserve
+  auxiliary Skill files and turn edited built-ins into user overrides.
+- [x] Add long-press AI history organization with bounded first/recent samples,
+  local continuation-source lookup, credential/path redaction, batches of at
+  most 12, incremental persistence, cancellation and progress feedback.
+- [x] Add regression tests for the mode/prompt/tool boundaries, memory tool
+  activation and injection, graph layout collisions, Skill edit/export, sampled
+  history order, continuation-title sanitation and persisted AI groups.
+- [ ] GitHub Actions lint, unit tests, signed Debug/Release build, APK/ZIP
+  verification and formal Release publication.
+- [ ] Verify the published tag, version, signer, assets and checksums below.
+
+### v4.1.29 verification and release evidence
+
+Pending GitHub Actions completion.
+

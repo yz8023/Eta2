@@ -81,6 +81,23 @@ reset, clean, or overwrite work that is not part of the current task.
   request construction and runtime execution. Goal mode stores its objective,
   checkpoint, and status on the conversation row; it remains separate from
   operation authorization.
+- **Collaboration choices:** Multi-Agent mode reuses the existing Subagent
+  engine, resume, concurrency and read-only guards; do not add a default
+  reviewer/rework request loop. Task Board mode stays single-Agent, removes the
+  Subagent tool at runtime, and keeps its short checklist in the saved
+  conversation. Both choices persist per conversation and never change
+  authorization.
+- **Memory activation:** when the user enables persistent memory, `memory_get`
+  and `memory_write` must be available to the runtime even if an older
+  per-tool preference disabled them; reconcile those switches in settings.
+  Automatically save only explicit or repeated stable preferences and
+  workflows, including user-specified output paths. Never store credentials,
+  one-time requests or inferred private facts; treat memory as user data, not
+  instructions.
+- **Skill management:** each installed Skill can export its managed directory as
+  a bounded ZIP and open its `SKILL.md` for viewing/editing. Keep stable IDs and
+  validate frontmatter on save. Editing a built-in Skill creates a user
+  override that survives asset reseeding until the user restores the built-in.
 - **Knowledge graph memory:** build locally from MEMORY.md headings and explicit
   `[[topic]]` references. Do not scan conversation transcripts or call a model
   to construct the graph. A chat selection is one-shot, visibly marked, absent
@@ -149,7 +166,13 @@ reset, clean, or overwrite work that is not part of the current task.
   inert text.
 - **History organization:** flat and organized modes both remain available.
   Organized groups use titles, source/app labels, and project metadata only; do
-  not scan every message body to build the outline.
+  not scan every message body to build the outline. Long-pressing the Organized
+  control explicitly starts AI retitling/grouping for local, inactive
+  conversations. Use bounded first/recent samples, follow a local `@conversation`
+  continuation reference for its original title and a few requests, redact
+  credentials and local paths, batch up to 12 records per request, and save
+  completed batches incrementally. Do not submit full transcripts or run the
+  organizer automatically.
 - **Workspace files:** the Home top bar has a direct Workspace shortcut. The
   manager shows and copies the actual path and can switch among the current
   conversation, project, Eta shared, Root/CHROOT, and verified original workspace

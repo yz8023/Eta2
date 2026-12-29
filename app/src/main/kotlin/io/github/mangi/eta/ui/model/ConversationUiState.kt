@@ -9,6 +9,16 @@ data class ConversationPaneUiState(
     val searchQuery: String,
     val projects: List<ProjectSummaryUi> = emptyList(),
     val activeProjectId: String? = null,
+    val historyAiOrganization: ConversationHistoryAiOrganizationUiState = ConversationHistoryAiOrganizationUiState(),
+)
+
+@Immutable
+data class ConversationHistoryAiOrganizationUiState(
+    val isRunning: Boolean = false,
+    val completed: Int = 0,
+    val total: Int = 0,
+    val failed: Int = 0,
+    val notice: String? = null,
 )
 
 @Immutable
@@ -35,6 +45,7 @@ data class ConversationSummaryUi(
     val characterAvatarPath: String? = null,
     val projectId: String? = null,
     val projectName: String? = null,
+    val aiGroupLabel: String? = null,
 )
 
 @Immutable

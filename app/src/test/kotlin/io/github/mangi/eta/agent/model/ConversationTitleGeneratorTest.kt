@@ -14,6 +14,7 @@ import io.github.mangi.eta.data.model.ModelReasoningCapabilities
 import io.github.mangi.eta.data.model.ReasoningEffort
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
+import org.json.JSONObject
 import kotlinx.coroutines.TimeoutCancellationException
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
@@ -37,6 +38,7 @@ class ConversationTitleGeneratorTest {
     private fun generator(
         config: AgentModelClient.ModelConfig? = config(),
         timeoutMs: Long = ConversationTitleGenerator.TIMEOUT_MS,
+        organizationConfig: AgentModelClient.ModelConfig? = config,
         reply: (AgentRunController, (ProviderEvent) -> Unit) -> ProviderResponse,
     ) = ConversationTitleGenerator(
         loadConfig = { config },
@@ -52,6 +54,7 @@ class ConversationTitleGeneratorTest {
             }
         },
         timeoutMs = timeoutMs,
+        loadOrganizationConfig = { organizationConfig },
     )
 
     private fun textReply(text: String, finish: String = "stop") = ProviderResponse(
@@ -127,6 +130,50 @@ class ConversationTitleGeneratorTest {
         val userPayload = (requests.single().messages[1] as AgentMessage.User).plainText()
         assertTrue(userPayload.contains("[Sent image attachment]"))
         assertTrue(userPayload.contains("龟背竹"))
+    }
+
+    @Test
+    fun batchOrganizerRedactsCredentialsAndPathsAndCleansContinuationTitles() = runBlocking {
+        val inputs = listOf(
+            ConversationOrganizationInput(
+                id = "chat-1",
+                currentTitle = "续聊（/storage/emulated/0/Download/测试）1",
+                projectContext = "/opt/eta/project",
+                userExcerpts = listOf(
+                    "以后保留这个目录 /data/media/0/Download/测试；api_key=local-secret-value",
+                    "接口 https://api.example.test/v1?token=another-secret-value",
+                    "使用 sk-test-1234567890abcdef 连接",
+                ),
+            ),
+        )
+        val titleGenerator = generator(
+            organizationConfig = config(),
+        ) { _, _ ->
+            textReply(
+                """{"items":[{"index":1,"title":"续聊（对话历史整理）2","group":"拼多多"}]}""",
+            )
+        }
+
+        val result = titleGenerator.organizeBatch(inputs)
+
+        assertEquals(
+            listOf(ConversationOrganizationResult("chat-1", "对话历史整理", "拼多多")),
+            result,
+        )
+        val request = requests.single()
+        assertEquals(ProviderRequestPurpose.TITLE_GENERATION, request.purpose)
+        assertEquals(0, request.effectiveTools.size)
+        val payload = (request.messages[1] as AgentMessage.User).plainText()
+        val record = JSONObject(payload).getJSONArray("items").getJSONObject(0)
+        assertEquals("[本地路径]", record.getString("project_context"))
+        assertFalse(record.getString("current_title").contains("/storage/"))
+        assertFalse(record.getJSONArray("recent_user_requests").toString().contains("token=another-secret-value"))
+        assertTrue(payload.contains("[本地路径]"))
+        assertTrue(payload.contains("[已隐藏凭据]"))
+        assertTrue(payload.contains("https://api.example.test/v1"))
+        assertFalse(payload.contains("local-secret-value"))
+        assertFalse(payload.contains("another-secret-value"))
+        assertFalse(payload.contains("sk-test-1234567890abcdef"))
     }
 
     @Test

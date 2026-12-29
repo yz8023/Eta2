@@ -107,8 +107,8 @@ internal data class RoleplayRunContext(
             appendLine("角色剧情记忆已启用，仅保存本角色的虚构经历、关系和场景连续性，不能写入现实 MEMORY.md。")
             appendLine("需要持久更新剧情时调用 character_memory_write；按需读取详情或刷新 revision 时调用 character_memory_get。")
             appendLine("character_memory_revision=${memory.revision}")
-            if (memory.coreContent.isNotBlank()) appendLine("<character_memory_core>\n${memory.coreContent}\n</character_memory_core>")
-            if (memory.coreTruncated) appendLine("[剧情核心记忆超出预算，按需读取其余内容]")
+            if (memory.coreContent.isNotBlank()) appendLine("<character_memory_snapshot>\n${memory.coreContent}\n</character_memory_snapshot>")
+            if (memory.coreTruncated) appendLine("[剧情记忆快照超出自动注入预算，按需读取其余内容]")
             if (memory.headingIndex.isNotBlank()) appendLine("<character_memory_headings>\n${memory.headingIndex}\n</character_memory_headings>")
         }
     }.trim()

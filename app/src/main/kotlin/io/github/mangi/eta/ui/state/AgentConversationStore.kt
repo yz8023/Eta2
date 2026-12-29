@@ -527,6 +527,27 @@ internal object AgentConversationStore {
         }
     }
 
+    /** Bounded title-organization sample: first turns preserve the topic, recent turns capture continuation state. */
+    suspend fun loadHistoryOrganizationSample(
+        context: Context,
+        conversationId: String,
+        firstLimit: Int,
+        recentLimit: Int,
+    ): List<AgentChatMessageUi> = withContext(Dispatchers.IO) {
+        require(firstLimit > 0 && recentLimit > 0)
+        val database = EtaDatabase.get(context.applicationContext)
+        database.withTransaction {
+            val dao = database.conversationDao()
+            val firstRows = dao.legacyMessageRowsPage(conversationId, firstLimit, 0)
+                .map { dao.restoreMessage(it) }
+            val recentRows = dao.graphMessagesRecent(conversationId, recentLimit)
+            (firstRows + recentRows)
+                .distinctBy { it.id }
+                .sortedBy { it.sortIndex }
+                .mapNotNull { it.toMessageOrNull() }
+        }
+    }
+
     suspend fun searchConversationIds(
         context: Context,
         query: String,

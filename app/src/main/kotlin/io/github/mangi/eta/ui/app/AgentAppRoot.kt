@@ -728,6 +728,8 @@ fun AgentAppRoot(
             onRefreshExternalHistorySources = {
                 agentState.refreshExternalHistorySources(forceRefresh = true)
             },
+            onOrganizeHistoryWithAi = agentState::organizeConversationHistoryWithAi,
+            onCancelHistoryAiOrganization = agentState::cancelConversationHistoryAiOrganization,
             onOpenExternalConversation = { source, conversationId ->
                 focusManager.clearFocus()
                 agentState.openExternalConversation(
@@ -843,6 +845,12 @@ fun AgentAppRoot(
                     when (action) {
                         AgentSkillsAction.NavigateBack -> onPop()
                         is AgentSkillsAction.ImportZip -> skills.importSkillZip(action.uri)
+                        is AgentSkillsAction.ExportSkillZip ->
+                            skills.exportSkillZip(action.skillId, action.destinationUri)
+                        is AgentSkillsAction.OpenEditor -> skills.openSkillEditor(action.skillId)
+                        is AgentSkillsAction.EditSkillDraft -> skills.updateSkillEditorDraft(action.content)
+                        AgentSkillsAction.SaveSkillDraft -> skills.saveSkillEditor()
+                        AgentSkillsAction.CancelSkillEditor -> skills.cancelSkillEditor()
                         AgentSkillsAction.ConfirmZipReplacement -> skills.confirmSkillZipReplacement()
                         AgentSkillsAction.CancelZipReplacement -> skills.cancelSkillZipReplacement()
                         AgentSkillsAction.DismissNotice -> skills.dismissSkillNotice()
@@ -1118,6 +1126,7 @@ fun AgentAppRoot(
                     when (action) {
                         AgentMemoryAction.NavigateBack -> onPop()
                         is AgentMemoryAction.ToggleEnabled -> memory.setMemoryEnabled(action.enabled)
+                        AgentMemoryAction.EnableReadWriteTools -> memory.enableReadWriteTools()
                         is AgentMemoryAction.DraftChanged -> memory.updateMemoryDraft(action.content)
                         AgentMemoryAction.Save -> memory.saveMemory()
                         AgentMemoryAction.Clear -> memory.clearMemory()

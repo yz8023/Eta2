@@ -187,6 +187,29 @@ class AgentToolCatalogTest {
         )
     }
 
+    @Test
+    fun enabledMemoryFeatureKeepsItsReadWriteToolsAvailableWhenLegacySwitchesAreOff() {
+        val disabled = setOf("memory_get", "memory_write")
+
+        val tools = AgentToolCatalog.build(
+            terminalTools = false,
+            browserTools = false,
+            memoryTools = true,
+            disabledTools = disabled,
+        ).toolNames()
+
+        assertTrue("memory_get" in tools)
+        assertTrue("memory_write" in tools)
+        assertFalse(
+            "memory_write" in AgentToolCatalog.build(
+                terminalTools = false,
+                browserTools = false,
+                memoryTools = false,
+                disabledTools = disabled,
+            ).toolNames(),
+        )
+    }
+
     private fun JSONArray.toolNames(): List<String> =
         (0 until length()).map { index ->
             getJSONObject(index).getJSONObject("function").getString("name")

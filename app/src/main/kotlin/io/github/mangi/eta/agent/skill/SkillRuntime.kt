@@ -2,6 +2,7 @@ package io.github.mangi.eta.agent.skill
 
 import android.content.Context
 import android.content.res.AssetManager
+import android.util.AtomicFile
 import io.github.mangi.eta.R
 import io.github.mangi.eta.core.AndroidAgentLogger
 import io.github.mangi.eta.core.safeLogType
@@ -11,9 +12,21 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
+import java.io.ByteArrayOutputStream
 import java.io.File
+import java.io.FilterOutputStream
+import java.io.IOException
+import java.io.OutputStream
+import java.nio.ByteBuffer
+import java.nio.charset.CodingErrorAction
+import java.nio.file.FileVisitResult
 import java.nio.file.Files
 import java.nio.file.LinkOption
+import java.nio.file.Path
+import java.nio.file.SimpleFileVisitor
+import java.nio.file.attribute.BasicFileAttributes
+import java.util.zip.ZipEntry
+import java.util.zip.ZipOutputStream
 
 private const val BUILTIN_SKILL_MANIFEST_ASSET = "builtin_skills/manifest.json"
 internal const val BUILTIN_SKILL_SOURCE = "builtin"
@@ -315,6 +328,149 @@ class SkillIndexService(
             ?: entries.firstOrNull { SkillParser.normalizeSkillLookup(it.name) == normalized }
             ?: entries.firstOrNull { SkillParser.normalizeSkillLookup(it.skillFilePath) == normalized }
             ?: entries.firstOrNull { SkillParser.normalizeSkillLookup(it.rootPath) == normalized }
+    }
+
+    fun readSkillMarkdown(skillId: String): String = withMutationLock {
+        synchronized(indexLock) {
+            val entry = listSkillsForManagement().firstOrNull {
+                it.id == skillId && it.installed && it.readable
+            } ?: throw IOException("找不到可读取的 Skill")
+            val directory = managedSkillDirectory(entry) ?: throw IOException("Skill 路径不安全")
+            val file = File(directory, "SKILL.md")
+            if (Files.isSymbolicLink(file.toPath()) || !file.isFile) {
+                throw IOException("SKILL.md 不存在或不可读取")
+            }
+            val bytes = readSkillFileBounded(file.toPath(), SkillParser.DEFAULT_MAX_SKILL_FILE_BYTES)
+            val decoded = decodeSkillUtf8(bytes) ?: throw IOException("SKILL.md 不是有效 UTF-8")
+            if (SkillParser.parseSkillFile(file) == null) throw IOException("SKILL.md 无法解析")
+            decoded
+        }
+    }
+
+    /**
+     * 只更新托管 Skill 目录中的 SKILL.md。内置 Skill 保存后转为用户覆盖版本，
+     * 避免下次应用资源同步时静默覆盖用户编辑。
+     */
+    fun updateSkillMarkdown(skillId: String, content: String): SkillIndexEntry = withMutationLock {
+        synchronized(indexLock) {
+            val entry = listSkillsForManagement().firstOrNull {
+                it.id == skillId && it.installed && it.readable
+            } ?: throw IOException("找不到可编辑的 Skill")
+            val directory = managedSkillDirectory(entry) ?: throw IOException("Skill 路径不安全")
+            val file = File(directory, "SKILL.md")
+            if (Files.isSymbolicLink(file.toPath()) || !file.isFile) {
+                throw IOException("SKILL.md 不存在或不可编辑")
+            }
+            val bytes = content.toByteArray(Charsets.UTF_8)
+            if (bytes.size > SkillParser.DEFAULT_MAX_SKILL_FILE_BYTES) {
+                throw IOException("SKILL.md 不能超过 512 KiB")
+            }
+            validateSkillMarkdown(content, skillId, directory.name)
+
+            val previousRegistry = registryStore.readStrict()[skillId]
+            val isBuiltin = entry.source == BUILTIN_SOURCE
+            if (isBuiltin) {
+                registryStore.set(
+                    skillId,
+                    SkillRegistryEntry(
+                        enabled = entry.enabled,
+                        source = USER_SOURCE,
+                        installState = INSTALL_STATE_INSTALLED,
+                    ),
+                )
+            }
+            val atomicFile = AtomicFile(file)
+            val output = try {
+                atomicFile.startWrite()
+            } catch (failure: Throwable) {
+                if (isBuiltin) {
+                    if (previousRegistry == null) registryStore.remove(skillId)
+                    else registryStore.set(skillId, previousRegistry)
+                }
+                throw failure
+            }
+            try {
+                output.write(bytes)
+                atomicFile.finishWrite(output)
+            } catch (failure: Throwable) {
+                atomicFile.failWrite(output)
+                if (isBuiltin) {
+                    if (previousRegistry == null) registryStore.remove(skillId)
+                    else registryStore.set(skillId, previousRegistry)
+                }
+                throw failure
+            }
+            invalidateIndexLocked()
+            val registry = registryStore.readStrict()
+            buildInstalledEntry(directory, registry, builtinStore.listBuiltins().associateBy { it.id })
+                ?: throw IOException("Skill 保存后索引失败")
+        }
+    }
+
+    /** 将完整 Skill 目录导出为安全 ZIP；符号链接和安装器工作目录不会被跟随或打包。 */
+    fun exportSkillArchive(skillId: String, output: OutputStream) = withMutationLock {
+        synchronized(indexLock) {
+            val entry = listSkillsForManagement().firstOrNull {
+                it.id == skillId && it.installed && it.readable
+            } ?: throw IOException("找不到可导出的 Skill")
+            val directory = managedSkillDirectory(entry) ?: throw IOException("Skill 路径不安全")
+            val root = directory.toPath()
+            val limits = SkillPackageLimits()
+            val files = mutableListOf<Path>()
+            var extractedBytes = 0L
+            Files.walkFileTree(
+                root,
+                object : SimpleFileVisitor<Path>() {
+                    override fun preVisitDirectory(dir: Path, attrs: BasicFileAttributes): FileVisitResult {
+                        val relative = root.relativize(dir)
+                        if (relative.nameCount > limits.maxPathDepth) return FileVisitResult.SKIP_SUBTREE
+                        if (dir != root && dir.fileName?.toString() in setOf(".git", ".eta-skill-installer")) {
+                            return FileVisitResult.SKIP_SUBTREE
+                        }
+                        return FileVisitResult.CONTINUE
+                    }
+
+                    override fun visitFile(file: Path, attrs: BasicFileAttributes): FileVisitResult {
+                        val relative = root.relativize(file)
+                        if (!attrs.isRegularFile || relative.nameCount > limits.maxPathDepth) {
+                            return FileVisitResult.CONTINUE
+                        }
+                        if (attrs.size() > limits.maxSingleFileBytes) {
+                            throw IOException("Skill 单文件超过导出上限")
+                        }
+                        extractedBytes += attrs.size()
+                        if (extractedBytes > limits.maxExtractedBytes) {
+                            throw IOException("Skill 总文件大小超过导出上限")
+                        }
+                        files += file
+                        if (files.size > limits.maxEntries) throw IOException("Skill 文件数量超过导出上限")
+                        return FileVisitResult.CONTINUE
+                    }
+                },
+            )
+            val boundedOutput = BoundedSkillArchiveOutputStream(output, limits.maxArchiveBytes)
+            ZipOutputStream(boundedOutput).use { zip ->
+                files.sortedBy { root.relativize(it).toString() }.forEach { file ->
+                    if (Files.isSymbolicLink(file) ||
+                        !Files.isRegularFile(file, LinkOption.NOFOLLOW_LINKS) ||
+                        !file.toRealPath().startsWith(root)
+                    ) {
+                        throw IOException("Skill 文件在导出期间发生变化")
+                    }
+                    val relative = root.relativize(file).toString().replace(File.separatorChar, '/')
+                    zip.putNextEntry(ZipEntry("${entry.id}/$relative"))
+                    Files.newInputStream(file).use { input ->
+                        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+                        while (true) {
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            zip.write(buffer, 0, count)
+                        }
+                    }
+                    zip.closeEntry()
+                }
+            }
+        }
     }
 
     fun setSkillEnabled(skillId: String, enabled: Boolean): SkillIndexEntry {
@@ -782,4 +938,74 @@ object SkillRuntime {
 
     fun createResourceReader(context: Context): SkillResourceReader =
         SkillResourceReader(skillsRoot(context))
+}
+
+private fun decodeSkillUtf8(bytes: ByteArray): String? = runCatching {
+    Charsets.UTF_8.newDecoder()
+        .onMalformedInput(CodingErrorAction.REPORT)
+        .onUnmappableCharacter(CodingErrorAction.REPORT)
+        .decode(ByteBuffer.wrap(bytes))
+        .toString()
+}.getOrNull()
+
+private fun readSkillFileBounded(path: Path, maxBytes: Long): ByteArray {
+    val reportedSize = Files.size(path)
+    if (reportedSize > maxBytes) throw IOException("SKILL.md 超过安全编辑上限")
+    val output = ByteArrayOutputStream(reportedSize.toInt())
+    Files.newInputStream(path).use { input ->
+        val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
+        var total = 0
+        while (true) {
+            val count = input.read(buffer)
+            if (count < 0) break
+            total += count
+            if (total.toLong() > maxBytes) throw IOException("SKILL.md 超过安全编辑上限")
+            output.write(buffer, 0, count)
+        }
+    }
+    return output.toByteArray()
+}
+
+private fun validateSkillMarkdown(content: String, expectedId: String, directoryName: String) {
+    val lines = content.split('\n')
+    if (lines.firstOrNull()?.trimEnd('\r') != "---") throw IOException("SKILL.md 必须包含 YAML frontmatter")
+    val closing = (1 until lines.size).firstOrNull { lines[it].trimEnd('\r') == "---" }
+        ?: throw IOException("SKILL.md 的 YAML frontmatter 没有结束标记")
+    val metadata = SkillParser.parseSimpleFrontmatter(lines.subList(1, closing).joinToString("\n"))
+    val name = metadata["name"]?.trim().orEmpty()
+    val description = metadata["description"]?.trim().orEmpty()
+    if (name.length !in 1..64 || !Regex("^[a-z0-9]+(?:-[a-z0-9]+)*$").matches(name)) {
+        throw IOException("Skill name 必须是小写字母、数字和单连字符")
+    }
+    if (description.isBlank() || description.length > 1_024) {
+        throw IOException("Skill description 必填且不能超过 1024 个字符")
+    }
+    if (SkillParser.sanitizeSkillId(directoryName, name) != expectedId) {
+        throw IOException("编辑不能改变 Skill ID；请另存为新的 Skill")
+    }
+}
+
+private class BoundedSkillArchiveOutputStream(
+    output: OutputStream,
+    private val maxBytes: Long,
+) : FilterOutputStream(output) {
+    private var writtenBytes = 0L
+
+    override fun write(value: Int) {
+        ensureWithinLimit(1)
+        out.write(value)
+        writtenBytes++
+    }
+
+    override fun write(buffer: ByteArray, offset: Int, length: Int) {
+        ensureWithinLimit(length)
+        out.write(buffer, offset, length)
+        writtenBytes += length
+    }
+
+    private fun ensureWithinLimit(nextBytes: Int) {
+        if (nextBytes < 0 || writtenBytes + nextBytes > maxBytes) {
+            throw IOException("导出的 Skill ZIP 超过大小限制")
+        }
+    }
 }

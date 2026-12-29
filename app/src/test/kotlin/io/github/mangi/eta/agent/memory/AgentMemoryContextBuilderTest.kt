@@ -39,14 +39,39 @@ class AgentMemoryContextBuilderTest {
     }
 
     @Test
-    fun detailsWithoutCoreHeadingAreIndexedButNotAutomaticallyInjected() {
+    fun smallMemoryWithoutCoreHeadingIsAutomaticallyInjected() {
         val context = AgentMemoryContextBuilder.build(
             snapshot("# 项目\n只应按需读取的细节"),
             256_000,
         )
 
-        assertEquals("", context.coreContent)
+        assertEquals("# 项目\n只应按需读取的细节", context.coreContent)
         assertEquals("# 项目", context.headingIndex)
+        assertFalse(context.coreTruncated)
+    }
+
+    @Test
+    fun emptyCoreFallsBackToPreferenceAndProjectSections() {
+        val context = AgentMemoryContextBuilder.build(
+            snapshot(
+                """
+                    # 核心记忆
+
+                    # 项目规则
+                    源码修改后先查当前工作区并保留已有变更。
+                    ## 常用目录
+                    输出文件放在 /workspace/output。
+                    # 一次性记录
+                    不应优先注入的临时内容。
+                """.trimIndent(),
+            ),
+            128_000,
+        )
+
+        assertTrue(context.coreContent.contains("项目规则"))
+        assertTrue(context.coreContent.contains("常用目录"))
+        assertTrue(context.coreContent.contains("/workspace/output"))
+        assertFalse(context.coreContent.contains("一次性记录"))
     }
 
     private fun snapshot(content: String): AgentMemorySnapshot = AgentMemorySnapshot(

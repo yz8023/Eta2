@@ -113,6 +113,8 @@ fun ConversationSidePaneScaffold(
     onSelectExternalHistorySource: (ExternalHistorySourceUi?) -> Unit = {},
     onRefreshExternalHistorySources: () -> Unit = {},
     onOpenExternalConversation: (ExternalHistorySourceUi, String) -> Unit = { _, _ -> },
+    onOrganizeHistoryWithAi: () -> Unit = {},
+    onCancelHistoryAiOrganization: () -> Unit = {},
     modifier: Modifier = Modifier,
     hasPermissionAttention: Boolean = false,
     dockedExpanded: Boolean = true,
@@ -279,6 +281,8 @@ fun ConversationSidePaneScaffold(
                             onSelectExternalHistorySource = onSelectExternalHistorySource,
                             onRefreshExternalHistorySources = onRefreshExternalHistorySources,
                             onOpenExternalConversation = onOpenExternalConversation,
+                            onOrganizeHistoryWithAi = onOrganizeHistoryWithAi,
+                            onCancelHistoryAiOrganization = onCancelHistoryAiOrganization,
                             showEdgeBorder = !isDocked,
                             modifier = Modifier
                                 .focusProperties { onEnter = { if (!isPanelRevealed) cancelFocusChange() } }

@@ -1,9 +1,11 @@
 package io.github.mangi.eta.agent.skill
 
 import io.github.mangi.eta.data.db.EtaDatabase
+import java.io.ByteArrayOutputStream
 import java.io.File
 import java.nio.file.Files
 import java.nio.file.LinkOption
+import java.util.zip.ZipInputStream
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
@@ -241,6 +243,66 @@ class SkillRuntimeTest {
         assertFalse(Files.exists(targetLink.toPath(), LinkOption.NOFOLLOW_LINKS))
         assertTrue(externalMarker.isFile)
         assertEquals("external content must survive", externalMarker.readText())
+    }
+
+    @Test
+    fun skillCanBeViewedEditedAndExportedWithItsReferenceFiles() {
+        val context = RuntimeEnvironment.getApplication()
+        val skillsRoot = temporaryFolder.newFolder("managed-skills")
+        val skillDir = File(skillsRoot, "export-probe").apply { mkdirs() }
+        val original = """
+            ---
+            name: export-probe
+            description: A skill used to verify export.
+            display-name: 导出测试
+            ---
+
+            # Original
+            """.trimIndent()
+        File(skillDir, "SKILL.md").writeText(original)
+        val referenceDir = File(skillDir, "references").apply { mkdirs() }
+        File(referenceDir, "workflow.md").writeText("# Workflow\nKeep this reference.")
+        val service = SkillIndexService(context, skillsRoot)
+        val entry = service.listSkillsForManagement(forceRefresh = true).single { it.id == "export-probe" }
+
+        assertEquals(original, service.readSkillMarkdown(entry.id))
+
+        val edited = original.replace("# Original", "# Edited")
+        val updated = service.updateSkillMarkdown(entry.id, edited)
+
+        assertEquals(USER_SKILL_SOURCE, updated.source)
+        assertEquals(edited, service.readSkillMarkdown(entry.id))
+        val archive = ByteArrayOutputStream()
+        service.exportSkillArchive(entry.id, archive)
+        val zipEntries = ZipInputStream(archive.toByteArray().inputStream()).use { zip ->
+            buildMap {
+                while (true) {
+                    val entryInZip = zip.nextEntry ?: break
+                    put(entryInZip.name, zip.readBytes().toString(Charsets.UTF_8))
+                    zip.closeEntry()
+                }
+            }
+        }
+        assertEquals(edited, zipEntries["export-probe/SKILL.md"])
+        assertEquals("# Workflow\nKeep this reference.", zipEntries["export-probe/references/workflow.md"])
+    }
+
+    @Test
+    fun editingBuiltinSkillCreatesAnOverrideThatSurvivesReseeding() {
+        val service = SkillIndexService(
+            context = RuntimeEnvironment.getApplication(),
+            skillsRoot = temporaryFolder.newFolder("builtin-edit-skills"),
+        )
+        val builtin = service.listSkillsForManagement(forceRefresh = true)
+            .single { it.id == "skill-creator" && it.installed }
+        val edited = service.readSkillMarkdown(builtin.id) + "\n\n## Local note\nKeep this addition.\n"
+
+        val saved = service.updateSkillMarkdown(builtin.id, edited)
+        val refreshed = service.listSkillsForManagement(forceRefresh = true).single { it.id == builtin.id }
+
+        assertEquals(USER_SKILL_SOURCE, saved.source)
+        assertEquals(USER_SKILL_SOURCE, refreshed.source)
+        assertEquals(edited, service.readSkillMarkdown(builtin.id))
     }
 
     @Test

@@ -3,6 +3,7 @@ package io.github.mangi.eta.ui.state
 import android.content.ContentResolver
 import android.content.Context
 import android.net.Uri
+import java.io.File
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
@@ -15,6 +16,7 @@ import io.github.mangi.eta.ui.model.ExternalSkillAppUi
 import io.github.mangi.eta.ui.model.AgentSkillsUiState
 import io.github.mangi.eta.ui.model.SkillItemUi
 import io.github.mangi.eta.ui.model.SkillNoticeUi
+import io.github.mangi.eta.ui.model.SkillEditorUiState
 import io.github.mangi.eta.ui.model.SkillReplacementUi
 import io.github.mangi.eta.ui.model.canDeleteUserSkill
 import io.github.mangi.eta.ui.model.displayTitle
@@ -132,6 +134,153 @@ internal class AgentSkillsStore(
                 }
             }
         }
+    }
+
+    fun exportSkillZip(skillId: String, destinationUriValue: String) {
+        if (skillsState.isImporting || skillsState.busySkillId != null) return
+        val uri = runCatching { Uri.parse(destinationUriValue) }.getOrNull()
+            ?.takeIf { it.scheme == ContentResolver.SCHEME_CONTENT }
+        val skill = skillsState.skills.firstOrNull { it.id == skillId && it.installed && it.readable }
+        if (uri == null || skill == null) {
+            skillsState = skillsState.copy(
+                notice = newSkillNotice(
+                    title = appContext.getString(R.string.skills_export_failed),
+                    message = appContext.getString(R.string.skills_export_unavailable),
+                    isError = true,
+                ),
+            )
+            return
+        }
+        skillsState = skillsState.copy(busySkillId = skillId, notice = null)
+        scope.launch(Dispatchers.IO) {
+            var temporary: File? = null
+            val result = runCatching {
+                val archive = File.createTempFile("eta-skill-export-", ".zip", appContext.cacheDir)
+                temporary = archive
+                archive.outputStream().use { output ->
+                    SkillRuntime.createIndexService(appContext).exportSkillArchive(skillId, output)
+                }
+                val output = appContext.contentResolver.openOutputStream(uri, "wt")
+                    ?: throw java.io.IOException("导出目标不可写")
+                output.use { target ->
+                    archive.inputStream().use { input -> input.copyTo(target, DEFAULT_BUFFER_SIZE * 8) }
+                }
+            }
+            temporary?.delete()
+            withContext(Dispatchers.Main) {
+                skillsState = skillsState.copy(
+                    busySkillId = null,
+                    notice = if (result.isSuccess) {
+                        newSkillNotice(
+                            title = appContext.getString(R.string.skills_exported),
+                            message = appContext.getString(R.string.skills_exported_summary, skill.displayTitle),
+                            isError = false,
+                        )
+                    } else {
+                        newSkillNotice(
+                            title = appContext.getString(R.string.skills_export_failed),
+                            message = appContext.getString(R.string.skills_export_failed_summary),
+                            isError = true,
+                        )
+                    },
+                )
+            }
+        }
+    }
+
+    fun openSkillEditor(skillId: String) {
+        if (skillsState.isImporting || skillsState.busySkillId != null) return
+        val skill = skillsState.skills.firstOrNull { it.id == skillId && it.installed && it.readable } ?: return
+        skillsState = skillsState.copy(
+            editor = SkillEditorUiState(
+                id = skill.id,
+                displayTitle = skill.displayTitle,
+                source = skill.source,
+                isLoading = true,
+            ),
+            notice = null,
+        )
+        scope.launch(Dispatchers.IO) {
+            val content = runCatching {
+                SkillRuntime.createIndexService(appContext).readSkillMarkdown(skillId)
+            }
+            withContext(Dispatchers.Main) {
+                if (skillsState.editor?.id != skillId) return@withContext
+                skillsState = skillsState.copy(
+                    editor = content.fold(
+                        onSuccess = { markdown ->
+                            skillsState.editor?.copy(
+                                content = markdown,
+                                savedContent = markdown,
+                                isLoading = false,
+                            )
+                        },
+                        onFailure = {
+                            null
+                        },
+                    ),
+                    notice = if (content.isSuccess) null else newSkillNotice(
+                        title = appContext.getString(R.string.skills_editor_load_failed),
+                        message = appContext.getString(R.string.skills_editor_load_failed_summary),
+                        isError = true,
+                    ),
+                )
+            }
+        }
+    }
+
+    fun updateSkillEditorDraft(content: String) {
+        val editor = skillsState.editor ?: return
+        if (editor.isLoading || editor.isSaving) return
+        skillsState = skillsState.copy(editor = editor.copy(content = content, notice = null))
+    }
+
+    fun saveSkillEditor() {
+        val editor = skillsState.editor ?: return
+        if (editor.isLoading || editor.isSaving || skillsState.isImporting || skillsState.busySkillId != null) return
+        skillsState = skillsState.copy(editor = editor.copy(isSaving = true, notice = null), notice = null)
+        scope.launch(Dispatchers.IO) {
+            val saved = runCatching {
+                SkillRuntime.createIndexService(appContext)
+                    .updateSkillMarkdown(editor.id, editor.content)
+            }
+            withContext(Dispatchers.Main) {
+                if (skillsState.editor?.id != editor.id) return@withContext
+                skillsState = skillsState.copy(
+                    editor = if (saved.isSuccess) null else editor.copy(
+                        isSaving = false,
+                        notice = saved.exceptionOrNull()?.message
+                            ?: appContext.getString(R.string.skills_editor_save_failed_summary),
+                    ),
+                    notice = saved.fold(
+                        onSuccess = {
+                            newSkillNotice(
+                                title = appContext.getString(R.string.skills_editor_saved),
+                                message = if (editor.source == "builtin") {
+                                    appContext.getString(R.string.skills_editor_builtin_saved, editor.displayTitle)
+                                } else {
+                                    appContext.getString(R.string.skills_editor_saved_summary, editor.displayTitle)
+                                },
+                                isError = false,
+                            )
+                        },
+                        onFailure = {
+                            newSkillNotice(
+                                title = appContext.getString(R.string.skills_editor_save_failed),
+                                message = it.message ?: appContext.getString(R.string.skills_editor_save_failed_summary),
+                                isError = true,
+                            )
+                        },
+                    ),
+                )
+            }
+            if (saved.isSuccess) refreshSkills()
+        }
+    }
+
+    fun cancelSkillEditor() {
+        if (skillsState.editor?.isSaving == true) return
+        skillsState = skillsState.copy(editor = null)
     }
 
     fun setAllSkillsEnabled(enabled: Boolean) {

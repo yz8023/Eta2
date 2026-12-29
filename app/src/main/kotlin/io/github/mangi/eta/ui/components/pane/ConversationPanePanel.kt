@@ -93,6 +93,7 @@ import androidx.navigationevent.compose.NavigationBackHandler
 import androidx.navigationevent.compose.rememberNavigationEventState
 import io.github.mangi.eta.R
 import io.github.mangi.eta.ui.model.ConversationPaneUiState
+import io.github.mangi.eta.ui.model.ConversationHistoryAiOrganizationUiState
 import io.github.mangi.eta.ui.model.ConversationHistoryGroup
 import io.github.mangi.eta.ui.model.ConversationHistoryGroupKind
 import io.github.mangi.eta.ui.model.ConversationHistoryOrganizer
@@ -104,6 +105,7 @@ import top.yukonga.miuix.kmp.basic.Checkbox
 import top.yukonga.miuix.kmp.basic.HorizontalDivider
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.glass.GlassPopup
 import top.yukonga.miuix.kmp.glass.GlassPopupDefaults
@@ -216,6 +218,8 @@ internal fun ConversationPanePanel(
     onSelectExternalHistorySource: (io.github.mangi.eta.ui.model.ExternalHistorySourceUi?) -> Unit = {},
     onRefreshExternalHistorySources: () -> Unit = {},
     onOpenExternalConversation: (io.github.mangi.eta.ui.model.ExternalHistorySourceUi, String) -> Unit = { _, _ -> },
+    onOrganizeHistoryWithAi: () -> Unit = {},
+    onCancelHistoryAiOrganization: () -> Unit = {},
     showEdgeBorder: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
@@ -461,7 +465,11 @@ internal fun ConversationPanePanel(
                                 PaneHistoryViewModeToggle(
                                     organized = organizedHistoryMode,
                                     enabled = !selectionMode,
+                                    organizationState = state.historyAiOrganization,
+                                    canOrganize = !selectionMode && !externalHistoryMode,
                                     onSelect = { organizedHistoryMode = it },
+                                    onOrganize = onOrganizeHistoryWithAi,
+                                    onCancelOrganization = onCancelHistoryAiOrganization,
                                 )
                             }
 
@@ -1299,10 +1307,15 @@ private val ProjectChildIndent = ConversationPanelMetrics.ShortcutIconSize + Con
 private fun PaneHistoryViewModeToggle(
     organized: Boolean,
     enabled: Boolean,
+    organizationState: ConversationHistoryAiOrganizationUiState,
+    canOrganize: Boolean,
     onSelect: (Boolean) -> Unit,
+    onOrganize: () -> Unit,
+    onCancelOrganization: () -> Unit,
 ) {
     val colors = MiuixTheme.colorScheme
-    Row(
+    val hapticFeedback = LocalHapticFeedback.current
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .padding(
@@ -1310,36 +1323,88 @@ private fun PaneHistoryViewModeToggle(
                     ConversationPanelMetrics.RowHorizontalPadding,
                 vertical = 4.dp,
             ),
-        verticalAlignment = Alignment.CenterVertically,
     ) {
-        Text(
-            text = stringResource(R.string.conversation_view_mode_label),
-            style = MiuixTheme.textStyles.footnote1,
-            color = colors.onSurfaceVariantSummary,
-        )
-        Spacer(Modifier.weight(1f))
-        PaneHistoryViewModeChip(
-            label = stringResource(R.string.conversation_view_mode_flat),
-            selected = !organized,
-            enabled = enabled,
-            onClick = { onSelect(false) },
-        )
-        Spacer(Modifier.width(6.dp))
-        PaneHistoryViewModeChip(
-            label = stringResource(R.string.conversation_view_mode_organized),
-            selected = organized,
-            enabled = enabled,
-            onClick = { onSelect(true) },
-        )
+        Row(verticalAlignment = Alignment.CenterVertically) {
+            Text(
+                text = stringResource(R.string.conversation_view_mode_label),
+                style = MiuixTheme.textStyles.footnote1,
+                color = colors.onSurfaceVariantSummary,
+            )
+            Spacer(Modifier.weight(1f))
+            PaneHistoryViewModeChip(
+                label = stringResource(R.string.conversation_view_mode_flat),
+                selected = !organized,
+                enabled = enabled,
+                onClick = { onSelect(false) },
+            )
+            Spacer(Modifier.width(6.dp))
+            PaneHistoryViewModeChip(
+                label = stringResource(R.string.conversation_view_mode_organized),
+                selected = organized,
+                enabled = enabled,
+                onClick = { onSelect(true) },
+                onLongClick = if (canOrganize && !organizationState.isRunning) {
+                    {
+                        hapticFeedback.performHapticFeedback(HapticFeedbackType.LongPress)
+                        onOrganize()
+                    }
+                } else {
+                    null
+                },
+            )
+        }
+        if (canOrganize && organizationState.isRunning) {
+            Row(
+                modifier = Modifier.padding(top = 5.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text(
+                    text = stringResource(
+                        R.string.conversation_ai_organize_progress,
+                        organizationState.completed,
+                        organizationState.total,
+                    ),
+                    modifier = Modifier.weight(1f),
+                    style = MiuixTheme.textStyles.footnote2,
+                    color = colors.primary,
+                    maxLines = 1,
+                    overflow = TextOverflow.Ellipsis,
+                )
+                TextButton(
+                    text = stringResource(R.string.conversation_ai_organize_cancel),
+                    onClick = onCancelOrganization,
+                )
+            }
+        } else if (canOrganize && organizationState.notice != null) {
+            Text(
+                text = organizationState.notice,
+                modifier = Modifier.padding(top = 4.dp),
+                style = MiuixTheme.textStyles.footnote2,
+                color = colors.onSurfaceVariantSummary,
+                maxLines = 2,
+                overflow = TextOverflow.Ellipsis,
+            )
+        } else if (canOrganize) {
+            Text(
+                text = stringResource(R.string.conversation_view_mode_organized_long_press),
+                modifier = Modifier.padding(top = 2.dp),
+                style = MiuixTheme.textStyles.footnote2,
+                color = colors.onSurfaceVariantSummary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 private fun PaneHistoryViewModeChip(
     label: String,
     selected: Boolean,
     enabled: Boolean,
     onClick: () -> Unit,
+    onLongClick: (() -> Unit)? = null,
 ) {
     val colors = MiuixTheme.colorScheme
     val tint = if (selected) colors.primary else colors.onSurfaceVariantSummary
@@ -1350,7 +1415,12 @@ private fun PaneHistoryViewModeChip(
                 if (selected) colors.primary.copy(alpha = 0.12f)
                 else colors.onSurface.copy(alpha = 0.045f),
             )
-            .clickable(enabled = enabled, role = Role.Button, onClick = onClick)
+            .combinedClickable(
+                enabled = enabled,
+                role = Role.Button,
+                onClick = onClick,
+                onLongClick = onLongClick,
+            )
             .padding(horizontal = 11.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {

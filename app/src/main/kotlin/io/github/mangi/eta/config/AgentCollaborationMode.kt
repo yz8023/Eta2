@@ -3,6 +3,8 @@ package io.github.mangi.eta.config
 /** User-facing conversation mode; deliberately separate from operation authorization. */
 enum class AgentCollaborationMode(val wireValue: String) {
     DEFAULT("default"),
+    TEAM("team"),
+    TASK_BOARD("task_board"),
     PLAN("plan"),
     GOAL("goal");
 
@@ -33,8 +35,10 @@ internal object AgentCollaborationModeTransition {
     ): AgentGoalStatus = when {
         nextMode == AgentCollaborationMode.GOAL && currentStatus == AgentGoalStatus.PAUSED ->
             AgentGoalStatus.ACTIVE
-        nextMode == AgentCollaborationMode.DEFAULT &&
-            currentMode != AgentCollaborationMode.DEFAULT &&
+        (
+            (currentMode == AgentCollaborationMode.GOAL && nextMode != AgentCollaborationMode.GOAL) ||
+                (currentMode != AgentCollaborationMode.DEFAULT && nextMode == AgentCollaborationMode.DEFAULT)
+            ) &&
             currentStatus == AgentGoalStatus.ACTIVE &&
             hasObjective -> AgentGoalStatus.PAUSED
         else -> currentStatus

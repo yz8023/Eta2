@@ -40,7 +40,7 @@ internal object AgentMemoryContextBuilder {
         contextWindow: Int?,
     ): AgentMemoryContext {
         val coreBudget = coreBudgetChars(contextWindow)
-        val core = extractCore(snapshot.content)
+        val autoInjectedMemory = selectAutoInjectedMemory(snapshot.content)
         val headings = snapshot.content.lineSequence()
             .filter { line -> HEADING.matches(line.trimEnd()) }
             .joinToString("\n")
@@ -49,8 +49,8 @@ internal object AgentMemoryContextBuilder {
             enabled = true,
             revision = snapshot.revision,
             byteSize = snapshot.byteSize,
-            coreContent = core.take(coreBudget),
-            coreTruncated = core.length > coreBudget,
+            coreContent = autoInjectedMemory.take(coreBudget),
+            coreTruncated = autoInjectedMemory.length > coreBudget,
             headingIndex = headings,
             coreBudgetChars = coreBudget,
         )
@@ -73,8 +73,36 @@ internal object AgentMemoryContextBuilder {
         return lines.subList(start, end).joinToString("\n")
     }
 
+    /**
+     * If the user has not created a dedicated core section, inject a bounded set of explicitly
+     * preference/project headings. Small files fit in full. This prevents a valid MEMORY.md with
+     * ordinary headings from showing only titles while the Agent never reads the actual entries.
+     */
+    private fun selectAutoInjectedMemory(content: String): String {
+        if (content.isBlank()) return ""
+        extractCore(content).takeIf { section ->
+            section.lineSequence().drop(1).any {
+                it.isNotBlank() && !HEADING.matches(it.trimEnd())
+            }
+        }?.let { return it }
+        val lines = content.split('\n')
+        val headingIndexes = lines.indices.filter { index -> HEADING.matches(lines[index].trimEnd()) }
+        val preferredSections = headingIndexes.mapNotNull { start ->
+            val title = lines[start].trim().replaceFirst(Regex("^#{1,2}\\s+"), "")
+            if (PREFERENCE_HEADING_MARKERS.none { marker -> title.contains(marker, ignoreCase = true) }) {
+                return@mapNotNull null
+            }
+            val end = headingIndexes.firstOrNull { it > start } ?: lines.size
+            lines.subList(start, end).joinToString("\n").trim().takeIf(String::isNotBlank)
+        }.joinToString("\n\n")
+        return preferredSections.ifBlank { content }
+    }
+
     private val HEADING = Regex("^#{1,2}\\s+.+$")
     private const val CORE_HEADING = "# 核心记忆"
+    private val PREFERENCE_HEADING_MARKERS = listOf(
+        "偏好", "习惯", "工作方式", "常用", "目录", "路径", "项目规则", "长期", "用户要求",
+    )
     /** 窗口未知时用于按比例分配记忆、世界书等注入预算的保守基准，不参与压缩判定。 */
     const val DEFAULT_CONTEXT_WINDOW = 128_000
     private const val CONTEXT_WINDOW_DIVISOR = 16

@@ -1,12 +1,14 @@
 package io.github.mangi.eta.agent.memory
 
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
+import kotlin.math.abs
 
 class ConversationKnowledgeGraphLayoutTest {
     @Test
-    fun forceLayoutIsStableAndKeepsNodesInsideTheViewport() {
+    fun constellationLayoutIsStableCollisionAwareAndKeepsNodesInsideViewport() {
         val nodes = (0 until 12).map { index ->
             ConversationKnowledgeNode(
                 id = "node-$index",
@@ -47,10 +49,21 @@ class ConversationKnowledgeGraphLayoutTest {
         assertEquals(first, second)
         assertEquals(nodes.map { it.id }.toSet(), first.keys)
         first.values.forEach { point ->
-            assertTrue(point.x >= 62f)
-            assertTrue(point.x <= 298f)
-            assertTrue(point.y >= 36f)
-            assertTrue(point.y <= 444f)
+            assertTrue(point.x >= 56f)
+            assertTrue(point.x <= 304f)
+            assertTrue(point.y >= 30f)
+            assertTrue(point.y <= 450f)
+        }
+        nodes.indices.forEach { left ->
+            for (right in left + 1 until nodes.size) {
+                val leftPoint = first.getValue(nodes[left].id)
+                val rightPoint = first.getValue(nodes[right].id)
+                assertFalse(
+                    "nodes ${nodes[left].id} and ${nodes[right].id} overlap",
+                    abs(leftPoint.x - rightPoint.x) < 108f &&
+                        abs(leftPoint.y - rightPoint.y) < 56f,
+                )
+            }
         }
     }
 }

@@ -1,6 +1,7 @@
 package io.github.mangi.eta.agent.model
 
 import io.github.mangi.eta.config.AgentCollaborationMode
+import io.github.mangi.eta.agent.subagent.AgentSubagentToolCatalog
 
 /**
  * Plan mode is a runtime read-only boundary. Unknown, remote, GUI, terminal and
@@ -38,12 +39,18 @@ internal object AgentCollaborationToolPolicy {
     fun project(
         mode: String,
         tools: List<AgentToolDefinition>,
-    ): List<AgentToolDefinition> =
-        if (AgentCollaborationMode.fromWireValue(mode) == AgentCollaborationMode.PLAN) {
-            tools.filter { it.name in PLAN_READ_ONLY_TOOLS }
-        } else {
-            tools
+    ): List<AgentToolDefinition> = when (AgentCollaborationMode.fromWireValue(mode)) {
+        AgentCollaborationMode.PLAN -> tools.filter { it.name in PLAN_READ_ONLY_TOOLS }
+        // Task Board is a single-Agent, lower-overhead workflow. Enforce that at
+        // the tool directory so an available Subagent cannot silently turn it
+        // into a second collaboration strategy.
+        AgentCollaborationMode.TASK_BOARD -> tools.filterNot {
+            it.name in AgentSubagentToolCatalog.names
         }
+        AgentCollaborationMode.DEFAULT,
+        AgentCollaborationMode.TEAM,
+        AgentCollaborationMode.GOAL,
+        -> tools
 
     internal fun planReadOnlyToolNames(): Set<String> = PLAN_READ_ONLY_TOOLS
 }

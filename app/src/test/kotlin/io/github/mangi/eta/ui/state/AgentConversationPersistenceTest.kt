@@ -71,6 +71,55 @@ class AgentConversationPersistenceTest {
     }
 
     @Test
+    fun taskBoardModePersistsPerConversation() = runBlocking {
+        val original = state("task-board").copy(
+            collaborationMode = AgentCollaborationMode.TASK_BOARD,
+        )
+        AgentConversationPersistence().save(context, snapshot(mapOf("task-board" to original)))
+
+        val restored = requireNotNull(AgentConversationStore.loadConversation(context, "task-board"))
+
+        assertEquals(AgentCollaborationMode.TASK_BOARD, restored.collaborationMode)
+    }
+
+    @Test
+    fun historyOrganizationSampleUsesFirstAndLatestRowsWithDeduplication() = runBlocking {
+        val messages = (0 until 10).map { index ->
+            if (index % 2 == 0) {
+                UserMessageUi("sample-user-$index", "用户请求 $index")
+            } else {
+                AgentMessageUi("sample-assistant-$index", "回答 $index")
+            }
+        }
+        val conversation = state("history-sample").copy(
+            messages = messages,
+            isConversationLoaded = true,
+            messageStartIndex = 0,
+        )
+        AgentConversationPersistence().save(context, snapshot(mapOf("history-sample" to conversation)))
+
+        val sampled = AgentConversationStore.loadHistoryOrganizationSample(
+            context = context,
+            conversationId = "history-sample",
+            firstLimit = 2,
+            recentLimit = 2,
+        )
+        val overlappingSample = AgentConversationStore.loadHistoryOrganizationSample(
+            context = context,
+            conversationId = "history-sample",
+            firstLimit = 8,
+            recentLimit = 8,
+        )
+
+        assertEquals(
+            listOf("sample-user-0", "sample-assistant-1", "sample-user-8", "sample-assistant-9"),
+            sampled.map { it.id },
+        )
+        assertEquals(10, overlappingSample.map { it.id }.distinct().size)
+        assertEquals(10, overlappingSample.size)
+    }
+
+    @Test
     fun appendingOnlyWritesTheChangedConversationAndNewMessages() = runBlocking {
         val persistence = AgentConversationPersistence()
         val initial = snapshot(mapOf("active" to state("active"), "dormant" to state("dormant")))

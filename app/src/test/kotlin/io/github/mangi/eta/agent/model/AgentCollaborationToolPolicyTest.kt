@@ -37,10 +37,26 @@ class AgentCollaborationToolPolicyTest {
     fun defaultAndGoalModesKeepTheExistingToolDirectory() {
         val tools = listOf(
             AgentToolDefinition.of("read_file"),
+            AgentToolDefinition.of("subagent"),
             AgentToolDefinition.of("write_file"),
         )
 
         assertEquals(tools, AgentCollaborationToolPolicy.project(AgentCollaborationMode.DEFAULT.wireValue, tools))
+        assertEquals(tools, AgentCollaborationToolPolicy.project(AgentCollaborationMode.TEAM.wireValue, tools))
         assertEquals(tools, AgentCollaborationToolPolicy.project(AgentCollaborationMode.GOAL.wireValue, tools))
+    }
+
+    @Test
+    fun taskBoardModeRemovesSubagentButKeepsOrdinaryTools() {
+        val tools = listOf(
+            AgentToolDefinition.of("read_file"),
+            AgentToolDefinition.of("subagent"),
+            AgentToolDefinition.of("write_file"),
+        )
+
+        assertEquals(
+            listOf(tools.first(), tools.last()),
+            AgentCollaborationToolPolicy.project(AgentCollaborationMode.TASK_BOARD.wireValue, tools),
+        )
     }
 }

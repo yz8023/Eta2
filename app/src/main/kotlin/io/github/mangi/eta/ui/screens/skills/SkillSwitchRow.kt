@@ -40,6 +40,8 @@ import top.yukonga.miuix.kmp.glass.rememberGlassPopupAnchor
 import io.github.mangi.eta.ui.components.rememberSymbolVector
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Delete
+import top.yukonga.miuix.kmp.icon.symbol.Edit
+import top.yukonga.miuix.kmp.icon.symbol.File
 import top.yukonga.miuix.kmp.icon.symbol.Info
 import top.yukonga.miuix.kmp.icon.symbol.More
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
@@ -51,6 +53,8 @@ internal fun SkillSwitchRow(
     enabled: Boolean,
     onToggle: (Boolean) -> Unit,
     onDelete: (() -> Unit)? = null,
+    onExport: (() -> Unit)? = null,
+    onEdit: (() -> Unit)? = null,
 ) {
     var showDescription by remember(skill.id) { mutableStateOf(false) }
     val description = skill.description.ifBlank { stringResource(R.string.skills_no_description) }
@@ -137,6 +141,28 @@ internal fun SkillSwitchRow(
                     showDescription = true
                 },
             )
+            if (onExport != null) {
+                GlassPopupItem(
+                    text = stringResource(R.string.skills_export_zip),
+                    icon = rememberSymbolVector(MiuixIcons.Symbol.File),
+                    enabled = enabled && skill.readable,
+                    onClick = {
+                        showMenu = false
+                        if (enabled && skill.readable) onExport()
+                    },
+                )
+            }
+            if (onEdit != null) {
+                GlassPopupItem(
+                    text = stringResource(R.string.skills_view_edit),
+                    icon = rememberSymbolVector(MiuixIcons.Symbol.Edit),
+                    enabled = enabled && skill.readable,
+                    onClick = {
+                        showMenu = false
+                        if (enabled && skill.readable) onEdit()
+                    },
+                )
+            }
             if (onDelete != null) {
                 HorizontalDivider(
                     modifier = Modifier.padding(

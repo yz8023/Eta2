@@ -69,6 +69,11 @@ sealed interface AgentToolsAction {
 sealed interface AgentSkillsAction {
     data object NavigateBack : AgentSkillsAction
     data class ImportZip(val uri: String) : AgentSkillsAction
+    data class ExportSkillZip(val skillId: String, val destinationUri: String) : AgentSkillsAction
+    data class OpenEditor(val skillId: String) : AgentSkillsAction
+    data class EditSkillDraft(val content: String) : AgentSkillsAction
+    data object SaveSkillDraft : AgentSkillsAction
+    data object CancelSkillEditor : AgentSkillsAction
     data object ConfirmZipReplacement : AgentSkillsAction
     data object CancelZipReplacement : AgentSkillsAction
     data object DismissNotice : AgentSkillsAction
@@ -92,6 +97,7 @@ sealed interface AgentSystemEnhanceAction {
 sealed interface AgentMemoryAction {
     data object NavigateBack : AgentMemoryAction
     data class ToggleEnabled(val enabled: Boolean) : AgentMemoryAction
+    data object EnableReadWriteTools : AgentMemoryAction
     data class DraftChanged(val content: String) : AgentMemoryAction
     data object Save : AgentMemoryAction
     data object Clear : AgentMemoryAction

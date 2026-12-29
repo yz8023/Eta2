@@ -42,6 +42,12 @@ internal object ConversationHistoryOrganizer {
 
     private val applicationAliases = listOf(
         "哈啰" to listOf("哈啰", "哈罗", "hellobike", "hello bike"),
+        "拼多多" to listOf("拼多多", "pinduoduo", "pdd"),
+        "淘宝" to listOf("淘宝", "taobao"),
+        "支付宝" to listOf("支付宝", "alipay"),
+        "抖音" to listOf("抖音", "douyin", "tiktok"),
+        "小红书" to listOf("小红书", "xiaohongshu", "rednote"),
+        "京东" to listOf("京东", "jd.com", "jingdong"),
         "微信" to listOf("微信", "wechat", "weixin"),
         "Eta" to listOf("eta2", "eta 原版", "eta"),
         "Codex" to listOf("codex"),
@@ -98,8 +104,33 @@ internal object ConversationHistoryOrganizer {
             }
         }?.let { return it }
 
+        conversation.aiGroupLabel
+            ?.trim()
+            ?.takeIf { it.isNotBlank() && !it.equals("其他", ignoreCase = true) }
+            ?.let { group ->
+                applicationAliases.firstNotNullOfOrNull { (label, aliases) ->
+                    aliases.firstOrNull(group::containsAlias)?.let { label }
+                }?.let { return ConversationHistoryGroupKind.APPLICATION to it }
+                return ConversationHistoryGroupKind.TOPIC to normalizeAiGroup(group)
+            }
+
         categoryFor(title)?.let { return ConversationHistoryGroupKind.CATEGORY to it }
         return ConversationHistoryGroupKind.TOPIC to title.ifBlank { "未命名会话" }
+    }
+
+    private fun normalizeAiGroup(raw: String): String {
+        applicationAliases.firstNotNullOfOrNull { (label, aliases) ->
+            aliases.firstOrNull { alias -> raw.containsAlias(alias) }?.let { label }
+        }?.let { return it }
+        return when {
+            listOf("绘画", "绘图", "图片", "图像", "插画").any(raw::contains) -> "绘图与图片"
+            listOf("代码", "工程", "开发", "构建", "编译").any(raw::contains) -> "代码与构建"
+            listOf("linux", "终端", "rootfs", "环境").any { raw.contains(it, ignoreCase = true) } ->
+                "Linux 环境"
+            listOf("模型", "接口", "服务商", "api").any { raw.contains(it, ignoreCase = true) } ->
+                "模型与 API"
+            else -> raw.take(24)
+        }
     }
 
     private fun continuationRoot(rawTitle: String): String {

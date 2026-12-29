@@ -89,12 +89,31 @@ class ConversationHistoryOrganizerTest {
         assertEquals(setOf("第一主题", "第二主题"), groups.single().outline.toSet())
     }
 
+    @Test
+    fun aiOrganizedGroupsAreUsedForTopicsAndRecognizedApplications() {
+        val groups = ConversationHistoryOrganizer.group(
+            listOf(
+                conversation("one", "续聊：/data/media/0/Download/测试", aiGroupLabel = "拼多多"),
+                conversation("two", "续聊：/data/media/0/Download/测试2", aiGroupLabel = "拼多多"),
+                conversation("three", "偏好记忆整理", aiGroupLabel = "模型与 API"),
+            ),
+        )
+
+        assertEquals(2, groups.size)
+        val pdd = groups.single { it.label == "拼多多" }
+        assertEquals(ConversationHistoryGroupKind.APPLICATION, pdd.kind)
+        assertEquals(2, pdd.conversations.size)
+        val modelApi = groups.single { it.label == "模型与 API" }
+        assertEquals(ConversationHistoryGroupKind.TOPIC, modelApi.kind)
+    }
+
     private fun conversation(
         id: String,
         title: String,
         preview: String = "unused preview",
         projectId: String? = null,
         projectName: String? = null,
+        aiGroupLabel: String? = null,
     ) = ConversationSummaryUi(
         id = id,
         title = title,
@@ -104,5 +123,6 @@ class ConversationHistoryOrganizerTest {
         mode = ConversationModeUi.Chat,
         projectId = projectId,
         projectName = projectName,
+        aiGroupLabel = aiGroupLabel,
     )
 }

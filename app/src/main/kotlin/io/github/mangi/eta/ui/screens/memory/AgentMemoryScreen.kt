@@ -211,6 +211,43 @@ private fun MemorySettingsGroup(
             enabled = !state.isLoading,
             onCheckedChange = { onAction(AgentMemoryAction.ToggleEnabled(it)) },
         )
+        if (state.enabled) {
+            val toolsEnabled = state.readToolEnabled && state.writeToolEnabled
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 16.dp, vertical = 10.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
+            ) {
+                Column(modifier = Modifier.weight(1f)) {
+                    Text(
+                        text = stringResource(R.string.memory_tools_status_title),
+                        style = MiuixTheme.textStyles.body2,
+                        color = MiuixTheme.colorScheme.onSurface,
+                    )
+                    Text(
+                        text = stringResource(
+                            if (toolsEnabled) R.string.memory_tools_status_ready
+                            else R.string.memory_tools_status_disabled,
+                        ),
+                        style = MiuixTheme.textStyles.footnote1,
+                        color = if (toolsEnabled) {
+                            MiuixTheme.colorScheme.onSurfaceVariantSummary
+                        } else {
+                            MiuixTheme.colorScheme.error
+                        },
+                    )
+                }
+                if (!toolsEnabled) {
+                    TextButton(
+                        text = stringResource(R.string.memory_tools_enable),
+                        enabled = !state.isLoading,
+                        onClick = { onAction(AgentMemoryAction.EnableReadWriteTools) },
+                    )
+                }
+            }
+        }
         BasicComponent(
             title = stringResource(R.string.ui_core_memory_injection_budget_48b5d5),
             summary = stringResource(R.string.memory_budget_summary, formatNumber(state.coreBudgetChars)),

@@ -153,6 +153,8 @@ internal fun AgentAppShell(
     onSelectExternalHistorySource: (io.github.mangi.eta.ui.model.ExternalHistorySourceUi?) -> Unit = {},
     onRefreshExternalHistorySources: () -> Unit = {},
     onOpenExternalConversation: (io.github.mangi.eta.ui.model.ExternalHistorySourceUi, String) -> Unit = { _, _ -> },
+    onOrganizeHistoryWithAi: () -> Unit = {},
+    onCancelHistoryAiOrganization: () -> Unit = {},
     content: @Composable (PaddingValues) -> Unit,
 ) {
     val isDockedMode = conversationPaneState != null &&
@@ -266,6 +268,8 @@ internal fun AgentAppShell(
                 onSelectExternalHistorySource = onSelectExternalHistorySource,
                 onRefreshExternalHistorySources = onRefreshExternalHistorySources,
                 onOpenExternalConversation = onOpenExternalConversation,
+                onOrganizeHistoryWithAi = onOrganizeHistoryWithAi,
+                onCancelHistoryAiOrganization = onCancelHistoryAiOrganization,
                 hasPermissionAttention = hasPermissionAttention,
                 dockedExpanded = isDockedPaneExpanded,
                 onToggleDocked = onToggleDockedPane,

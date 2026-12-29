@@ -45,6 +45,7 @@ internal class ConversationSummaryProjector(
         persistedSearchMatches: Set<String>,
         projectIds: Map<String, String> = emptyMap(),
         projectNames: Map<String, String> = emptyMap(),
+        aiGroupLabels: Map<String, String> = emptyMap(),
     ): List<ConversationSummaryUi> {
         val summaries = conversationsById.entries
             .sortedWith(
@@ -101,6 +102,7 @@ internal class ConversationSummaryProjector(
                     characterAvatarPath = state.roleplay?.avatarPath ?: state.conversationCharacterAvatarPath,
                     projectId = projectIds[id],
                     projectName = projectIds[id]?.let(projectNames::get),
+                    aiGroupLabel = aiGroupLabels[id],
                     isActiveRun = state.isStreaming,
                     runStatus = when (guiStatus(id)) {
                         GuiControlStatus.Waiting -> appContext.getString(R.string.run_waiting_for_gui)
@@ -116,6 +118,7 @@ internal class ConversationSummaryProjector(
             summary.title.contains(query, ignoreCase = true) ||
                 summary.characterName?.contains(query, ignoreCase = true) == true ||
                 summary.projectName?.contains(query, ignoreCase = true) == true ||
+                summary.aiGroupLabel?.contains(query, ignoreCase = true) == true ||
                 summary.preview.contains(query, ignoreCase = true) ||
                 summary.id in persistedSearchMatches ||
                 conversationContentMatches(conversationsById, summary.id, query)

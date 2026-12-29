@@ -14,7 +14,22 @@ data class AgentSkillsUiState(
     val isScanningExternal: Boolean = false,
     val isRequestingRoot: Boolean = false,
     val externalRootRequired: Boolean = false,
+    val editor: SkillEditorUiState? = null,
 )
+
+@Immutable
+data class SkillEditorUiState(
+    val id: String,
+    val displayTitle: String,
+    val source: String,
+    val content: String = "",
+    val savedContent: String = "",
+    val isLoading: Boolean = true,
+    val isSaving: Boolean = false,
+    val notice: String? = null,
+) {
+    val hasUnsavedChanges: Boolean get() = content != savedContent
+}
 
 @Immutable
 data class ExternalSkillAppUi(

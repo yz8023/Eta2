@@ -136,6 +136,21 @@ internal object RuntimeConfigRepository {
         return applyTitleGenerationSettings(base, settings)
     }
 
+    /** 手动调用“AI 整理历史”时，即使自动标题关闭，也使用已选标题模型或当前模型。 */
+    suspend fun conversationOrganizerConfig(): AgentModelClient.ModelConfig? {
+        val settings = SettingsDataStore.conversationTitleSettings()
+        val customModelId = settings.modelId?.takeIf(String::isNotBlank)
+        val base = if (customModelId != null) {
+            ProviderRepository.ensureBuiltInsMerged()
+            ProviderRepository.allProviders().enabledModel(customModelId)?.let { (provider, model) ->
+                buildRuntimeConfig(provider, model)
+            }
+        } else {
+            null
+        } ?: currentRuntimeConfig() ?: return null
+        return applyTitleGenerationSettings(base, settings.copy(enabled = true))
+    }
+
     internal fun applyTitleGenerationSettings(
         base: AgentModelClient.ModelConfig,
         settings: ConversationTitleSettings,

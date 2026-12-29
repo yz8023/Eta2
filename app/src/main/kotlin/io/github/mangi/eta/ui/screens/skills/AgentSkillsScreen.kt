@@ -62,9 +62,20 @@ fun AgentSkillsScreen(
     onAction: (AgentSkillsAction) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    state.editor?.let { editor ->
+        SkillMarkdownEditorScreen(
+            state = editor,
+            onBack = { onAction(AgentSkillsAction.CancelSkillEditor) },
+            onDraftChanged = { onAction(AgentSkillsAction.EditSkillDraft(it)) },
+            onSave = { onAction(AgentSkillsAction.SaveSkillDraft) },
+            modifier = modifier,
+        )
+        return
+    }
     var deleteTarget by remember { mutableStateOf<SkillItemUi?>(null) }
     var retainedDeleteTarget by remember { mutableStateOf<SkillItemUi?>(null) }
     var confirmDeleteAll by remember { mutableStateOf(false) }
+    var exportSkillId by remember { mutableStateOf<String?>(null) }
     if (deleteTarget != null) retainedDeleteTarget = deleteTarget
     var retainedReplacement by remember { mutableStateOf(state.replacement) }
     if (state.replacement != null) retainedReplacement = state.replacement
@@ -84,6 +95,15 @@ fun AgentSkillsScreen(
                 "application/octet-stream",
             ),
         )
+    }
+    val exportLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.CreateDocument("application/zip"),
+    ) { uri ->
+        val skillId = exportSkillId
+        exportSkillId = null
+        if (uri != null && skillId != null) {
+            onAction(AgentSkillsAction.ExportSkillZip(skillId, uri.toString()))
+        }
     }
 
     val packageState = remember { TextFieldState() }
@@ -383,6 +403,11 @@ fun AgentSkillsScreen(
                                     onAction(AgentSkillsAction.ToggleSkill(skill.id, enabled))
                                 },
                                 onDelete = { deleteTarget = skill },
+                                onExport = {
+                                    exportSkillId = skill.id
+                                    exportLauncher.launch("${skill.id}.zip")
+                                },
+                                onEdit = { onAction(AgentSkillsAction.OpenEditor(skill.id)) },
                             )
                         }
                     }
@@ -407,6 +432,11 @@ fun AgentSkillsScreen(
                                     onAction(AgentSkillsAction.ToggleSkill(skill.id, enabled))
                                 },
                                 onDelete = { deleteTarget = skill },
+                                onExport = {
+                                    exportSkillId = skill.id
+                                    exportLauncher.launch("${skill.id}.zip")
+                                },
+                                onEdit = { onAction(AgentSkillsAction.OpenEditor(skill.id)) },
                             )
                         }
                     }

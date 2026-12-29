@@ -37,7 +37,6 @@ import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
-import androidx.compose.ui.graphics.Path
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -49,6 +48,7 @@ import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.font.FontWeight
+import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -147,20 +147,58 @@ internal fun ConversationKnowledgeGraphScreen(
             .groupingBy { it }
             .eachCount()
     }
-    val visibleNodes = filteredNodes
-        .sortedWith(
-            compareByDescending<ConversationKnowledgeNode> { degreeByNodeId[it.id] ?: 0 }
-                .thenByDescending(ConversationKnowledgeNode::order),
-        )
-        .take(MAX_VISIBLE_GRAPH_NODES)
+    val visibleNodes = ConversationKnowledgeCategory.entries.flatMap { category ->
+        filteredNodes
+            .asSequence()
+            .filter { it.category == category }
+            .sortedWith(
+                compareByDescending<ConversationKnowledgeNode> { degreeByNodeId[it.id] ?: 0 }
+                    .thenByDescending(ConversationKnowledgeNode::order),
+            )
+            .take(MAX_VISIBLE_PER_CATEGORY)
+            .toList()
+    }
     val visibleIds = visibleNodes.mapTo(mutableSetOf()) { it.id }
-    val visibleEdges = graph?.edges.orEmpty().filter { it.fromId in visibleIds && it.toId in visibleIds }
+    val validSelectedIds = selectedIds intersect allNodes.mapTo(mutableSetOf()) { it.id }
+    val visibleSelectedIds = validSelectedIds intersect visibleIds
+    val focusedEdgeNodeIds = visibleSelectedIds + listOfNotNull(focusedNodeId?.takeIf { it in visibleIds })
+    val candidateEdges = graph?.edges.orEmpty().filter { it.fromId in visibleIds && it.toId in visibleIds }
+    val visibleEdges = if (focusedEdgeNodeIds.isNotEmpty()) {
+        candidateEdges
+            .sortedWith(
+                compareByDescending<ConversationKnowledgeEdge> {
+                    it.fromId in focusedEdgeNodeIds || it.toId in focusedEdgeNodeIds
+                }.thenBy {
+                    if (it.provenance == ConversationKnowledgeEdgeProvenance.EXTRACTED) 0 else 1
+                }.thenByDescending { it.evidence.size },
+            )
+            .filter { edge ->
+                edge.fromId in focusedEdgeNodeIds ||
+                    edge.toId in focusedEdgeNodeIds ||
+                    edge.provenance == ConversationKnowledgeEdgeProvenance.EXTRACTED
+            }
+            .take(MAX_FOCUSED_GRAPH_EDGES)
+    } else {
+        candidateEdges.asSequence()
+            .filter { it.provenance == ConversationKnowledgeEdgeProvenance.EXTRACTED }
+            .sortedWith(compareByDescending<ConversationKnowledgeEdge> { it.evidence.size }.thenBy { it.fromId })
+            .take(MAX_UNFOCUSED_EXTRACTED_EDGES)
+            .toList() +
+            candidateEdges.asSequence()
+                .filter { it.provenance == ConversationKnowledgeEdgeProvenance.INFERRED }
+                .sortedWith(compareByDescending<ConversationKnowledgeEdge> { it.evidence.size }.thenBy { it.fromId })
+                .take(MAX_UNFOCUSED_INFERRED_EDGES)
+                .toList()
+    }
     val omittedNodes = (graph?.omittedNodeCount ?: 0) +
         (filteredNodes.size - visibleNodes.size).coerceAtLeast(0)
     val omittedMessages = graph?.omittedSourceMessageCount ?: 0
-    val validSelectedIds = selectedIds intersect allNodes.mapTo(mutableSetOf()) { it.id }
-    val visibleSelectedIds = validSelectedIds intersect visibleIds
     val focusedNode = visibleNodes.firstOrNull { it.id == focusedNodeId }
+    val clusterHubIds = visibleNodes.groupBy(ConversationKnowledgeNode::category)
+        .values
+        .mapNotNull { it.firstOrNull()?.id }
+        .toSet()
+    val labeledNodeIds = clusterHubIds + listOfNotNull(focusedNode?.id)
     val colors = MiuixTheme.colorScheme
     val graphSummary = if (graphScope == ConversationKnowledgeGraphScope.CONVERSATION) {
         stringResource(
@@ -384,12 +422,12 @@ internal fun ConversationKnowledgeGraphScreen(
                                         entries.map { it.center.x }.average().toFloat(),
                                         entries.map { it.center.y }.average().toFloat(),
                                     )
-                                    val cloudRadius = 72.dp.toPx() + entries.size * 3.dp.toPx()
+                                    val cloudRadius = 40.dp.toPx() + sqrt(entries.size.toFloat()) * 7.dp.toPx()
                                     drawCircle(
                                         brush = Brush.radialGradient(
                                             colors = listOf(
-                                                categoryColor(category).copy(alpha = 0.16f),
-                                                categoryColor(category).copy(alpha = 0.07f),
+                                                categoryColor(category).copy(alpha = 0.1f),
+                                                categoryColor(category).copy(alpha = 0.035f),
                                                 Color.Transparent,
                                             ),
                                             center = center,
@@ -423,25 +461,12 @@ internal fun ConversationKnowledgeGraphScreen(
                                 } else {
                                     Color(0xFF9EACBC).copy(alpha = if (edgeSelected) 0.66f else 0.28f)
                                 }
-                                val perpendicularX = -unitY
-                                val perpendicularY = unitX
-                                val curveSign = if (
-                                    ((from.node.id.hashCode() xor to.node.id.hashCode()) and 1) == 0
-                                ) 1f else -1f
-                                val curve = min(26.dp.toPx(), length * 0.14f) * curveSign
-                                val control = Offset(
-                                    (start.x + end.x) / 2f + perpendicularX * curve,
-                                    (start.y + end.y) / 2f + perpendicularY * curve,
-                                )
-                                val edgePath = Path().apply {
-                                    moveTo(start.x, start.y)
-                                    quadraticTo(control.x, control.y, end.x, end.y)
-                                }
-                                drawPath(
-                                    path = edgePath,
+                                drawLine(
                                     color = lineColor,
+                                    start = start,
+                                    end = end,
                                     style = Stroke(
-                                        width = if (isExtracted) 1.6.dp.toPx() else 1.dp.toPx(),
+                                        width = if (isExtracted) 1.5.dp.toPx() else 0.9.dp.toPx(),
                                         cap = StrokeCap.Round,
                                         pathEffect = if (isExtracted) {
                                             null
@@ -453,12 +478,8 @@ internal fun ConversationKnowledgeGraphScreen(
                                 if (edge.directed) {
                                     val arrowLength = 7.dp.toPx()
                                     val arrowHalfWidth = 3.5.dp.toPx()
-                                    val tangentX = end.x - control.x
-                                    val tangentY = end.y - control.y
-                                    val tangentLength = sqrt(tangentX * tangentX + tangentY * tangentY)
-                                        .coerceAtLeast(0.01f)
-                                    val arrowUnitX = tangentX / tangentLength
-                                    val arrowUnitY = tangentY / tangentLength
+                                    val arrowUnitX = unitX
+                                    val arrowUnitY = unitY
                                     val arrowPerpendicularX = -arrowUnitY
                                     val arrowPerpendicularY = arrowUnitX
                                     val base = Offset(
@@ -488,35 +509,13 @@ internal fun ConversationKnowledgeGraphScreen(
                                 node.title,
                                 stringResource(categoryLabel(node.category)),
                             )
-                            if (selected) {
-                                Canvas(
-                                    modifier = Modifier
-                                        .offset(x = placement.x - 8.dp, y = placement.y - 8.dp)
-                                        .size(width = GRAPH_NODE_WIDTH + 16.dp, height = GRAPH_NODE_HEIGHT + 16.dp),
-                                ) {
-                                    drawCircle(
-                                        color = categoryColor(node.category).copy(alpha = 0.16f),
-                                        radius = size.minDimension * 0.56f,
-                                        center = Offset(size.width / 2f, size.height / 2f),
-                                    )
-                                }
-                            }
-                            Column(
+                            val nodeColor = categoryColor(node.category)
+                            val labelVisible = node.id in labeledNodeIds || zoom >= GRAPH_LABEL_ZOOM
+                            Box(
                                 modifier = Modifier
                                     .offset(x = placement.x, y = placement.y)
-                                    .size(width = GRAPH_NODE_WIDTH, height = GRAPH_NODE_HEIGHT)
-                                    .clip(RoundedCornerShape(14.dp))
-                                    .background(
-                                        if (selected) categoryColor(node.category).copy(alpha = 0.22f)
-                                        else Color(0xEB1B2531),
-                                    )
-                                    .border(
-                                        width = if (selected) 2.dp else 1.dp,
-                                        color = categoryColor(node.category).copy(
-                                            alpha = if (selected) 0.95f else 0.68f,
-                                        ),
-                                        shape = RoundedCornerShape(14.dp),
-                                    )
+                                    .size(GRAPH_NODE_WIDTH, GRAPH_NODE_HEIGHT)
+                                    .clip(CircleShape)
                                     .clickable(
                                         enabled = canUseGraphSelection && !loading && !syncing,
                                         role = Role.Button,
@@ -529,25 +528,81 @@ internal fun ConversationKnowledgeGraphScreen(
                                             }
                                         },
                                     )
-                                    .semantics { contentDescription = nodeDescription }
-                                    .padding(horizontal = 8.dp, vertical = 6.dp),
-                                verticalArrangement = Arrangement.Center,
+                                    .semantics { contentDescription = nodeDescription },
+                                contentAlignment = Alignment.Center,
                             ) {
+                                Canvas(Modifier.fillMaxSize()) {
+                                    val center = Offset(size.width / 2f, size.height / 2f)
+                                    val radius = size.minDimension
+                                    drawCircle(
+                                        brush = Brush.radialGradient(
+                                            colors = listOf(
+                                                nodeColor.copy(alpha = if (selected) 0.5f else 0.36f),
+                                                nodeColor.copy(alpha = if (selected) 0.2f else 0.12f),
+                                                Color.Transparent,
+                                            ),
+                                            center = center,
+                                            radius = radius * 0.62f,
+                                        ),
+                                        radius = radius * 0.62f,
+                                        center = center,
+                                    )
+                                    if (selected) {
+                                        drawCircle(
+                                            color = nodeColor.copy(alpha = 0.85f),
+                                            radius = radius * 0.43f,
+                                            center = center,
+                                            style = Stroke(width = 1.6.dp.toPx()),
+                                        )
+                                    }
+                                    drawLine(
+                                        color = Color.White.copy(alpha = 0.8f),
+                                        start = Offset(center.x, center.y - radius * 0.24f),
+                                        end = Offset(center.x, center.y + radius * 0.24f),
+                                        strokeWidth = 1.2.dp.toPx(),
+                                        cap = StrokeCap.Round,
+                                    )
+                                    drawLine(
+                                        color = Color.White.copy(alpha = 0.8f),
+                                        start = Offset(center.x - radius * 0.24f, center.y),
+                                        end = Offset(center.x + radius * 0.24f, center.y),
+                                        strokeWidth = 1.2.dp.toPx(),
+                                        cap = StrokeCap.Round,
+                                    )
+                                    drawCircle(
+                                        color = nodeColor,
+                                        radius = radius * 0.19f,
+                                        center = center,
+                                    )
+                                    drawCircle(
+                                        color = Color.White,
+                                        radius = radius * 0.07f,
+                                        center = center,
+                                    )
+                                }
+                            }
+                            if (labelVisible) {
                                 Text(
                                     text = node.title,
-                                    style = MiuixTheme.textStyles.footnote1.copy(
-                                        fontSize = 11.sp,
-                                        fontWeight = FontWeight.Medium,
-                                    ),
-                                    color = Color.White,
-                                    maxLines = 2,
-                                    overflow = TextOverflow.Ellipsis,
-                                )
-                                Text(
-                                    text = stringResource(categoryLabel(node.category)),
+                                    modifier = Modifier
+                                        .offset(
+                                            x = placement.x + GRAPH_NODE_WIDTH / 2f - GRAPH_LABEL_WIDTH / 2f,
+                                            y = placement.y + GRAPH_NODE_HEIGHT + 2.dp,
+                                        )
+                                        .width(GRAPH_LABEL_WIDTH)
+                                        .clip(RoundedCornerShape(8.dp))
+                                        .background(Color(0xCC111B27))
+                                        .padding(horizontal = 6.dp, vertical = 3.dp),
                                     style = MiuixTheme.textStyles.footnote2.copy(fontSize = 10.sp),
-                                    color = categoryColor(node.category),
+                                    fontWeight = if (selected || node.id in clusterHubIds) {
+                                        FontWeight.Medium
+                                    } else {
+                                        FontWeight.Normal
+                                    },
+                                    color = if (selected) nodeColor else Color.White.copy(alpha = 0.9f),
                                     maxLines = 1,
+                                    overflow = TextOverflow.Ellipsis,
+                                    textAlign = TextAlign.Center,
                                 )
                             }
                         }
@@ -1024,8 +1079,13 @@ private fun longTermGraphAsConversationGraph(graph: AgentKnowledgeGraph): Conver
     )
 }
 
-private const val MAX_VISIBLE_GRAPH_NODES = 28
+private const val MAX_VISIBLE_PER_CATEGORY = 5
+private const val MAX_FOCUSED_GRAPH_EDGES = 72
+private const val MAX_UNFOCUSED_EXTRACTED_EDGES = 40
+private const val MAX_UNFOCUSED_INFERRED_EDGES = 24
+private const val GRAPH_LABEL_ZOOM = 1.35f
 private const val MIN_ZOOM = 0.6f
 private const val MAX_ZOOM = 3.0f
-private val GRAPH_NODE_WIDTH = 116.dp
-private val GRAPH_NODE_HEIGHT = 56.dp
+private val GRAPH_NODE_WIDTH = 48.dp
+private val GRAPH_NODE_HEIGHT = 48.dp
+private val GRAPH_LABEL_WIDTH = 126.dp

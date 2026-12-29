@@ -4,8 +4,10 @@ import android.content.Context
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.setValue
+import io.github.mangi.eta.EtaApp
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.memory.AgentMemoryContextBuilder
+import io.github.mangi.eta.config.Prefs
 import io.github.mangi.eta.core.AndroidAgentLogger
 import io.github.mangi.eta.core.safeLogType
 import io.github.mangi.eta.data.repository.AgentMemoryRepository
@@ -25,6 +27,10 @@ internal class AgentMemoryStore(
 
     private var hasLoadedOnce = false
 
+    init {
+        Prefs.initLocal(appContext)
+    }
+
     var memoryState by mutableStateOf(AgentMemoryUiState())
         private set
 
@@ -36,22 +42,36 @@ internal class AgentMemoryStore(
             runCatching {
                 val snapshot = AgentMemoryRepository.snapshot()
                 val enabled = AgentMemoryRepository.isEnabled()
+                // The memory switch represents the whole feature. Existing installs
+                // may have memory enabled while either of its tool switches is off;
+                // repair that mismatch on entry so reads/writes do not silently stop.
+                if (enabled && (!Prefs.isToolEnabled("memory_get") || !Prefs.isToolEnabled("memory_write"))) {
+                    runCatching { enableReadWriteToolsOrThrow() }
+                }
                 val contextWindow = RuntimeConfigRepository.currentRuntimeConfig()?.contextWindow
-                Triple(snapshot, enabled, AgentMemoryContextBuilder.coreBudgetChars(contextWindow))
+                MemoryScreenSnapshot(
+                    snapshot = snapshot,
+                    enabled = enabled,
+                    readToolEnabled = Prefs.isToolEnabled("memory_get"),
+                    writeToolEnabled = Prefs.isToolEnabled("memory_write"),
+                    coreBudgetChars = AgentMemoryContextBuilder.coreBudgetChars(contextWindow),
+                )
             }.fold(
-                onSuccess = { (snapshot, enabled, coreBudget) ->
+                onSuccess = { loaded ->
                     withContext(Dispatchers.Main) {
                         val keepDraft = hasLoadedOnce && memoryState.hasUnsavedChanges
-                        val nextDraft = if (keepDraft) memoryState.draft else snapshot.content
-                        val nextBytes = if (keepDraft) memoryState.draftBytes else snapshot.byteSize
+                        val nextDraft = if (keepDraft) memoryState.draft else loaded.snapshot.content
+                        val nextBytes = if (keepDraft) memoryState.draftBytes else loaded.snapshot.byteSize
                         hasLoadedOnce = true
                         memoryState = AgentMemoryUiState(
-                            enabled = enabled,
+                            enabled = loaded.enabled,
+                            readToolEnabled = loaded.readToolEnabled,
+                            writeToolEnabled = loaded.writeToolEnabled,
                             isLoading = false,
                             draft = nextDraft,
-                            savedContent = snapshot.content,
+                            savedContent = loaded.snapshot.content,
                             draftBytes = nextBytes,
-                            coreBudgetChars = coreBudget,
+                            coreBudgetChars = loaded.coreBudgetChars,
                             notice = memoryState.notice,
                         )
                     }
@@ -81,11 +101,19 @@ internal class AgentMemoryStore(
 
     fun setMemoryEnabled(enabled: Boolean) {
         scope.launch(Dispatchers.IO) {
-            runCatching { AgentMemoryRepository.setEnabled(enabled) }
+            runCatching {
+                if (enabled) enableReadWriteToolsOrThrow()
+                AgentMemoryRepository.setEnabled(enabled)
+            }
                 .fold(
                     onSuccess = {
                         withContext(Dispatchers.Main) {
-                            memoryState = memoryState.copy(enabled = enabled, notice = null)
+                            memoryState = memoryState.copy(
+                                enabled = enabled,
+                                readToolEnabled = Prefs.isToolEnabled("memory_get"),
+                                writeToolEnabled = Prefs.isToolEnabled("memory_write"),
+                                notice = null,
+                            )
                         }
                     },
                     onFailure = { throwable ->
@@ -98,6 +126,44 @@ internal class AgentMemoryStore(
                     },
                 )
         }
+    }
+
+    fun enableReadWriteTools() {
+        scope.launch(Dispatchers.IO) {
+            runCatching { enableReadWriteToolsOrThrow() }
+                .fold(
+                    onSuccess = {
+                        withContext(Dispatchers.Main) {
+                            memoryState = memoryState.copy(
+                                readToolEnabled = true,
+                                writeToolEnabled = true,
+                                notice = appContext.getString(R.string.memory_tools_enabled_notice),
+                            )
+                        }
+                    },
+                    onFailure = { throwable ->
+                        AndroidAgentLogger.warnThrottled("agent_memory_tools_enable_failed") {
+                            "Agent memory tools enable failed: type=${throwable.safeLogType()}"
+                        }
+                        withContext(Dispatchers.Main) {
+                            memoryState = memoryState.copy(
+                                notice = throwable.message
+                                    ?: appContext.getString(R.string.memory_tools_enable_failed),
+                            )
+                        }
+                    },
+                )
+        }
+    }
+
+    private fun enableReadWriteToolsOrThrow() {
+        check(
+            Prefs.setToolsEnabled(
+                toolNames = listOf("memory_get", "memory_write"),
+                enabled = true,
+                service = EtaApp.serviceInstance,
+            ),
+        ) { appContext.getString(R.string.memory_tools_enable_failed) }
     }
 
     fun saveMemory() {
@@ -172,4 +238,12 @@ internal class AgentMemoryStore(
     fun dismissMemoryNotice() {
         memoryState = memoryState.copy(notice = null)
     }
+
+    private data class MemoryScreenSnapshot(
+        val snapshot: io.github.mangi.eta.data.repository.AgentMemorySnapshot,
+        val enabled: Boolean,
+        val readToolEnabled: Boolean,
+        val writeToolEnabled: Boolean,
+        val coreBudgetChars: Int,
+    )
 }

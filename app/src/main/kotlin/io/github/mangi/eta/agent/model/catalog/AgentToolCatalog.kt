@@ -52,17 +52,24 @@ internal object AgentToolCatalog {
                 AgentFileToolCatalog.appendTo(tools)
             }
         }).let { projected ->
-            if (disabledTools.isEmpty()) {
+            // The memory master switch owns its read/write tools. Older installs
+            // can have memory enabled while the individual tool switches are off.
+            val effectiveDisabledTools = if (memoryTools) {
+                disabledTools - setOf("memory_get", "memory_write")
+            } else {
+                disabledTools
+            }
+            if (effectiveDisabledTools.isEmpty()) {
                 projected
             } else {
                 JSONArray().also { filtered ->
                     for (index in 0 until projected.length()) {
                         val tool = projected.getJSONObject(index)
                         val name = tool.getJSONObject("function").getString("name")
-                        if (!Prefs.isToolEnabledInSet(name, disabledTools)) continue
+                        if (!Prefs.isToolEnabledInSet(name, effectiveDisabledTools)) continue
                         if (AgentConsolidatedTools.find(name) != null) {
                             AgentConsolidatedTools.filterTool(tool) { member ->
-                                Prefs.isToolEnabledInSet(member.legacyName, disabledTools)
+                                Prefs.isToolEnabledInSet(member.legacyName, effectiveDisabledTools)
                             }?.let(filtered::put)
                         } else {
                             filtered.put(tool)
