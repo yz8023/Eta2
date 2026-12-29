@@ -1130,7 +1130,7 @@
   <string name="linux_apk_stage_verifying">Verifying analysis commands</string>
   <string name="linux_apk_stage_complete">APK analysis tools ready</string>
   <string name="linux_android_build_title">Android build tools</string>
-  <string name="linux_android_build_summary">Install Google's Android CLI (JDK 25 is scoped to that CLI), SDK 37.2, Build-Tools 36.0.0, and platform-tools in Debian. Gradle keeps the project's selected Java version. Reserve 1.5 GB.</string>
+  <string name="linux_android_build_summary">Install Google\'s Android CLI (JDK 25 is scoped to that CLI), SDK 37.2, Build-Tools 36.0.0, and platform-tools in Debian. Gradle keeps the project\'s selected Java version. Reserve 1.5 GB.</string>
   <string name="linux_android_build_ready">Android CLI and SDK are ready. JDK 25 is scoped to the CLI; Gradle uses the Java version selected for the project.</string>
   <string name="linux_android_build_debian_only_summary">Available in Debian only (requires glibc).</string>
   <string name="linux_android_build_already_ready">Android build tools are already ready.</string>
@@ -1358,8 +1358,8 @@
   <string name="app_picker_empty">No matching apps</string>
   <string name="app_picker_count">%1$d apps</string>
   <string name="app_picker_refresh">Refresh installed apps</string>
-  <string name="app_picker_visibility_limited">Android is limiting Eta's package visibility, so this list may be incomplete.</string>
-  <string name="app_picker_load_failed">Couldn't read installed apps. Tap refresh to retry.</string>
+  <string name="app_picker_visibility_limited">Android is limiting Eta\'s package visibility, so this list may be incomplete.</string>
+  <string name="app_picker_load_failed">Couldn\'t read installed apps. Tap refresh to retry.</string>
   <string name="app_picker_refresh_failed">Refresh failed; showing the previous app list.</string>
   <string name="app_picker_hide_system">Hide system apps</string>
   <string name="app_picker_show_system">Show system apps</string>
