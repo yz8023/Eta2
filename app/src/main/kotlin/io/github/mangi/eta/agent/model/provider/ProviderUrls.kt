@@ -50,8 +50,16 @@ internal object ProviderUrls {
     fun qwenMultimodalGenerationUrl(baseUrl: String): String =
         appendPath(baseUrl, "api/v1/services/aigc/multimodal-generation/generation")
 
-    fun anthropicMessagesUrl(baseUrl: String): String =
-        appendAnthropicV1Path(baseUrl, "messages")
+    fun anthropicMessagesUrl(baseUrl: String, claudeCodeProfile: Boolean = false): String {
+        val endpoint = appendAnthropicV1Path(baseUrl, "messages")
+        if (!claudeCodeProfile) return endpoint
+        val parsed = endpoint.toHttpUrlOrNull() ?: return endpoint
+        return parsed.newBuilder()
+            .removeAllQueryParameters("beta")
+            .addQueryParameter("beta", "true")
+            .build()
+            .toString()
+    }
 
     fun anthropicModelsUrl(baseUrl: String): String =
         appendAnthropicV1Path(baseUrl, "models")

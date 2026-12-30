@@ -10,6 +10,7 @@ import io.github.mangi.eta.agent.model.catalog.AgentTerminalToolCatalog
 import io.github.mangi.eta.agent.tool.AgentConsolidatedTools
 import io.github.mangi.eta.data.model.ReasoningEffort
 import org.json.JSONArray
+import java.util.UUID
 
 /**
  * 模块配置中枢。
@@ -58,6 +59,7 @@ internal object Prefs {
         const val AGENT_MCP_TOOL_EXPOSURE_MODE = "agent_mcp_tool_exposure_mode"
         const val DEFAULT_MCP_TOOL_EXPOSURE_MODE = "auto"
         const val AGENT_REA_ENABLED = "agent_rea_enabled"
+        const val AGENT_CLIENT_INSTALLATION_ID = "agent_client_installation_id"
 
         /** 全部布尔开关及其默认值。 */
         val BOOLEAN_DEFAULTS: Map<String, Boolean> = mapOf(
@@ -200,6 +202,22 @@ internal object Prefs {
     fun getString(key: String): String {
         return remote?.getString(key, "") ?: ""
     }
+
+    /** Stable random installation identifier used only by explicitly selected client profiles. */
+    fun clientInstallationId(preferences: SharedPreferences? = localAgent): String {
+        val store = preferences ?: return PROCESS_CLIENT_INSTALLATION_ID
+        synchronized(store) {
+            val saved = runCatching {
+                store.getString(Keys.AGENT_CLIENT_INSTALLATION_ID, null)
+            }.getOrNull()?.trim().orEmpty()
+            if (saved.isNotBlank()) return saved
+            return UUID.randomUUID().toString().also { generated ->
+                store.edit().putString(Keys.AGENT_CLIENT_INSTALLATION_ID, generated).apply()
+            }
+        }
+    }
+
+    private val PROCESS_CLIENT_INSTALLATION_ID = UUID.randomUUID().toString()
 
     fun defaultReasoningEffort(
         preferences: SharedPreferences? = localAgent ?: remote,

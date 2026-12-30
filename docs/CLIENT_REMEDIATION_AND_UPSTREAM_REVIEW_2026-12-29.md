@@ -9,6 +9,16 @@
 
 参考帖：[178893](https://bbs.binmt.cc/thread-178893-1-1.html)、[178794](https://bbs.binmt.cc/thread-178794-1-1.html)、[178453](https://bbs.binmt.cc/thread-178453-1-1.html)。这些帖子可帮助判断 Agora2Responses 的功能边界，但不是 OpenAI/Anthropic 的协议规范；标准协议字段仍以服务商文档为准。
 
+## 2026-12-30 客户端请求兼容补充
+
+用户指出此前 `AGENTS.md` 的 Provider identity 限制属于错误引导；该永久限制已删除。此补充按用户要求，将上传 APK 与三个帖子作为请求兼容参考。
+
+- APK 静态检查确认它是 `com.agora2responses.by.yanyang` 的独立应用，不是 Eta2。DEX 字符串包含 `claude-cli/2.1.355`、Codex CLI/TUI/VSCode/Desktop、`opencode/2.6.7`、`grok-cli/1.1.7`、`kilo-code/7.9.0`、`roo-code/3.54.0`、Cursor、Copilot 和 `X-Stainless-*` 等标识；未运行或安装 APK。
+- 178453 描述 `client_not_allowed`、Chat Completions 关闭和客户端版本门槛；178794 是该网关的更新帖；178893 记录了 Claude Code/Codex 请求头、会话字段和请求体转换的更新。
+- v4.1.33 增加 Claude Code · Messages 预设：Anthropic Messages 端点、Claude Code 版本及 Beta/Stainless 头、稳定会话标识、`metadata.user_id` 和 `?beta=true`。现有 Codex Responses 预设增加安装/会话/线程/窗口/轮次元数据、`client_metadata`、Codex instructions 前缀、reasoning 默认项和 Chat 专属参数清理。
+- 同步更新 OpenCode、Cursor、Copilot、Kilo、Roo Code、Grok CLI 与 OpenAI JS SDK 相关预设版本字段。预设值来自所附 APK/帖子，后续随参考客户端版本变化更新。
+- 这些配置覆盖 HTTP API 的协议、头字段与请求体；Eta2 仍使用自己的 Android/OkHttp 网络栈。本次没有验证 TLS/HTTP/2 指纹，也没有使用用户未提供的服务商凭据发起实网请求。特定网关是否接受仍以 GitHub Actions 构建和用户端实际请求结果为准。
+
 ## 问题、根因与处理
 
 | 用户看到的现象 | 代码路径与根因 | 本次处理 |

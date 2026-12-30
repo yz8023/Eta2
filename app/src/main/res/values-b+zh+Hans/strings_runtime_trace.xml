@@ -718,9 +718,9 @@
     <string name="model_err_timeout">模型请求等待超时（连接或写入超时，或读取响应等待超过 %1$d 分钟）。</string>
     <string name="model_err_connection_failed">模型连接中断或暂时无法建立，请检查网络与服务商状态。</string>
     <string name="model_err_auth_failed">模型接口认证失败，请检查 API Key。</string>
-    <string name="model_err_client_not_allowed">上游拒绝了当前 API 客户端或请求方式（client_not_allowed）。这是服务商访问策略；Eta2 不会自动切换身份或重试。请查看服务商支持列表，或联系服务商确认。</string>
-    <string name="model_err_claude_code_client_required">服务商当前只接受指定版本的 Claude Code 请求。Eta2 请求被上游门禁拒绝；可按服务商文档配置受支持的 API 协议，或联系服务商开通 Eta/API 访问。</string>
-    <string name="model_err_chat_completions_disabled">上游已关闭 Chat Completions 接口。仅在服务商文档明确支持时切换到其他协议；单改客户端身份或请求头不能开启该接口。</string>
+    <string name="model_err_client_not_allowed">上游拒绝了当前客户端请求配置（client_not_allowed）。可在服务商设置中选择该接口支持的客户端/API 预设，并检查模型与账户权限。</string>
+    <string name="model_err_claude_code_client_required">上游要求 Claude Code 请求配置。请在服务商设置的 API 兼容预设中选择“Claude Code · Messages”，并确认该模型和账户可用。</string>
+    <string name="model_err_chat_completions_disabled">上游已关闭 Chat Completions 接口。若该服务商支持 Responses API，请在服务商设置中将 API 协议切换为“OpenAI Responses”。</string>
     <string name="model_err_upstream_client_policy">服务商返回了第三方客户端/代理调用的策略提示%1$s。Eta2 不会自动重试；请查看服务商支持范围或联系服务商确认。</string>
     <string name="tool_err_virtual_display_backend_unavailable">后台小窗不可用：Root/LSPosed 后端未启用。本次没有把目标应用切到前台。</string>
     <string name="tool_err_virtual_display_start_failed">后台虚拟屏启动失败。为避免打断当前页面，Eta 没有回退到主屏打开应用。</string>

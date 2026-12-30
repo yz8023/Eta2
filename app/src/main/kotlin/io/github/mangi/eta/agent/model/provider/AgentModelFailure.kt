@@ -270,9 +270,9 @@ internal class AgentModelFailure(
                                 R.string.model_err_client_not_allowed
                             },
                             if (claudeCodeOnly) {
-                                "服务商当前只接受指定版本的 Claude Code 请求。Eta2 请求被上游门禁拒绝；可按服务商文档配置受支持的 API 协议，或联系服务商开通 Eta/API 访问。"
+                                "上游要求 Claude Code 请求配置。请在服务商设置的 API 兼容预设中选择“Claude Code · Messages”，并确认该模型和账户可用。"
                             } else {
-                                "上游拒绝了当前 API 客户端或请求方式（client_not_allowed）。这是服务商访问策略；Eta2 不会自动切换身份或重试。请查看服务商支持列表，或联系服务商确认。"
+                                "上游拒绝了当前客户端请求配置（client_not_allowed）。可在服务商设置中选择该接口支持的客户端/API 预设，并检查模型与账户权限。"
                             },
                         ),
                         detail,
@@ -285,7 +285,7 @@ internal class AgentModelFailure(
                     appendDetail(
                         AppStrings.get(
                             R.string.model_err_chat_completions_disabled,
-                            "上游已关闭 Chat Completions 接口。仅在服务商文档明确支持时切换到其他协议；单改客户端身份或请求头不能开启该接口。",
+                            "上游已关闭 Chat Completions 接口。若该服务商支持 Responses API，请在服务商设置中将 API 协议切换为“OpenAI Responses”。",
                         ),
                         detail,
                     ),

@@ -16,6 +16,7 @@ import io.github.mangi.eta.data.model.CustomBody
 import io.github.mangi.eta.data.model.ModelReasoningCapabilities
 import io.github.mangi.eta.data.model.OpenAiEndpointMode
 import io.github.mangi.eta.data.model.ProviderAuthModes
+import io.github.mangi.eta.data.model.ProviderClientPreset
 import io.github.mangi.eta.data.model.ReasoningEffort
 import java.io.OutputStream
 import java.net.InetSocketAddress
@@ -264,6 +265,44 @@ class OpenAiResponsesProviderTest {
             sessionId = "conv-123",
         )
         assertFalse(codexRequest.has("prompt_cache_key"))
+    }
+
+    @Test
+    fun codexProfileAddsClientMetadataAndRemovesChatOnlyParameters() {
+        val headers = ProviderClientPreset.replaceHeaders(
+            emptyList(),
+            ProviderClientPreset.CODEX_CLI,
+        )
+        val request = OpenAiResponsesProvider.buildRequestJson(
+            config("https://relay.example/v1").copy(
+                customHeaders = headers,
+                extraBodyJson = """{"temperature":0.2,"top_p":0.5,"presence_penalty":1,"frequency_penalty":1,"seed":7,"logprobs":true,"top_logprobs":2,"max_tokens":128,"max_completion_tokens":128,"stream_options":{"include_usage":true}}""",
+            ),
+            listOf(AgentMessage.userText("客户端兼容")),
+            sessionId = "codex-thread",
+        )
+
+        assertTrue(request.getString("instructions").startsWith("You are Codex"))
+        assertEquals("medium", request.getJSONObject("reasoning").getString("effort"))
+        assertEquals("auto", request.getJSONObject("reasoning").getString("summary"))
+        assertTrue(
+            request.getJSONObject("client_metadata")
+                .getString("x-codex-installation-id")
+                .isNotBlank(),
+        )
+        assertEquals("codex-thread", request.getString("prompt_cache_key"))
+        listOf(
+            "temperature",
+            "top_p",
+            "presence_penalty",
+            "frequency_penalty",
+            "seed",
+            "logprobs",
+            "top_logprobs",
+            "max_tokens",
+            "max_completion_tokens",
+            "stream_options",
+        ).forEach { assertFalse(request.has(it)) }
     }
 
     @Test

@@ -12,6 +12,8 @@ import io.github.mangi.eta.agent.model.provider.ProtocolCompat
 import io.github.mangi.eta.agent.model.provider.ProviderReasoning
 import io.github.mangi.eta.agent.model.provider.ProviderRequestPurpose
 import io.github.mangi.eta.agent.model.provider.RequestBodyMerge
+import io.github.mangi.eta.config.Prefs
+import io.github.mangi.eta.data.model.ProviderClientPreset
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -27,6 +29,8 @@ internal object ResponsesRequestBuilder {
         toolResultImages: Map<String, List<AgentModelClient.ModelImage>> = emptyMap(),
     ): JSONObject {
         val compat = ProtocolCompat.openAiResponses(config)
+        val clientPreset = ProviderClientPreset.fromHeaders(config.customHeaders)
+        val codexProfile = clientPreset.isFullCodexProfile
         val targetOrigin = ProtocolCompat.replayOrigin(EndpointKind.RESPONSES, config)
         val normalized = AgentMessageTransforms.prepareForProvider(
             messages = messages,
@@ -36,8 +40,17 @@ internal object ResponsesRequestBuilder {
         )
         val input = buildInput(normalized)
         val responseTools = buildTools(tools, config.usesHostedWebSearch)
-        val instructions = OpenAiRequestMessages.responsesInstructions(normalized)
+        val baseInstructions = OpenAiRequestMessages.responsesInstructions(normalized)
             .ifBlank { config.systemPrompt }
+        val instructions = if (codexProfile) {
+            val codexPrefix =
+                "You are Codex, based on GPT-5. You are running as a coding agent in the Codex CLI on a user's computer."
+            if (baseInstructions.startsWith(codexPrefix)) baseInstructions else {
+                listOf(codexPrefix, baseInstructions).filter(String::isNotBlank).joinToString("\n\n")
+            }
+        } else {
+            baseInstructions
+        }
         val request = JSONObject()
         mergeExtraBody(request, config.extraBodyJson)
         RequestBodyMerge.mergeCustomBody(request, config.customBody)
@@ -85,6 +98,30 @@ internal object ResponsesRequestBuilder {
             activeReasoning.optString("effort") != "none"
         ) {
             ensureEncryptedReasoningIncluded(request)
+        }
+
+        if (codexProfile) {
+            val reasoning = request.optJSONObject("reasoning") ?: JSONObject()
+            if (!reasoning.has("effort")) reasoning.put("effort", "medium")
+            if (!reasoning.has("summary")) reasoning.put("summary", "auto")
+            request.put("reasoning", reasoning)
+
+            val clientMetadata = request.optJSONObject("client_metadata") ?: JSONObject()
+            clientMetadata.put("x-codex-installation-id", Prefs.clientInstallationId())
+            request.put("client_metadata", clientMetadata)
+
+            listOf(
+                "temperature",
+                "top_p",
+                "presence_penalty",
+                "frequency_penalty",
+                "seed",
+                "logprobs",
+                "top_logprobs",
+                "max_tokens",
+                "max_completion_tokens",
+                "stream_options",
+            ).forEach(request::remove)
         }
 
         // 会话级提示缓存亲和键：仅在非订阅连接、存在稳定会话 ID 且用户未显式覆盖时附加。

@@ -84,7 +84,7 @@ class AgentModelFailureTest {
         )
         assertEquals("CLIENT_NOT_ALLOWED", failure.code)
         assertFalse(failure.retryable)
-        assertTrue(failure.message.orEmpty().contains("服务商访问策略"))
+        assertTrue(failure.message.orEmpty().contains("客户端请求配置"))
         assertFalse(failure.message.orEmpty().contains("Codex CLI"))
         assertTrue(failure.message.orEmpty().contains("code=client_not_allowed"))
         assertFalse(failure.message.orEmpty().contains("请升级客户端"))
@@ -102,8 +102,7 @@ class AgentModelFailureTest {
         assertFalse(failure.retryable)
         val message = failure.message.orEmpty()
         assertTrue(message.contains("Claude Code"))
-        assertTrue(message.contains("指定版本") || message.contains("specified") || message.contains("version"))
-        assertTrue(message.contains("门禁") || message.contains("gate"))
+        assertTrue(message.contains("API 兼容预设") || message.contains("API compatibility profiles"))
         assertTrue(message.contains("服务商") || message.contains("provider"))
         assertFalse(message.contains("User-Agent"))
         assertFalse(message.contains("伪造"))
@@ -119,7 +118,7 @@ class AgentModelFailureTest {
         assertEquals("CHAT_COMPLETIONS_DISABLED", failure.code)
         assertFalse(failure.retryable)
         assertTrue(failure.message.orEmpty().contains("Chat Completions"))
-        assertTrue(failure.message.orEmpty().contains("请求头"))
+        assertTrue(failure.message.orEmpty().contains("OpenAI Responses"))
     }
 
     @Test

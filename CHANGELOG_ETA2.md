@@ -1,5 +1,12 @@
 # Eta2 更新说明
 
+## v4.1.33-eta2（2026-12-30）
+
+- 客户端请求预设按 Agora2Responses APK 与三篇 MT 帖更新：新增 Claude Code · Messages，补齐 Anthropic Beta、Stainless SDK、会话标识、`metadata.user_id` 与 `beta=true` 路由。
+- Codex CLI/Desktop/TUI/VSCode 预设更新到帖子中的 0.179.0 请求形态；加入 installation/session/thread/window/turn 标识、Responses `client_metadata`、Codex instructions 前缀与 reasoning 默认值，移除仅属于 Chat Completions 的参数。
+- 更新 OpenCode、Cursor、Kilo、Roo Code、GitHub Copilot、Grok CLI 等预设版本及对应请求头；保持 Chat Completions、Responses、Anthropic Messages 为可单独选择的 API 协议。
+- `client_not_allowed` 与 `chat_completions_disabled` 错误现在给出对应的预设或协议设置入口提示。
+
 ## v4.1.32-eta2（2026-12-30）
 
 - 应用选择器现在复用两分钟内的应用目录缓存，避免每次打开都重读全部应用与标签；安装、更新、卸载时后台刷新，手动刷新仍可立即扫描。APK 路径优先使用 `sourceDir`，缺失时回退 `publicSourceDir`。保留系统应用筛选、完整包可见性提示和已找到数量。

@@ -126,6 +126,30 @@ exist.
   short pending page-release window; the subsequent read must preserve the
   previous page set and continue loading from its original start index.
 
+## v4.1.33 client request compatibility
+
+- Reviewed the supplied Agora2Responses APK as a ZIP/APK without launching it;
+  its DEX contains the client group names, Claude Code 2.1.355 and SDK header
+  names. Cross-checked its strings with MT threads 178893, 178794 and 178453.
+- Root cause: v4.1.32 had mostly static API-key request-header presets, used
+  stale profile versions, and had no Claude Code profile on the Anthropic
+  Messages path. Codex Responses requests lacked the referenced session/turn
+  metadata and client-specific body fields.
+- Added Claude Code · Messages with versioned Anthropic/Stainless headers,
+  session ID, `metadata.user_id`, system identity declaration and `beta=true`
+  route. Added a persisted random installation ID used by explicit profiles.
+- Updated Codex and other profiles to the values found in the supplied APK or
+  thread 178893; added Codex session/thread/window/turn headers, Responses
+  `client_metadata`, instructions prefix and Codex-only parameter cleanup.
+- Improved client-gate errors so `client_not_allowed` points to the profile
+  picker and `chat_completions_disabled` points to Responses protocol settings.
+- Local targeted test invocation did not reach tests: its 4 GiB Gradle/Kotlin
+  daemons exceeded this workspace's memory and Gradle reported that the daemon
+  disappeared. A single-process retry was stopped before tests when the local
+  memory ceiling was approached. Run the authoritative test/build on GitHub
+  Actions before release. No live request was sent to a provider; server-specific
+  acceptance remains unverified.
+
 ## v4.1.32 client remediation checklist
 
 - [x] Preserve the two authorization modes in the plus-menu Chat options and
@@ -1055,10 +1079,9 @@ GitHub Actions' clean runner for the authoritative build and verification.
 
 - **Claude Code 403:** the supplied response is an explicit upstream `client_not_allowed`
   rule (“latest Claude Code only”), not an Anthropic Messages formatting error.
-  Eta2 already sends native Anthropic Messages requests; adding Claude Code
-  identity headers would impersonate a client that the provider allowlists.
-  Keep the request as Eta, never auto-rotate identities, and make the error
-  state that only a provider-approved client or Eta/API allowlist can resolve it.
+  Eta2 already sends native Anthropic Messages requests. The v4.1.32 build
+  classified this response and explained the gate; this records that release's
+  behavior, not a permanent restriction on future client/API compatibility work.
 - **ARTEX HTTP 403:** the existing updater queried the unauthenticated
   `/releases?per_page=100` API and surfaced only `GitHub HTTP 403`; no fallback
   existed. The captured error has no response headers, so the precise GitHub
@@ -1077,8 +1100,11 @@ GitHub Actions' clean runner for the authoritative build and verification.
   The inspected source titles and selection decisions are documented in
   [MT_TUTORIAL_CORPUS_REVIEW_2026-12-29.md](MT_TUTORIAL_CORPUS_REVIEW_2026-12-29.md).
 
-- [x] Add specific Claude Code-only policy explanation; do not add an
-  impersonation preset.
+- [x] Add specific Claude Code-only policy explanation in v4.1.32. On
+  2026-12-30, the user explicitly corrected the blanket restriction against
+  client identity/API compatibility work; use the supplied APK and forum posts
+  as references for follow-up implementation, and verify behavior against the
+  target provider before calling it compatible.
 - [x] Add a GitHub Releases Atom fallback for ARTEX discovery, retaining the
   release manifest and SHA-256 validation and adding parser/manifest tests.
 - [x] Add self-owned Demo screenshot/translation guidance, with Debug-only

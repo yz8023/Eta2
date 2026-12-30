@@ -4,6 +4,7 @@ import io.github.mangi.eta.data.model.CustomHeader
 import io.github.mangi.eta.data.model.ProviderAuthModes
 import io.github.mangi.eta.data.model.ProviderClientPreset
 import okhttp3.Headers
+import org.json.JSONObject
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNotEquals
 import org.junit.Assert.assertNull
@@ -59,6 +60,27 @@ class ProviderRequestHeadersTest {
             assertNull(headers["x-grok-model-override"])
             assertNull(headers["X-XAI-Token-Auth"])
         }
+    }
+
+    @Test
+    fun grokCliProfileUsesVersionFromClientReference() {
+        val configured = ProviderClientPreset.replaceHeaders(
+            emptyList(),
+            ProviderClientPreset.GROK_CLI,
+        )
+        val builder = Headers.Builder()
+        ProviderRequestHeaders.mergeInto(
+            builder,
+            "https://api.x.ai/v1",
+            configured,
+            sessionId = "grok-session",
+            model = "grok-fixture",
+        )
+        val headers = builder.build()
+        assertEquals("grok-cli/1.1.7", headers["User-Agent"])
+        assertEquals("1.1.7", headers["x-grok-client-version"])
+        assertEquals("xai-grok-cli", headers["X-XAI-Token-Auth"])
+        assertEquals("grok-fixture", headers["x-grok-model-override"])
     }
 
     @Test
@@ -142,11 +164,45 @@ class ProviderRequestHeadersTest {
         )
         val result = builder.build()
         assertTrue(result["User-Agent"].orEmpty().startsWith("codex_cli_rs/"))
-        assertTrue(result["User-Agent"].orEmpty().endsWith(" (Windows 11; x86_64) codex-cli"))
+        assertTrue(result["User-Agent"].orEmpty().endsWith(" (Ubuntu 24.04; x86_64) codex-cli"))
         assertEquals("codex_cli_rs", result["originator"])
-        // 官方 CLI 不发送 Beta 头；多余标识会让部分中转站拒绝请求。
         assertNull(result["OpenAI-Beta"])
-        assertEquals("conversation-2", result["session_id"])
+        val sessionId = result["session_id"].orEmpty()
+        assertTrue(runCatching { java.util.UUID.fromString(sessionId) }.isSuccess)
+        assertEquals(sessionId, result["session-id"])
+        assertTrue(result["thread-id"].orEmpty().isNotBlank())
+        assertTrue(result["x-codex-installation-id"].orEmpty().isNotBlank())
+        assertTrue(result["x-codex-window-id"].orEmpty().isNotBlank())
+        val turnMetadata = JSONObject(result["x-codex-turn-metadata"].orEmpty())
+        assertEquals(sessionId, turnMetadata.getString("session_id"))
+        assertEquals(result["thread-id"], turnMetadata.getString("thread_id"))
+        assertTrue(turnMetadata.getString("turn_id").isNotBlank())
+        assertTrue(result["x-client-request-id"].orEmpty().isNotBlank())
+    }
+
+    @Test
+    fun claudeCodeProfileAddsMessagesVersionHeadersAndSessionId() {
+        val headers = ProviderClientPreset.replaceHeaders(
+            emptyList(),
+            ProviderClientPreset.CLAUDE_CODE_MESSAGES,
+        )
+        assertEquals(
+            ProviderClientPreset.CLAUDE_CODE_MESSAGES,
+            ProviderClientPreset.fromHeaders(headers, io.github.mangi.eta.data.model.ApiProtocol.ANTHROPIC_MESSAGES),
+        )
+        val builder = Headers.Builder()
+        ProviderRequestHeaders.mergeInto(
+            builder,
+            "https://api.anthropic.com/v1",
+            headers,
+            sessionId = "conversation-claude",
+        )
+        val result = builder.build()
+        assertEquals("claude-cli/2.1.355 (external, cli)", result["User-Agent"])
+        assertEquals("cli", result["x-app"])
+        assertEquals("cc_version=2.1.355", result["x-anthropic-billing-header"])
+        assertEquals("1.24.0", result["x-stainless-package-version"])
+        assertEquals("conversation-claude", result["x-claude-code-session-id"])
     }
 
     @Test

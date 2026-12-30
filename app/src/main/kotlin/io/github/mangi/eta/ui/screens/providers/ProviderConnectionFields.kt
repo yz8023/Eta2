@@ -198,13 +198,13 @@ internal fun ProviderConnectionFields(
             }
         }
     }
-    if (!oauth && draft.protocol.isOpenAi) {
-        val preset = remember(draft.headers) {
-            ProviderClientPreset.fromHeaders(draft.headers.map { it.header })
+    if (!oauth && (draft.protocol.isOpenAi || draft.protocol.isAnthropic)) {
+        val preset = remember(draft.headers, draft.protocol) {
+            ProviderClientPreset.fromHeaders(draft.headers.map { it.header }, draft.protocol)
         }
-        val presets = ProviderClientPreset.entries
+        val presets = ProviderClientPreset.forProtocol(draft.protocol)
         val presetSummary = when {
-            preset == ProviderClientPreset.ETA ->
+            preset == ProviderClientPreset.ETA || preset == ProviderClientPreset.ANTHROPIC_MESSAGES ->
                 stringResource(R.string.provider_client_identity_generic_summary)
             preset == ProviderClientPreset.CODEX_COMPAT ->
                 stringResource(R.string.provider_client_identity_compat_summary)
@@ -224,7 +224,11 @@ internal fun ProviderConnectionFields(
                 onDraftChange(
                     draft.copy(
                         headers = headers,
-                        protocol = if (selected == ProviderClientPreset.ETA) draft.protocol else selected.protocol,
+                        protocol = if (selected == ProviderClientPreset.ETA) {
+                            draft.protocol
+                        } else {
+                            selected.protocol
+                        },
                     ),
                 )
             },

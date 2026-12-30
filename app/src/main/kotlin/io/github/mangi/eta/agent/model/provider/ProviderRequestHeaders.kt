@@ -2,12 +2,14 @@ package io.github.mangi.eta.agent.model.provider
 
 import io.github.mangi.eta.data.model.CustomHeader
 import io.github.mangi.eta.agent.auth.CodexOAuth
+import io.github.mangi.eta.config.Prefs
 import io.github.mangi.eta.data.model.ProviderAuthModes
 import io.github.mangi.eta.data.model.ProviderClientPreset
 import io.github.mangi.eta.data.provider.ProviderConnectionProfile
 import java.util.UUID
 import okhttp3.Headers
 import okhttp3.HttpUrl.Companion.toHttpUrlOrNull
+import org.json.JSONObject
 
 internal object ProviderRequestHeaders {
     // xAI 订阅代理校验的是它自己的协议兼容版本，不能用 Eta 的应用版本替代。
@@ -31,14 +33,18 @@ internal object ProviderRequestHeaders {
         builder.set("User-Agent", "Eta")
         CustomHeaderFilter.mergeInto(builder, customHeaders)
         applyClientSessionHeaders(builder, preset, sessionId)
-        if (preset == ProviderClientPreset.CODEX_COMPAT || preset == ProviderClientPreset.CODEX_CLI) {
-            // 清除与当前预设不一致的旧字段；客户端身份受上游策略控制，不通过在线追踪版本伪装成最新版。
+        if (preset == ProviderClientPreset.CODEX_COMPAT || preset.isFullCodexProfile) {
             builder.removeAll("OpenAI-Beta")
+        }
+        if (preset == ProviderClientPreset.CODEX_COMPAT) {
             builder.removeAll("session-id")
         }
         if (profile == ProviderConnectionProfile.XAI_GROK) {
             builder.set("X-XAI-Token-Auth", "xai-grok-cli")
             builder.set("x-grok-client-version", GROK_PROTOCOL_VERSION)
+            model?.let { builder.set("x-grok-model-override", it) }
+        }
+        if (preset == ProviderClientPreset.GROK_CLI) {
             model?.let { builder.set("x-grok-model-override", it) }
         }
         if (profile == ProviderConnectionProfile.OPENAI_CODEX) {
@@ -71,13 +77,38 @@ internal object ProviderRequestHeaders {
         sessionId: String,
     ) {
         when (preset) {
-            ProviderClientPreset.CODEX_COMPAT,
+            ProviderClientPreset.CODEX_COMPAT -> if (builder["session_id"] == null) {
+                builder.set("session_id", sessionId)
+            }
             ProviderClientPreset.CODEX_DESKTOP,
             ProviderClientPreset.CODEX_TUI,
             ProviderClientPreset.CODEX_VSCODE,
-            ProviderClientPreset.CODEX_CLI -> if (builder["session_id"] == null) {
-                // 官方 Codex 使用下划线 session_id；中转站据此保持同一会话的缓存亲和。
-                builder.set("session_id", sessionId)
+            ProviderClientPreset.CODEX_CLI -> {
+                val installationId = Prefs.clientInstallationId()
+                val codexSessionId = stableUuid("$installationId:$sessionId:session")
+                val threadId = stableUuid("$installationId:$sessionId:thread")
+                val windowId = stableUuid("$installationId:$sessionId:window")
+                val requestId = UUID.randomUUID().toString()
+                builder.set("session_id", codexSessionId)
+                builder.set("session-id", codexSessionId)
+                builder.set("thread-id", threadId)
+                builder.set("x-client-request-id", requestId)
+                builder.set("x-codex-installation-id", installationId)
+                builder.set("x-codex-window-id", windowId)
+                builder.set(
+                    "x-codex-turn-metadata",
+                    JSONObject()
+                        .put("installation_id", installationId)
+                        .put("session_id", codexSessionId)
+                        .put("thread_id", threadId)
+                        .put("window_id", windowId)
+                        .put("turn_id", requestId)
+                        .put("sandbox", JSONObject().put("type", "workspace-write"))
+                        .toString(),
+                )
+            }
+            ProviderClientPreset.CLAUDE_CODE_MESSAGES -> {
+                builder.set("x-claude-code-session-id", sessionId)
             }
             ProviderClientPreset.OPENCODE -> {
                 // 官方 CLI 还会携带项目标识，补齐后更容易被中转站识别为真实客户端。
@@ -111,6 +142,11 @@ internal object ProviderRequestHeaders {
             else -> Unit
         }
     }
+
+    private fun stableUuid(value: String): String =
+        runCatching { UUID.fromString(value).toString() }.getOrElse {
+            UUID.nameUUIDFromBytes(value.toByteArray(Charsets.UTF_8)).toString()
+        }
 
     private fun isSubscriptionManagedHeader(name: String): Boolean {
         val normalized = name.trim().lowercase()

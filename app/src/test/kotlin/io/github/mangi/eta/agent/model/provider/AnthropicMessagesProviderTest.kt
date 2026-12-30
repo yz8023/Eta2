@@ -13,6 +13,7 @@ import io.github.mangi.eta.agent.model.catalog.AgentWebToolCatalog
 import io.github.mangi.eta.agent.model.provider.anthropic.AnthropicMessagesProvider
 import io.github.mangi.eta.agent.runtime.AgentRunController
 import io.github.mangi.eta.data.model.CustomBody
+import io.github.mangi.eta.data.model.ProviderClientPreset
 import io.github.mangi.eta.data.model.ModelReasoningCapabilities
 import io.github.mangi.eta.data.model.ProviderSourceTypes
 import io.github.mangi.eta.data.model.ProviderTypes
@@ -33,6 +34,27 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AnthropicMessagesProviderTest {
+    @Test
+    fun claudeCodeProfileAddsSystemIdentityAndSessionMetadata() {
+        val profileHeaders = ProviderClientPreset.replaceHeaders(
+            emptyList(),
+            ProviderClientPreset.CLAUDE_CODE_MESSAGES,
+        )
+        val request = AnthropicMessagesProvider.buildRequestJson(
+            config = providerRequest("https://api.anthropic.com/v1").config.copy(
+                customHeaders = profileHeaders,
+            ),
+            messages = listOf(AgentMessage.userText("检查请求配置")),
+            sessionId = "claude-session",
+        )
+
+        val system = request.getJSONArray("system").getJSONObject(0).getString("text")
+        assertTrue(system.startsWith("You are Claude Code, Anthropic's official CLI for Claude."))
+        val userId = request.getJSONObject("metadata").getString("user_id")
+        assertEquals("claude-session", JSONObject(userId).getString("session_id"))
+        assertTrue(JSONObject(userId).getString("device_id").isNotBlank())
+    }
+
     @Test
     fun newAdaptiveModelsHaveRoomForThinkingAndExplicitMaxTokensWins() {
         val body = event("message_stop", JSONObject())

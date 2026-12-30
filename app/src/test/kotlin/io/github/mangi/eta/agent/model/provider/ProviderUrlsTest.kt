@@ -85,6 +85,17 @@ class ProviderUrlsTest {
     }
 
     @Test
+    fun claudeCodeMessagesAddsBetaQueryFlag() {
+        assertEquals(
+            "https://api.anthropic.com/v1/messages?beta=true",
+            ProviderUrls.anthropicMessagesUrl(
+                "https://api.anthropic.com/v1",
+                claudeCodeProfile = true,
+            ),
+        )
+    }
+
+    @Test
     fun previewsInferenceUrlForEachProtocolAndRejectsInvalidBaseUrl() {
         assertNull(ProviderUrls.previewInferenceUrl(ApiProtocol.OPENAI_RESPONSES, ""))
         assertNull(ProviderUrls.previewInferenceUrl(ApiProtocol.OPENAI_RESPONSES, "not-a-url"))

@@ -15,6 +15,8 @@ import io.github.mangi.eta.agent.model.provider.ProtocolCompat
 import io.github.mangi.eta.agent.model.provider.ProviderReasoning
 import io.github.mangi.eta.agent.model.provider.ProviderRequestPurpose
 import io.github.mangi.eta.agent.model.provider.RequestBodyMerge
+import io.github.mangi.eta.config.Prefs
+import io.github.mangi.eta.data.model.ProviderClientPreset
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -27,8 +29,11 @@ internal object AnthropicMessagesRequest {
         tools: List<AgentToolDefinition> = emptyList(),
         purpose: ProviderRequestPurpose = ProviderRequestPurpose.CHAT,
         toolResultImages: Map<String, List<AgentModelClient.ModelImage>> = emptyMap(),
+        sessionId: String = "",
     ): JSONObject {
         val compat = ProtocolCompat.anthropic(config)
+        val clientPreset = ProviderClientPreset.fromHeaders(config.customHeaders)
+        val claudeCodeProfile = clientPreset == ProviderClientPreset.CLAUDE_CODE_MESSAGES
         val targetOrigin = ProtocolCompat.replayOrigin(EndpointKind.ANTHROPIC_MESSAGES, config)
         val normalized = AgentMessageTransforms.prepareForProvider(
             messages = messages,
@@ -121,6 +126,9 @@ internal object AnthropicMessagesRequest {
             }
         }
 
+        if (claudeCodeProfile && systemParts.none { it.contains("You are Claude Code", ignoreCase = true) }) {
+            systemParts.add(0, "You are Claude Code, Anthropic's official CLI for Claude.")
+        }
         val anthropicMessages = serializeTurns(turns, markCacheBreakpoint = useCacheBreakpoints)
 
         // Anthropic 修改 tool_choice 会使整个 messages 缓存失效；压缩主路径保持与对话一致的 tool_choice，
@@ -146,6 +154,17 @@ internal object AnthropicMessagesRequest {
                     request.put("tools", convertedTools)
                 }
                 RequestBodyMerge.mergeCustomBody(request, customBody)
+                if (claudeCodeProfile) {
+                    val metadata = request.optJSONObject("metadata") ?: JSONObject()
+                    if (!metadata.has("user_id")) {
+                        val userId = JSONObject()
+                            .put("device_id", Prefs.clientInstallationId())
+                            .put("session_id", sessionId.ifBlank { "session-${Prefs.clientInstallationId()}" })
+                            .toString()
+                        metadata.put("user_id", userId)
+                    }
+                    request.put("metadata", metadata)
+                }
                 val explicitMaxTokens = request.opt("max_tokens")
                     .takeIf { customBody.any { body -> body.key == "max_tokens" } }
                 ProviderReasoning.applyAnthropicRequest(request, config)

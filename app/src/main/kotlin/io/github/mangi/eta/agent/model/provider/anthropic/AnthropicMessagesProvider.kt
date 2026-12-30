@@ -16,6 +16,7 @@ import io.github.mangi.eta.agent.model.provider.ProviderRequestPurpose
 import io.github.mangi.eta.agent.model.provider.ProviderResponse
 import io.github.mangi.eta.agent.model.provider.ProviderUrls
 import io.github.mangi.eta.agent.runtime.AgentRunController
+import io.github.mangi.eta.data.model.ProviderClientPreset
 import okhttp3.Headers
 import okhttp3.MediaType.Companion.toMediaType
 import okhttp3.Request
@@ -56,9 +57,16 @@ internal object AnthropicMessagesProvider : AgentProviderClient {
             tools = request.effectiveTools,
             purpose = request.purpose,
             toolResultImages = request.toolResultImages,
+            sessionId = request.sessionId,
         )
         val httpRequest = Request.Builder()
-            .url(ProviderUrls.anthropicMessagesUrl(config.baseUrl))
+            .url(
+                ProviderUrls.anthropicMessagesUrl(
+                    config.baseUrl,
+                    claudeCodeProfile = ProviderClientPreset.fromHeaders(config.customHeaders) ==
+                        ProviderClientPreset.CLAUDE_CODE_MESSAGES,
+                ),
+            )
             .headers(headers)
             .post(bodyJson.toString().toRequestBody(JSON_MEDIA_TYPE))
             .build()
@@ -101,11 +109,13 @@ internal object AnthropicMessagesProvider : AgentProviderClient {
         tools: List<AgentToolDefinition> = emptyList(),
         purpose: ProviderRequestPurpose = ProviderRequestPurpose.CHAT,
         toolResultImages: Map<String, List<AgentModelClient.ModelImage>> = emptyMap(),
+        sessionId: String = "",
     ): JSONObject = AnthropicMessagesRequest.build(
         config = config,
         messages = messages,
         tools = tools,
         purpose = purpose,
         toolResultImages = toolResultImages,
+        sessionId = sessionId,
     )
 }

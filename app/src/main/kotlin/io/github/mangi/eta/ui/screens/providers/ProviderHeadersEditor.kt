@@ -68,11 +68,8 @@ internal fun ProviderHeadersSection(
         val detectedPreset = remember(headers) {
             ProviderClientPreset.fromHeaders(headers.map { it.header })
         }
-        // 只隐藏当前身份真正接管的请求头；其它自定义请求头（例如手工添加的 Referer）仍要可见。
-        val managedNames = remember(detectedPreset) {
-            setOf("user-agent", "openai-beta", "originator") +
-                detectedPreset.headers.map { it.name.trim().lowercase() }
-        }
+        // 客户端配置接管的静态与会话请求头统一收起，避免用户重复填写、互相覆盖。
+        val managedNames = remember(detectedPreset) { ProviderClientPreset.managedHeaderNames }
         val managedHeaders = headers.filter { it.header.name.trim().lowercase() in managedNames }
         val visibleHeaders = headers.filterNot { it.header.name.trim().lowercase() in managedNames }
         fun updateHeaders(updated: List<ProviderHeaderDraft>) {
