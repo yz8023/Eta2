@@ -65,4 +65,10 @@ Eta2 采用与自身数据路径相符的部分：集中处理日志、Logcat �
 - 已新增 Android 构建安装脚本、脱敏和 Root 探测的单元测试。
 - GitHub Actions 预检 [52640078233](https://github.com/yz8023/Eta2/actions/runs/52640078233) 已通过 Lint、全量单测、Debug/Release APK 构建、APK 签名校验和 Release ZIP 打包。该次是未打 tag 的分支预检，未创建正式 Release。
 - 正式 Release Action [52644531263](https://github.com/yz8023/Eta2/actions/runs/52644531263) 已通过全部 Job 并发布 [`v4.1.32-eta2`](https://github.com/yz8023/Eta2/releases/tag/v4.1.32-eta2)。APK 为 13,156,168 bytes，SHA-256 `771e9cc988d50003287317f350988596d49a7366c3945de7197c0cf4495bc0cb`；ZIP 为 12,476,402 bytes，SHA-256 `dd12f2873f167cdf2674acdcfc0c1f1d2d5d09804779094ea9e8ef15a0eaa2ca`。
-- 已从 Release 下载 APK 与 ZIP 到 `dist/v4.1.32-eta2/`：APK package/version 为 `io.github.mangi.eta2` / `4.1.32-eta2`、versionCode `2026123001`；`apksigner verify` 通过，签名证书与上一版相同。ZIP 完整性通过，内含 APK SHA-256 与独立 APK 一致。之前本地 Gradle 运行停留在 Kotlin DSL 冷启动阶段；最终以两次 GitHub Actions 预检和正式 Action 的成功结果为准。
+- 已从 Release 下载 APK 与 ZIP 到 `dist/v4.1.32-eta2/`：APK package/version 为 `io.github.mangi.eta2` / `4.1.32-eta2`、versionCode `2026123001`；`apksigner verify` 通过，签名证书与上一版相同。ZIP 完整性通过，内含 APK SHA-256 与独立 APK 一致。之前本地 Gradle 运行停留在 Kotlin DSL 冷启动阶段；最终以通过的 GitHub Actions 分支预检和正式 Release Action 为准。
+
+## 检讨与防回退
+
+- 反复出现的核心问题是只改单个 UI 或提示词，没有把“入口 → 状态 → Runtime/工具 → 返回 UI → 构建/发布”整条链路当作一个验收对象。应用列表强制刷新、执行按钮锚点残留、Root 探测把命令故障当成拒绝，分别来自缓存策略、界面改动后的旧引用和错误分类没有贯通。
+- 本次第一次预检又抓到了缺失 Compose 导入、Android 字符串转义和过时测试断言；第二次全量测试抓到快速滚回时历史释放抢先完成。它们都在正式标签前修复并再次通过 Action，说明若把代码一推就当成功，仍会把未完成版本交给用户。
+- 防线已写进仓库 `AGENTS.md` 与 `ETA2_REGRESSION_LEDGER.md`：保留用户改动、按完整路径定位症状、优先对照上游、更新回归清单；正式交付必须核验 Actions、版本/tag、签名、APK/ZIP 与校验和。授权、应用列表缓存、Root 状态、Linux 环境和弹层约束都作为后续修改必须遵守的行为契约。
