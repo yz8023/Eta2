@@ -157,7 +157,9 @@ exist.
   passed `:app:lintDebug`, `:app:testDebugUnitTest`, Debug/Release assembly,
   APK verification, and release ZIP packaging on commit
   `4f984b85ed155b1718c8546a66234b4acd1d63df`. It was a branch preflight, so no
-  GitHub Release was created by that run.
+  GitHub Release was created by that run. The final release date crossed UTC
+  midnight; the release commit uses the next daily version-code sequence,
+  `2026123001`, and receives a fresh tag-triggered Action.
 - The earlier preflight attempts found and corrected invalid English Android
   string escaping, a missing Compose `Box` import, one stale Apktool wrapper
   assertion, and a quick-scroll history release race. The formal tag remains
