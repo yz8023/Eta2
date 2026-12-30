@@ -148,8 +148,8 @@ exist.
   document adopted items, existing matches, and deferred candidates.
 - [x] Preflight GitHub Actions Lint/unit tests, signed APK build, APK check, and
   release ZIP packaging passed on the untagged `eta2` branch.
-- [ ] Formal tag-triggered Action, tag/version check, and published APK/ZIP
-  verification.
+- [x] Formal tag-triggered Action, tag/version check, and published APK/ZIP
+  verification passed.
 
 ### v4.1.32 preflight evidence
 
@@ -162,8 +162,29 @@ exist.
   `2026123001`, and receives a fresh tag-triggered Action.
 - The earlier preflight attempts found and corrected invalid English Android
   string escaping, a missing Compose `Box` import, one stale Apktool wrapper
-  assertion, and a quick-scroll history release race. The formal tag remains
-  the final publication gate.
+  assertion, and a quick-scroll history release race. The final tag-triggered
+  Action below passed all checks and published the release.
+
+### v4.1.32 formal Release evidence
+
+- Tag `v4.1.32-eta2` resolves to commit
+  `91cfa766aae3ac832e0be3b775d8c28894d0c1e2`; `versionCode=2026123001` and
+  `versionName=4.1.32-eta2`.
+- GitHub Actions run
+  [52644531263](https://github.com/yz8023/Eta2/actions/runs/52644531263)
+  passed Lint, the full unit-test task, Debug/Release assembly, APK signature
+  verification, version/tag validation, and Release publication.
+- Published Release:
+  https://github.com/yz8023/Eta2/releases/tag/v4.1.32-eta2
+- Assets: `Eta2-v4.1.32-eta2.apk` (13,156,168 bytes) and
+  `Eta2-v4.1.32-eta2-release.zip` (12,476,402 bytes).
+- APK SHA-256:
+  `771e9cc988d50003287317f350988596d49a7366c3945de7197c0cf4495bc0cb`
+- ZIP SHA-256:
+  `dd12f2873f167cdf2674acdcfc0c1f1d2d5d09804779094ea9e8ef15a0eaa2ca`
+- `apksigner verify` passed; certificate SHA-256 matches the existing Eta2
+  release certificate (`70e649e1cc172046822e5f0317562cc058bbe78ef42a60d59e8636c8be3f5094`).
+  ZIP integrity passed and its embedded APK checksum matches the standalone APK.
 
 ## v4.1.18-eta2 remediation checklist
 
