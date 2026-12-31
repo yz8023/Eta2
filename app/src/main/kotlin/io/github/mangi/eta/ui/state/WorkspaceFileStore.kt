@@ -236,28 +236,52 @@ internal class WorkspaceFileStore(
         val source = resolve(backend, path, resolveRoot(backend))
         val stat = backend.stat(source)
         check(stat.kind == FileToolKind.FILE) { "WORKSPACE_NOT_FILE" }
-        val output = appContext.contentResolver.openOutputStream(destination, "wt")
+        require(stat.sizeBytes >= 0L) { "WORKSPACE_INVALID_SIZE" }
+        val output = appContext.contentResolver.openOutputStream(destination, "w")
             ?: throw java.io.IOException("EXPORT_UNAVAILABLE")
-        output.use {
-            val file = File(source)
-            if (file.canRead()) {
-                file.inputStream().use { input ->
-                    val buffer = ByteArray(64 * 1024)
-                    while (true) {
+        var completed = false
+        try {
+            var copiedBytes = 0L
+            output.use { destinationStream ->
+                val file = File(source)
+                if (file.isFile && file.canRead()) {
+                    file.inputStream().buffered().use { input ->
+                        val buffer = ByteArray(64 * 1024)
+                        while (true) {
+                            ensureActive()
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            check(count.toLong() <= stat.sizeBytes - copiedBytes) {
+                                "WORKSPACE_FILE_CHANGED"
+                            }
+                            destinationStream.write(buffer, 0, count)
+                            copiedBytes += count
+                        }
+                    }
+                } else {
+                    while (copiedBytes < stat.sizeBytes) {
                         ensureActive()
-                        val count = input.read(buffer)
-                        if (count < 0) break
-                        output.write(buffer, 0, count)
+                        val requested = minOf(16 * 1024L, stat.sizeBytes - copiedBytes).toInt()
+                        val bytes = backend.readBytes(source, copiedBytes, requested)
+                        check(bytes.isNotEmpty() && bytes.size <= requested) {
+                            "WORKSPACE_FILE_CHANGED"
+                        }
+                        destinationStream.write(bytes)
+                        copiedBytes += bytes.size
                     }
                 }
-            } else {
-                var offset = 0L
-                while (offset < stat.sizeBytes) {
-                    ensureActive()
-                    val bytes = backend.readBytes(source, offset, 16 * 1024)
-                    check(bytes.isNotEmpty()) { "WORKSPACE_FILE_CHANGED" }
-                    output.write(bytes)
-                    offset += bytes.size
+            }
+            check(copiedBytes == stat.sizeBytes) { "WORKSPACE_FILE_CHANGED" }
+            check(backend.stat(source).revision == stat.revision) { "WORKSPACE_FILE_CHANGED" }
+            completed = true
+        } finally {
+            if (!completed) {
+                runCatching {
+                    if (destination.scheme == "file") {
+                        destination.path?.let(::File)?.delete()
+                    } else {
+                        appContext.contentResolver.delete(destination, null, null)
+                    }
                 }
             }
         }
@@ -289,8 +313,8 @@ internal class WorkspaceFileStore(
     }
 
     /**
-     * Return the original app-readable file when possible. Root-created files may be unreadable
-     * to Eta's UID; materialize only those into a cache copy for FileProvider.
+     * Return the original only when both Eta can read it and the configured FileProvider paths
+     * include it. Root-created and imported-app files are staged into the shared cache directory.
      */
     suspend fun fileForExternalOpen(path: String): File = withContext(Dispatchers.IO) {
         val backend = backendFor(root)
@@ -298,7 +322,13 @@ internal class WorkspaceFileStore(
         val stat = backend.stat(source)
         check(stat.kind == FileToolKind.FILE) { "WORKSPACE_NOT_FILE" }
         val sourceFile = File(source)
-        if (sourceFile.isFile && sourceFile.canRead()) return@withContext sourceFile
+        if (
+            sourceFile.isFile &&
+            sourceFile.canRead() &&
+            isInsideDeclaredFileProviderPath(sourceFile)
+        ) {
+            return@withContext sourceFile
+        }
 
         val cacheDirectory = File(appContext.cacheDir, EXTERNAL_OPEN_CACHE_DIRECTORY)
         if (!cacheDirectory.mkdirs() && !cacheDirectory.isDirectory) {
@@ -379,6 +409,20 @@ internal class WorkspaceFileStore(
         val expiry = System.currentTimeMillis() - EXTERNAL_OPEN_CACHE_TTL_MS
         directory.listFiles().orEmpty().forEach { file ->
             if (file.isFile && file.lastModified() < expiry) file.delete()
+        }
+    }
+
+    private fun isInsideDeclaredFileProviderPath(file: File): Boolean {
+        val candidate = runCatching { file.canonicalFile.toPath() }.getOrNull() ?: return false
+        val declaredRoots = listOf(
+            File(appContext.filesDir, "generated_images"),
+            File(appContext.filesDir, "terminal-user/workspace"),
+            File(appContext.filesDir, "terminal/workspace"),
+            File(appContext.cacheDir, "shared_images"),
+            File(appContext.cacheDir, EXTERNAL_OPEN_CACHE_DIRECTORY),
+        )
+        return declaredRoots.any { root ->
+            runCatching { candidate.startsWith(root.canonicalFile.toPath()) }.getOrDefault(false)
         }
     }
 

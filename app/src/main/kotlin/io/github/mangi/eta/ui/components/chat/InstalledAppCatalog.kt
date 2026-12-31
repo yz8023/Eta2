@@ -9,6 +9,7 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.drawable.Drawable
+import android.os.Build
 import android.os.SystemClock
 import android.util.AtomicFile
 import android.util.LruCache
@@ -139,7 +140,7 @@ internal object InstalledAppCatalog {
         val cachedLabels = readLabelCache(context)
         val infos = HashMap<String, ApplicationInfo>()
         val entries = withContext(Dispatchers.IO) {
-            packages.getInstalledApplications(0).mapNotNull { info ->
+            queryVisibleApplications(packages).mapNotNull { info ->
                 val packageName = info.packageName ?: return@mapNotNull null
                 val sourceDir = sequenceOf(info.sourceDir, info.publicSourceDir)
                     .firstOrNull { !it.isNullOrBlank() }
@@ -184,6 +185,41 @@ internal object InstalledAppCatalog {
         }
         publish(entries.toList())
         writeLabelCache(context, nextCache)
+    }
+
+    private fun queryVisibleApplications(packages: PackageManager): List<ApplicationInfo> {
+        var installedFailure: Exception? = null
+        val installed = try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                packages.getInstalledApplications(PackageManager.ApplicationInfoFlags.of(0))
+            } else {
+                @Suppress("DEPRECATION")
+                packages.getInstalledApplications(0)
+            }
+        } catch (failure: Exception) {
+            installedFailure = failure
+            emptyList()
+        }
+
+        var launcherFailure: Exception? = null
+        val launchable = try {
+            val intent = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                packages.queryIntentActivities(intent, PackageManager.ResolveInfoFlags.of(0))
+            } else {
+                @Suppress("DEPRECATION")
+                packages.queryIntentActivities(intent, 0)
+            }.mapNotNull { it.activityInfo?.applicationInfo }
+        } catch (failure: Exception) {
+            launcherFailure = failure
+            emptyList()
+        }
+
+        val merged = mergeVisibleApplications(installed, launchable)
+        if (merged.isEmpty()) {
+            (installedFailure ?: launcherFailure)?.let { throw it }
+        }
+        return merged
     }
 
     private fun searchText(label: String, packageName: String): String =
@@ -255,3 +291,26 @@ internal object InstalledAppCatalog {
 
     private const val CACHE_TTL_MS = 2 * 60 * 1000L
 }
+
+internal fun mergeVisibleApplications(
+    installed: List<ApplicationInfo>,
+    launchable: List<ApplicationInfo>,
+): List<ApplicationInfo> {
+    val byPackage = linkedMapOf<String, ApplicationInfo>()
+    (installed + launchable).forEach { info ->
+        info.packageName
+            ?.takeIf(String::isNotBlank)
+            ?.let { packageName -> byPackage.putIfAbsent(packageName, info) }
+    }
+    return byPackage.values.toList()
+}
+
+internal fun appPickerMaxListHeightDp(screenHeightDp: Int): Int =
+    (screenHeightDp - APP_PICKER_FIXED_CONTENT_HEIGHT_DP).coerceIn(
+        APP_PICKER_MIN_LIST_HEIGHT_DP,
+        APP_PICKER_MAX_LIST_HEIGHT_DP,
+    )
+
+private const val APP_PICKER_FIXED_CONTENT_HEIGHT_DP = 300
+private const val APP_PICKER_MIN_LIST_HEIGHT_DP = 120
+private const val APP_PICKER_MAX_LIST_HEIGHT_DP = 560

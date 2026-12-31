@@ -2,6 +2,7 @@ package io.github.mangi.eta.ui.state
 
 import android.app.Application
 import android.net.Uri
+import androidx.core.content.FileProvider
 import io.github.mangi.eta.agent.terminal.files.FileToolBackend
 import io.github.mangi.eta.agent.terminal.files.FileToolStat
 import io.github.mangi.eta.agent.terminal.files.FileToolKind
@@ -41,6 +42,55 @@ class WorkspaceFileStoreTest {
         store.exportFile("root.bin", Uri.fromFile(destination))
         assertArrayEquals(bytes, destination.readBytes())
         assertTrue(reads > 1)
+    }
+
+    @Test
+    fun readableExternalWorkspaceFileIsStagedInsideAFileProviderSharedRoot() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        val externalRoot = File(context.cacheDir, "unshared-workspace-${System.nanoTime()}")
+            .apply { mkdirs() }
+        val source = File(externalRoot, "result.txt").apply { writeText("from another workspace") }
+        val store = WorkspaceFileStore(
+            context,
+            rootPath = externalRoot.absolutePath,
+            createRootIfMissing = false,
+        )
+
+        try {
+            val opened = store.fileForExternalOpen(source.name)
+            val sharedRoot = File(context.cacheDir, "workspace_open").canonicalFile
+            assertTrue(opened.canonicalFile.toPath().startsWith(sharedRoot.toPath()))
+            assertEquals(source.readText(), opened.readText())
+            val uri = FileProvider.getUriForFile(context, "${context.packageName}.fileprovider", opened)
+            assertEquals("content", uri.scheme)
+        } finally {
+            externalRoot.deleteRecursively()
+        }
+    }
+
+    @Test
+    fun exportFailsInsteadOfReportingSuccessWhenRootBackendReturnsPartialFile() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        val bytes = ByteArray(40_000) { 7 }
+        val store = WorkspaceFileStore(context) { root ->
+            object : FileToolBackend by LocalFileToolBackend(root) {
+                override val identity = "root"
+                override fun stat(path: String) =
+                    FileToolStat(path, "partial.bin", FileToolKind.FILE, bytes.size.toLong(), "revision")
+
+                override fun readBytes(path: String, offset: Long, limit: Int): ByteArray =
+                    if (offset == 0L) bytes.copyOfRange(0, minOf(8_000, limit)) else byteArrayOf()
+            }
+        }
+        val destination = File(context.cacheDir, "partial-export-${System.nanoTime()}.bin")
+
+        try {
+            store.exportFile("partial.bin", Uri.fromFile(destination))
+            throw AssertionError("A short backend read must fail the export.")
+        } catch (failure: IllegalStateException) {
+            assertEquals("WORKSPACE_FILE_CHANGED", failure.message)
+            assertTrue(!destination.exists())
+        }
     }
 
     @Test

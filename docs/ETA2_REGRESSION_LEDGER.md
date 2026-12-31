@@ -126,6 +126,40 @@ exist.
   short pending page-release window; the subsequent read must preserve the
   previous page set and continue loading from its original start index.
 
+## v4.1.34 workspace, app picker, and optimization preset invariants
+
+- FileProvider may share a file only when its canonical path is under a declared
+  provider root. An app-readable file outside those roots must be staged in
+  `cache/workspace_open` before opening another app; never assume “readable”
+  means “shareable”.
+- SAF export must copy exactly the size reported by the backend and verify the
+  source revision after copying. A short read, oversized chunk, or changed source
+  fails the operation and removes the incomplete destination instead of showing
+  success.
+- App discovery merges installed packages with visible `MAIN`/`LAUNCHER`
+  activities by package name when package visibility is limited. The picker has no
+  arbitrary result cap, adapts the scroll viewport to the screen, and hides system
+  packages only when the user selects that filter.
+- Engineering optimization presets only insert text into the current draft. They
+  never auto-send, start an unbounded model loop, promise a speed multiplier
+  without measurements, or remove code solely to meet a percentage.
+- DSH Go, DSDiveX, skyphone, and `365b.py` findings are recorded in
+  `docs/REFERENCE_PROJECTS_REVIEW_2026-12-31.md`. Eta's virtual-display path is
+  distinct from a live Skydive WebRTC transport; do not claim the latter exists
+  until the transport and real-device flow are implemented and verified.
+- Existing retry/recovery behavior is bounded: eligible model transport failures
+  retry at most eight times with delay capped at 30 seconds; still-active runtime
+  runs can be reattached after the UI returns. Interrupted tool calls are never
+  replayed automatically because their external side effects may already have
+  occurred.
+
+### v4.1.34 release checklist
+
+- [ ] GitHub Actions `lintDebug` and full `testDebugUnitTest` pass.
+- [ ] GitHub Actions builds and signs Debug/Release APKs, validates the Release
+  APK, and publishes both APK and release ZIP for `v4.1.34-eta2`.
+- [ ] Verify the published release assets and their SHA-256 values before handoff.
+
 ## v4.1.33 client request compatibility
 
 - Reviewed the supplied Agora2Responses APK as a ZIP/APK without launching it;

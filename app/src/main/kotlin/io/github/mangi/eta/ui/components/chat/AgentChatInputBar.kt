@@ -624,6 +624,13 @@ internal fun AgentChatInputBar(
                             onModeChange = onCollaborationModeChange,
                             onEditGoal = { showGoalEditor = true },
                             onCompleteGoal = onGoalComplete,
+                            onAddOptimizationPrompt = { prompt ->
+                                val currentDraft = textFieldState.text.toString().trimEnd()
+                                textFieldState.setTextAndPlaceCursorAtEnd(
+                                    if (currentDraft.isEmpty()) prompt else "$currentDraft\n\n$prompt",
+                                )
+                                moduleDraftFocusVersion += 1
+                            },
                         )
                     }
                     Spacer(modifier = Modifier.weight(1f))

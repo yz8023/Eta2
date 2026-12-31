@@ -551,6 +551,12 @@ private fun workspaceFailureText(
             resources.getString(R.string.capability_workspace_area_missing)
         "WORKSPACE_PATH_OUTSIDE_ROOT", "WORKSPACE_ROOT_INVALID" ->
             resources.getString(R.string.capability_workspace_invalid_area)
+        "WORKSPACE_FILE_CHANGED" ->
+            resources.getString(R.string.capability_workspace_file_changed)
+        "WORKSPACE_OPEN_CACHE_UNAVAILABLE", "WORKSPACE_OPEN_CACHE_FULL" ->
+            resources.getString(R.string.capability_workspace_open_cache_failed)
+        "EXPORT_UNAVAILABLE", "WORKSPACE_INVALID_SIZE" ->
+            resources.getString(R.string.capability_workspace_failed)
         else -> if (failure is NoSuchFileException || failure is FileNotFoundException) {
             resources.getString(R.string.capability_workspace_area_missing)
         } else {

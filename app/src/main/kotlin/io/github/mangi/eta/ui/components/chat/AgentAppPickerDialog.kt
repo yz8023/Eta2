@@ -35,6 +35,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.contentDescription
@@ -112,6 +113,7 @@ private fun AppPickerBody(
     onGenerateModule: ((AgentFileReference) -> Unit)?,
 ) {
     val context = LocalContext.current
+    val screenHeightDp = LocalConfiguration.current.screenHeightDp
     val apps by InstalledAppCatalog.apps.collectAsStateWithLifecycle()
     val isRefreshing by InstalledAppCatalog.isLoading.collectAsStateWithLifecycle()
     val hasLoaded by InstalledAppCatalog.isLoaded.collectAsStateWithLifecycle()
@@ -235,7 +237,7 @@ private fun AppPickerBody(
             LazyColumn(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .heightIn(max = 420.dp)
+                    .heightIn(max = appPickerMaxListHeightDp(screenHeightDp).dp)
                     .padding(top = 4.dp),
             ) {
                 if (filtered.isEmpty()) {
@@ -266,7 +268,7 @@ private fun AppPickerBody(
     }
 }
 
-private fun filterApps(
+internal fun filterApps(
     apps: List<InstalledAppInfo>,
     query: String,
     hideSystem: Boolean,

@@ -73,6 +73,7 @@ internal fun AgentCollaborationModeChip(
     onModeChange: (AgentCollaborationMode) -> Unit,
     onEditGoal: () -> Unit,
     onCompleteGoal: () -> Unit,
+    onAddOptimizationPrompt: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var showPopup by remember { mutableStateOf(false) }
@@ -220,6 +221,48 @@ internal fun AgentCollaborationModeChip(
                     onModeChange(AgentCollaborationMode.GOAL)
                 },
             )
+            Text(
+                text = stringResource(R.string.chat_optimization_presets_title),
+                style = MiuixTheme.textStyles.footnote2,
+                color = colors.onSurfaceVariantSummary,
+                modifier = Modifier.padding(start = 14.dp, top = 8.dp, bottom = 2.dp),
+            )
+            OptimizationPresetMenuItem(
+                titleResource = R.string.chat_optimization_speed_title,
+                summaryResource = R.string.chat_optimization_speed_summary,
+                promptResource = R.string.chat_optimization_speed_prompt,
+                onSelect = { prompt ->
+                    showPopup = false
+                    onAddOptimizationPrompt(prompt)
+                },
+            )
+            OptimizationPresetMenuItem(
+                titleResource = R.string.chat_optimization_code_size_title,
+                summaryResource = R.string.chat_optimization_code_size_summary,
+                promptResource = R.string.chat_optimization_code_size_prompt,
+                onSelect = { prompt ->
+                    showPopup = false
+                    onAddOptimizationPrompt(prompt)
+                },
+            )
+            OptimizationPresetMenuItem(
+                titleResource = R.string.chat_optimization_property_tests_title,
+                summaryResource = R.string.chat_optimization_property_tests_summary,
+                promptResource = R.string.chat_optimization_property_tests_prompt,
+                onSelect = { prompt ->
+                    showPopup = false
+                    onAddOptimizationPrompt(prompt)
+                },
+            )
+            OptimizationPresetMenuItem(
+                titleResource = R.string.chat_optimization_invariants_title,
+                summaryResource = R.string.chat_optimization_invariants_summary,
+                promptResource = R.string.chat_optimization_invariants_prompt,
+                onSelect = { prompt ->
+                    showPopup = false
+                    onAddOptimizationPrompt(prompt)
+                },
+            )
             if (
                 mode == AgentCollaborationMode.GOAL ||
                 (goalObjective.isNotBlank() && goalStatus != AgentGoalStatus.COMPLETED)
@@ -245,6 +288,24 @@ internal fun AgentCollaborationModeChip(
             }
         }
     }
+}
+
+@Composable
+private fun OptimizationPresetMenuItem(
+    titleResource: Int,
+    summaryResource: Int,
+    promptResource: Int,
+    onSelect: (String) -> Unit,
+) {
+    val title = stringResource(titleResource)
+    val summary = stringResource(summaryResource)
+    val prompt = stringResource(promptResource)
+    CollaborationModeMenuItem(
+        text = title,
+        summary = summary,
+        selected = false,
+        onClick = { onSelect(prompt) },
+    )
 }
 
 @Composable

@@ -79,6 +79,8 @@
     <string name="capability_workspace_open_chooser">選擇用來開啟檔案的 App</string>
     <string name="capability_workspace_open_with_other_app">用其他 App 開啟</string>
     <string name="capability_workspace_open_no_handler">系統找不到可開啟此檔案的 App，可先匯出再選擇應用程式。</string>
+    <string name="capability_workspace_file_changed">複製期間檔案發生變更，請重試此操作。</string>
+    <string name="capability_workspace_open_cache_failed">Eta 無法為分享準備此檔案，請檢查剩餘空間後重試。</string>
     <string name="capability_workspace_import">匯入檔案</string>
     <string name="capability_workspace_public">公共目錄存取</string>
     <string name="capability_workspace_public_summary">在系統設定中允許存取所有檔案後，可使用共用儲存空間中的目錄</string>
