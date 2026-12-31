@@ -481,7 +481,7 @@ class AgentContextCompactionTest {
         val history = (1..4).flatMap { turn ->
             listOf(
                 AgentModelClient.ConversationMessage("user", "历史任务 $turn"),
-                AgentModelClient.ConversationMessage("assistant", "历史响应 $turn ".repeat(1500)),
+                AgentModelClient.ConversationMessage("assistant", "历史响应 $turn ".repeat(400)),
             )
         }
         val events = mutableListOf<AgentEvent>()
@@ -509,7 +509,7 @@ class AgentContextCompactionTest {
                 )
                 response("已归档此前历史与工具结果。\n关键实体与线索：get_current_context")
             } else if (round++ == 0) {
-                emit(ProviderEvent.Usage(AgentTokenUsage(inputTokens = 45_000, cachedTokens = 40_000)))
+                emit(ProviderEvent.Usage(AgentTokenUsage(inputTokens = 100_000, cachedTokens = 40_000)))
                 ProviderResponse(
                     AgentMessage.assistant(
                         toolCalls = listOf(AgentModelClient.ToolCall("call-1", "get_current_context", "{}")),
@@ -523,7 +523,11 @@ class AgentContextCompactionTest {
             }
         }
         val result = AgentModelClient.complete(
-            config = config.copy(contextWindow = 50_000),
+            config = config.copy(
+                contextWindow = 128_000,
+                browserTools = false,
+                deviceDirectTools = false,
+            ),
             prompt = "当前问题",
             toolExecutor = AgentModelClient.ToolExecutor {
                 AgentModelClient.ToolResult(

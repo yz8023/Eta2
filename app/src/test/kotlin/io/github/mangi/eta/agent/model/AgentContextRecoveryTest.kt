@@ -33,6 +33,9 @@ class AgentContextRecoveryTest {
         model = "fixture",
         systemPrompt = "固定约束",
         contextWindow = 900_000,
+        browserTools = false,
+        deviceDirectTools = false,
+        subagentTools = false,
     )
 
     @Test
@@ -60,8 +63,8 @@ class AgentContextRecoveryTest {
     }
 
     @Test
-    fun automaticCompactionUsesOnlyActualInputUsageAndConfiguredWindow() {
-        for (input in listOf(null, 300_000, 764_999, 765_000)) {
+    fun automaticCompactionUsesProviderUsageAtTheConfigured75PercentThreshold() {
+        for (input in listOf(null, 300_000, 674_999, 675_000)) {
             var summaries = 0
             val events = mutableListOf<AgentEvent>()
             val result = AgentModelClient.complete(
@@ -81,16 +84,46 @@ class AgentContextRecoveryTest {
                     }
                 },
             )
-            assertEquals(if (input == 765_000) 1 else 0, summaries)
+            assertEquals(if (input == 675_000) 1 else 0, summaries)
             assertEquals("完成", result.content)
             val completed = events.filterIsInstance<AgentEvent.ContextCompaction>().lastOrNull()
-            if (input == 765_000) {
-                assertEquals(765_000, completed!!.tokensBefore)
+            if (input == 675_000) {
+                assertEquals(675_000, completed!!.tokensBefore)
                 assertNull(completed.tokensAfter)
             } else {
                 assertNull(completed)
             }
         }
+    }
+
+    @Test
+    fun missingProviderUsageFallsBackToLocalEstimateAtTheConfiguredThreshold() {
+        val events = mutableListOf<AgentEvent>()
+        val purposes = mutableListOf<ProviderRequestPurpose>()
+        val result = AgentModelClient.complete(
+            config,
+            "继续",
+            AgentModelClient.ToolExecutor { error("不应执行工具") },
+            history = history(longChars = 720_000),
+            onEvent = events::add,
+            provider = provider { request, _ ->
+                purposes += request.purpose
+                if (request.purpose == ProviderRequestPurpose.COMPACTION) {
+                    response("此前历史已压缩。")
+                } else {
+                    response("完成")
+                }
+            },
+        )
+
+        assertEquals("完成", result.content)
+        assertEquals(
+            listOf(ProviderRequestPurpose.COMPACTION, ProviderRequestPurpose.CHAT),
+            purposes,
+        )
+        val completed = events.filterIsInstance<AgentEvent.ContextCompaction>()
+            .single { it.phase == AgentEvent.ContextCompaction.PHASE_COMPLETED }
+        assertTrue(completed.tokensBefore!! in 675_000..900_000)
     }
 
     @Test
@@ -358,9 +391,9 @@ class AgentContextRecoveryTest {
         assertEquals(0, AgentHttpClient.modelClient(ProviderRequestPurpose.CHAT).callTimeoutMillis)
     }
 
-    private fun history() = listOf(
+    private fun history(longChars: Int = 500_000) = listOf(
         AgentModelClient.ConversationMessage("user", "旧任务"),
-        AgentModelClient.ConversationMessage("assistant", "长".repeat(780_000)),
+        AgentModelClient.ConversationMessage("assistant", "长".repeat(longChars)),
     )
 
     private fun messages(): MutableList<AgentMessage> = buildList {

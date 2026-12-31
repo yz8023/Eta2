@@ -25,7 +25,13 @@ class AgentInputTokenEstimatorTest {
             messages = listOf(
                 AgentMessage.user(
                     text = "检查这个界面",
-                    images = listOf(AgentModelClient.ModelImage("image-ref", "image/jpeg", 1)),
+                    images = listOf(
+                        AgentModelClient.ModelImage(
+                            "data:image/jpeg;base64,AA==",
+                            "image/jpeg",
+                            1,
+                        ),
+                    ),
                 ),
             ),
             tools = listOf(

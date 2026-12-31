@@ -459,7 +459,7 @@ class AgentPromptBuilderTest {
 
         assertTrue(ready.contains("主动调用 memory_get"))
         assertTrue(ready.contains("主动调用 memory_write 保存"))
-        assertTrue(ready.contains("重复出现两次以上"))
+        assertTrue(ready.contains("不同请求中重复至少两次"))
         assertTrue(ready.contains("/workspace/output"))
         assertTrue(readOnly.contains("memory_write 工具当前未启用"))
         assertFalse(readOnly.contains("主动调用 memory_write 保存"))

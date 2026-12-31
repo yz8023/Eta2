@@ -91,8 +91,10 @@ class LinuxApkAnalysisInstallerTest {
     fun javaRuntimeUsesSelectedDistributionStablePackage() {
         val alpine = linuxApkJavaInstallCommand(LinuxDistribution.ALPINE)
         val debian = linuxApkJavaInstallCommand(LinuxDistribution.DEBIAN)
-        assertTrue(alpine.contains("/usr/local/bin/eta-apk install openjdk25-jdk"))
-        assertTrue(debian.contains("/usr/local/bin/eta-apt install openjdk-25-jdk-headless"))
+        assertTrue(alpine.contains("'openjdk25-jdk'"))
+        assertTrue(debian.contains("'openjdk-25-jdk-headless'"))
+        assertTrue(alpine.contains("exec '/usr/local/bin/eta-apk' install \$eta_missing"))
+        assertTrue(debian.contains("exec '/usr/local/bin/eta-apt' install \$eta_missing"))
         assertTrue(alpine.contains("eta_previous_java"))
         assertTrue(debian.contains("update-alternatives --set java"))
     }
