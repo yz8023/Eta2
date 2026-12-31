@@ -155,10 +155,30 @@ exist.
 
 ### v4.1.34 release checklist
 
-- [ ] GitHub Actions `lintDebug` and full `testDebugUnitTest` pass.
-- [ ] GitHub Actions builds and signs Debug/Release APKs, validates the Release
+- [x] GitHub Actions `lintDebug` and full `testDebugUnitTest` pass.
+- [x] GitHub Actions builds and signs Debug/Release APKs, validates the Release
   APK, and publishes both APK and release ZIP for `v4.1.34-eta2`.
-- [ ] Verify the published release assets and their SHA-256 values before handoff.
+- [x] Verify the published release assets and their SHA-256 values before handoff.
+
+### v4.1.34 formal Release evidence
+
+- GitHub Actions run [#53024044064](https://github.com/yz8023/Eta2/actions/runs/53024044064)
+  passed all jobs: lint/tests, Debug/Release build, APK signature and package
+  checks, and Release creation.
+- Tag `v4.1.34-eta2` points to source commit
+  `d99b038572eda6db827a0e6e2a41bbfec55dcbcd`; `versionCode=2026123101` and
+  `versionName=4.1.34-eta2`.
+- Release:
+  https://github.com/yz8023/Eta2/releases/tag/v4.1.34-eta2
+- Assets: `Eta2-v4.1.34-eta2.apk` (13,165,200 bytes) and
+  `Eta2-v4.1.34-eta2-release.zip` (12,482,961 bytes).
+- APK SHA-256:
+  `3b66424b0595dfc424df894e4b62d908ada5cda675bfa860ca14f89b12afd50d`.
+- ZIP SHA-256:
+  `a7a987fa50aeedaf513d1a8f31b9f6b1e5256c50c866c852d379c92084511e70`.
+- Local verification confirmed ZIP integrity, embedded APK checksum equality
+  with both `SHA256SUMS.txt` and the downloaded APK, and V2 signing certificate
+  verification.
 
 ## v4.1.33 client request compatibility
 
