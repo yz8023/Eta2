@@ -975,7 +975,7 @@ internal fun LinuxEnvironmentScreen(
 
                     val ndkSupported = selectedDistribution == LinuxDistribution.DEBIAN
                     val ndkSummary = when {
-                        ndkProgress != null -> stringResource(R.string.linux_android_ndk_installing)
+                        androidNdkProgress != null -> stringResource(R.string.linux_android_ndk_installing)
                         !ndkSupported -> stringResource(R.string.linux_android_build_debian_only_summary)
                         androidNdkReady -> stringResource(
                             R.string.linux_android_ndk_ready,

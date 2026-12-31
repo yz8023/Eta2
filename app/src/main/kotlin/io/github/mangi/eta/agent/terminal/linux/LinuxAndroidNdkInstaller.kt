@@ -129,12 +129,12 @@ internal class LinuxAndroidNdkInstaller(
         internal fun installCommand(): String = """
             set -e
             . /etc/profile.d/eta-android.sh
-            ndk_root="\$ANDROID_SDK_ROOT/ndk/$NDK_VERSION"
-            if [ ! -x "\$ndk_root/toolchains/llvm/prebuilt/linux-aarch64/bin/clang" ]; then
+            ndk_root="${'$'}ANDROID_SDK_ROOT/ndk/$NDK_VERSION"
+            if [ ! -x "${'$'}ndk_root/toolchains/llvm/prebuilt/linux-aarch64/bin/clang" ]; then
               /usr/local/bin/android --no-metrics sdk install ${shellQuote("ndk;$NDK_VERSION")}
             fi
-            [ -r "\$ndk_root/source.properties" ] || exit 81
-            [ -x "\$ndk_root/toolchains/llvm/prebuilt/linux-aarch64/bin/clang" ] || exit 82
+            [ -r "${'$'}ndk_root/source.properties" ] || exit 81
+            [ -x "${'$'}ndk_root/toolchains/llvm/prebuilt/linux-aarch64/bin/clang" ] || exit 82
             cat > /$MARKER_NAME <<'ETA_NDK_EOF'
             version=$NDK_VERSION
             ETA_NDK_EOF

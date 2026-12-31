@@ -39,5 +39,7 @@ class LinuxAndroidNdkInstallerTest {
         assertTrue(command.contains("android --no-metrics sdk install"))
         assertTrue(command.contains("toolchains/llvm/prebuilt/linux-aarch64/bin/clang"))
         assertTrue(command.contains("source.properties"))
+        assertTrue(command.contains("ndk_root=\"\$ANDROID_SDK_ROOT/ndk/${LinuxAndroidNdkInstaller.NDK_VERSION}\""))
+        assertTrue(command.contains("[ ! -x \"\$ndk_root/toolchains/llvm/prebuilt/linux-aarch64/bin/clang\" ]"))
     }
 }
