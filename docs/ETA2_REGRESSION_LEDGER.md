@@ -150,6 +150,27 @@ exist.
   Actions before release. No live request was sent to a provider; server-specific
   acceptance remains unverified.
 
+### v4.1.33 formal Release evidence
+
+- Tag `v4.1.33-eta2` resolves to commit
+  `dcd62faa00fe40715becbc26ff2286de69e97254`; `versionCode=2026123002` and
+  `versionName=4.1.33-eta2`.
+- GitHub Actions run
+  [52659557059](https://github.com/yz8023/Eta2/actions/runs/52659557059)
+  completed successfully: Lint, the full unit-test task, Debug/Release APK
+  builds, APK verification, version/tag checks, and formal Release publication.
+- Published Release:
+  https://github.com/yz8023/Eta2/releases/tag/v4.1.33-eta2
+- Assets: `Eta2-v4.1.33-eta2.apk` (13,158,716 bytes) and
+  `Eta2-v4.1.33-eta2-release.zip` (12,480,149 bytes).
+- APK SHA-256:
+  `0779b90f66169e9b2bc9725ad12052522befbb2ffa5ee4d5b8c0a6c46727e5d4`
+- ZIP SHA-256:
+  `6cb053a09d8f5ca4c11f90e40c87b9f75ccfedb87ce802aec8ee50ba524d8fcd`
+- Local download hashes match GitHub's asset digests. ZIP integrity passed and
+  the embedded APK hash matches the standalone APK. The local test attempt had
+  hit the workspace memory limit; the successful Actions run is authoritative.
+
 ## v4.1.32 client remediation checklist
 
 - [x] Preserve the two authorization modes in the plus-menu Chat options and
