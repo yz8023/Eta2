@@ -1,6 +1,7 @@
 package io.github.mangi.eta.agent.terminal.linux
 
 import java.io.File
+import kotlin.io.path.createTempDirectory
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertTrue
 import org.junit.Test
@@ -8,7 +9,7 @@ import org.junit.Test
 class LinuxAndroidNdkInstallerTest {
     @Test
     fun readinessRequiresThePinnedVersionMarkerAndExecutableCompiler() {
-        val rootfs = createTempDir(prefix = "eta-ndk-test")
+        val rootfs = createTempDirectory(prefix = "eta-ndk-test").toFile()
         try {
             assertFalse(linuxAndroidNdkReady(rootfs))
             val ndk = File(rootfs, LinuxAndroidNdkInstaller.NDK_RELATIVE_PATH)
