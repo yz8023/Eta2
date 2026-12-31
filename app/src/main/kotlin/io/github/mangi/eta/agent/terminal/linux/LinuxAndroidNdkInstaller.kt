@@ -110,7 +110,7 @@ internal class LinuxAndroidNdkInstaller(
         }
         LinuxDirectProfileStatus.markReady(appContext, rootfs, PROFILE_ID, PROFILE_REVISION)
         onProgress(AndroidNdkInstallProgress(AndroidNdkInstallStage.COMPLETE))
-        AndroidNdkInstallResult.Installed
+        return AndroidNdkInstallResult.Installed
     }
 
     companion object {
