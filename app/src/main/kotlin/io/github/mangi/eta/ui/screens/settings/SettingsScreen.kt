@@ -79,7 +79,7 @@ private fun SettingsGroupCard(content: @Composable () -> Unit) {
     }
 }
 
-private val autoCompactionRoundOptions = listOf(0, 50, 80, 100, 120, 150, 200)
+private val autoCompactionRoundOptions = listOf(0, 30, 50, 80, 100, 150, 200)
 
 private data class SettingsSystemStatus(
     val accessibilityGranted: Boolean = false,

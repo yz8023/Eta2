@@ -20,6 +20,7 @@ import android.os.Message
 import android.os.Messenger
 import android.os.PowerManager
 import android.os.Process
+import android.net.wifi.WifiManager
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.LifecycleOwner
 import androidx.lifecycle.LifecycleRegistry
@@ -89,6 +90,7 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
     private var displayedRun: RuntimeRunRegistry.Run? = null
     private var screenWakeLock: PowerManager.WakeLock? = null
     private var cpuWakeLock: PowerManager.WakeLock? = null
+    private var wifiWakeLock: WifiManager.WifiLock? = null
     private var localPrefsListener: SharedPreferences.OnSharedPreferenceChangeListener? = null
 
     internal val overlayHost by lazy {
@@ -1187,8 +1189,28 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
             if (wakeLock != null && !wakeLock.isHeld) {
                 runCatching { wakeLock.acquire() }
             }
+            setWifiKeepAlive(true)
         } else {
             cpuWakeLock?.let { wakeLock ->
+                if (wakeLock.isHeld) runCatching { wakeLock.release() }
+            }
+            setWifiKeepAlive(false)
+        }
+    }
+
+    @SuppressLint("WakelockTimeout")
+    private fun setWifiKeepAlive(enabled: Boolean) {
+        if (enabled) {
+            val wakeLock = wifiWakeLock ?: runCatching {
+                getSystemService(WifiManager::class.java)
+                    ?.createWifiLock(WifiManager.WIFI_MODE_FULL, WIFI_WAKE_LOCK_TAG)
+                    ?.apply { setReferenceCounted(false) }
+            }.getOrNull()?.also { wifiWakeLock = it }
+            if (wakeLock != null && !wakeLock.isHeld) {
+                runCatching { wakeLock.acquire() }
+            }
+        } else {
+            wifiWakeLock?.let { wakeLock ->
                 if (wakeLock.isHeld) runCatching { wakeLock.release() }
             }
         }
@@ -1347,6 +1369,7 @@ internal class AgentRuntimeService : Service(), LifecycleOwner, SavedStateRegist
         private const val ACTION_KEEP_ALIVE = "io.github.mangi.eta.agent.runtime.KEEP_ALIVE"
         private const val WAKE_LOCK_TAG = "Eta:AgentRun"
         private const val CPU_WAKE_LOCK_TAG = "Eta2:ScreenOffRunKeepAlive"
+        private const val WIFI_WAKE_LOCK_TAG = "Eta2:ScreenOffRunWifi"
         private const val LEGACY_STOPPED_ERROR = "已停止"
         private const val SYNTHETIC_STOPPED_ERROR = "eta_status:stopped"
         private const val HIDE_DELAY_MS = 2_500L

@@ -329,7 +329,7 @@
   <string name="xposed_module_builder_default_scope">Use evidence from the selected app and request to choose scope. Startup ads and verified ad-SDK init/load paths are handled by default; keep unrelated behavior.</string>
   <string name="xposed_module_builder_test_scope">Build, API 102 metadata, DexKit ABI, and signing checks run automatically. The target UI is marked passed only after LSPosed loads the module for this app and it is exercised.</string>
   <string name="xposed_module_builder_generate">Prepare module task draft</string>
-  <string name="conversation_graph_title">Thinking cloud</string>
+  <string name="conversation_graph_title">Knowledge star map</string>
   <string name="conversation_graph_count">%1$d nodes · analyzed %2$d messages</string>
   <string name="conversation_graph_count_memory">%1$d nodes · long-term memory</string>
   <string name="conversation_graph_scope">This conversation</string>
@@ -341,8 +341,8 @@
   <string name="conversation_graph_empty_draft">Send a message first to create a conversation graph.</string>
   <string name="conversation_graph_sync_failed">Sync failed. Tap “Sync search” to retry.</string>
   <string name="conversation_graph_sync_busy">The conversation is still running. Sync or use nodes after the reply finishes.</string>
-  <string name="conversation_graph_local_summary">Reads saved messages only after Sync search. Links show source references or local keyword inferences; no model request or API tokens.</string>
-  <string name="conversation_graph_memory_summary">Long-term graph built from MEMORY.md headings and explicit links.</string>
+  <string name="conversation_graph_local_summary">Stars follow message order from the center outward. Links stay hidden until you select a point; built locally without a model call.</string>
+  <string name="conversation_graph_memory_summary">Long-term memory stars follow section order. Select a point to inspect its text and section links; no extra model call.</string>
   <string name="conversation_graph_memory_empty">MEMORY.md has no graph topics yet. Add headings or [[topic]] links in Memory.</string>
   <string name="conversation_graph_omitted">%1$d nodes are hidden in this view. Search or filter to find them.</string>
   <string name="conversation_graph_messages_omitted">%1$d older messages are outside the local graph window.</string>

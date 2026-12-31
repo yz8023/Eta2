@@ -25,13 +25,18 @@ internal data class ExternalLinuxEnvironment(
     val backend: LinuxExecutionBackend,
     val rootfsPath: String,
     val sizeBytes: Long? = null,
-)
+) {
+    val directUseSupported: Boolean get() = backend == LinuxExecutionBackend.CHROOT
+}
 
 internal data class LinuxEnvironmentSwitchState(
     val activeImported: Boolean,
+    val activeDirect: Boolean = false,
+    val activeSourcePath: String? = null,
     val activeSourceLabel: String?,
     val importedSizeBytes: Long,
     val canRestoreCurrent: Boolean,
+    val canExitDirect: Boolean = false,
     val canSwitchToImported: Boolean,
     val previousDistribution: LinuxDistribution?,
     val previousBackend: LinuxExecutionBackend?,
@@ -46,6 +51,8 @@ internal object LinuxEnvironmentImporter {
     private const val IMPORT_TIMEOUT_SECONDS = 900L
     private const val SWITCH_PREFS = "linux_environment_switches"
     private const val SIZE_PREFS = "linux_environment_size_cache"
+    private const val MELON_PACKAGE_NAME = "com.acaicode.app"
+    private const val MELON_DEBIAN_ROOTFS = "/data/adb/MelonCode/linux/debian/rootfs"
 
     suspend fun scan(context: Context): List<ExternalLinuxEnvironment> = withContext(Dispatchers.IO) {
         RootAccess.awaitOrRetryIfPreviouslyGranted(context)
@@ -55,7 +62,7 @@ internal object LinuxEnvironmentImporter {
         // - dsh-Go: files/runtime/rootfs
         // - 原版 Eta: files/terminal/<distro>/rootfs 或 files/terminal-user/proot/<distro>/rootfs
         // 通过 /etc 标记识别发行版，避免依赖目录名。
-        val rootfsCandidates = ExternalDataPaths.rootsFor(null).flatMap { root ->
+        val rootfsCandidates = (ExternalDataPaths.rootsFor(null).flatMap { root ->
             listOf(
                 "$root/files/rootfs",
                 "$root/files/rootfs_*",
@@ -64,7 +71,7 @@ internal object LinuxEnvironmentImporter {
                 "$root/files/runtime/rootfs",
                 "$root/files/dsh/rootfs",
             )
-        }.joinToString(" ")
+        } + MELON_DEBIAN_ROOTFS).distinct().joinToString(" ")
         val command = "for d in $rootfsCandidates; do " +
             "[ -d \"\$d\" ] || continue; " +
             "if [ -f \"\$d/etc/alpine-release\" ] || " +
@@ -113,8 +120,13 @@ internal object LinuxEnvironmentImporter {
                 val distributionName = fields.getOrNull(1)?.trim().orEmpty()
                 val rootfsName = path.substringAfterLast('/')
                 val isRootfs = rootfsName == "rootfs" || rootfsName.startsWith("rootfs_")
-                if (!ExternalDataPaths.isExternalDataPath(path) || !isRootfs) return@mapNotNull null
-                val packageName = ExternalDataPaths.packageName(path) ?: return@mapNotNull null
+                val melonEnvironment = isKnownMelonRootfs(path)
+                if ((!ExternalDataPaths.isExternalDataPath(path) && !melonEnvironment) || !isRootfs) {
+                    return@mapNotNull null
+                }
+                val packageName = ExternalDataPaths.packageName(path)
+                    ?: MELON_PACKAGE_NAME.takeIf { melonEnvironment }
+                    ?: return@mapNotNull null
                 if (packageName == ownPackage) return@mapNotNull null
                 val distribution = when (distributionName) {
                     "alpine" -> LinuxDistribution.ALPINE
@@ -125,7 +137,7 @@ internal object LinuxEnvironmentImporter {
                     packageName = packageName,
                     appLabel = appLabel(context, packageName),
                     distribution = distribution,
-                    backend = backendFor(path),
+                    backend = if (melonEnvironment) LinuxExecutionBackend.CHROOT else backendFor(path),
                     rootfsPath = path,
                 )
             }
@@ -205,12 +217,24 @@ internal object LinuxEnvironmentImporter {
         val prefs = context.getSharedPreferences(SWITCH_PREFS, Context.MODE_PRIVATE)
         val key = slotKey(source.distribution, source.backend, "active_imported")
         val previousActiveWasImported = prefs.getBoolean(key, false)
+        val previousActiveWasDirect = prefs.getBoolean(
+            slotKey(source.distribution, source.backend, "active_direct"),
+            false,
+        ) || LinuxEnvironmentPaths.directRootfsTarget(destination.absolutePath) != null
+        if (previousActiveWasDirect) {
+            return@withContext Result.failure(
+                IllegalStateException("switch back from the direct environment before importing another rootfs"),
+            )
+        }
         val script = buildString {
             append("set -eu; ")
             append("ACTIVE='").append(escape(destination.absolutePath)).append("'; ")
             append("TEMP='").append(escape(paths.temporary.absolutePath)).append("'; ")
             append("LOCAL='").append(escape(paths.local.absolutePath)).append("'; ")
             append("IMPORTED='").append(escape(paths.imported.absolutePath)).append("'; ")
+            append("DIRECT_MARKER='")
+                .append(escape(File(environmentDir, LinuxEnvironmentPaths.DIRECT_LINK_MARKER).absolutePath))
+                .append("'; ")
             append("rm -rf \"\$TEMP\"; mkdir -p \"\$TEMP\"; ")
             append("cp -a '").append(escape(source.rootfsPath)).append("/.' \"\$TEMP/\"; ")
             append("touch \"\$TEMP/").append(LinuxEnvironmentPaths.READY_MARKER).append("\"; ")
@@ -219,9 +243,13 @@ internal object LinuxEnvironmentImporter {
             append("restorecon -R \"\$TEMP\" 2>/dev/null || true; ")
             append("if [ -e \"\$ACTIVE\" ]; then ")
             if (previousActiveWasImported) {
-                append("rm -rf \"\$IMPORTED\"; mv \"\$ACTIVE\" \"\$IMPORTED\"; ")
+                append("[ ! -e \"\$IMPORTED\" ] && [ ! -L \"\$IMPORTED\" ] || ")
+                append("{ echo IMPORT_SLOT_OCCUPIED >&2; exit 91; }; ")
+                append("mv \"\$ACTIVE\" \"\$IMPORTED\"; ")
             } else {
-                append("rm -rf \"\$LOCAL\"; mv \"\$ACTIVE\" \"\$LOCAL\"; ")
+                append("[ ! -e \"\$LOCAL\" ] && [ ! -L \"\$LOCAL\" ] || ")
+                append("{ echo CURRENT_BACKUP_OCCUPIED >&2; exit 92; }; ")
+                append("mv \"\$ACTIVE\" \"\$LOCAL\"; ")
             }
             append("fi; ")
             append("if ! mv \"\$TEMP\" \"\$ACTIVE\"; then ")
@@ -231,17 +259,143 @@ internal object LinuxEnvironmentImporter {
                 append("if [ -e \"\$LOCAL\" ] && [ ! -e \"\$ACTIVE\" ]; then mv \"\$LOCAL\" \"\$ACTIVE\"; fi; ")
             }
             append("exit 1; fi")
+            append("; rm -f \"\$DIRECT_MARKER\"")
         }
         val result = runRootScript(script, "Linux rootfs import")
         if (result.isSuccess) {
             prefs.edit()
                 .putBoolean(key, true)
+                .putBoolean(slotKey(source.distribution, source.backend, "active_direct"), false)
                 .putString(slotKey(source.distribution, source.backend, "source_package"), source.packageName)
                 .putString(slotKey(source.distribution, source.backend, "source_label"), source.appLabel)
                 .putLong(slotKey(source.distribution, source.backend, "source_size"), source.sizeBytes ?: 0L)
                 .apply()
         }
         result
+    }
+
+    suspend fun switchToDirect(
+        context: Context,
+        source: ExternalLinuxEnvironment,
+        previousDistribution: LinuxDistribution,
+        previousBackend: LinuxExecutionBackend,
+    ): Result<Unit> = withContext(Dispatchers.IO) {
+        if (!RootAccess.isGranted) return@withContext Result.failure(IllegalStateException("root required"))
+        if (!source.directUseSupported) {
+            return@withContext Result.failure(
+                IllegalArgumentException("direct reuse currently requires a Root CHROOT environment"),
+            )
+        }
+        val active = LinuxEnvironmentPaths.rootfsDir(context, source.distribution, source.backend)
+        val environmentDir = active.parentFile
+            ?: return@withContext Result.failure(IllegalArgumentException("environment directory unavailable"))
+        val prefs = context.getSharedPreferences(SWITCH_PREFS, Context.MODE_PRIVATE)
+        val directKey = slotKey(source.distribution, source.backend, "active_direct")
+        val activeDirectTarget = LinuxEnvironmentPaths.directRootfsTarget(active.absolutePath)
+        if (
+            activeDirectTarget == source.rootfsPath &&
+            LinuxEnvironmentPaths.rootfsReady(active.absolutePath)
+        ) {
+            prefs.edit()
+                .putBoolean(slotKey(source.distribution, source.backend, "active_imported"), false)
+                .putBoolean(directKey, true)
+                .putString(slotKey(source.distribution, source.backend, "direct_source_path"), source.rootfsPath)
+                .putString(slotKey(source.distribution, source.backend, "direct_source_label"), source.appLabel)
+                .putLong(slotKey(source.distribution, source.backend, "direct_source_size"), source.sizeBytes ?: 0L)
+                .apply()
+            return@withContext Result.success(Unit)
+        }
+        val previousState = switchState(context, previousDistribution, previousBackend)
+        val shouldRememberPrevious = !previousState.activeImported && !previousState.activeDirect
+        val paths = slotPaths(environmentDir, active)
+        val activeImported = prefs.getBoolean(slotKey(source.distribution, source.backend, "active_imported"), false)
+        val activeDirect = activeDirectTarget != null
+        val script = buildDirectRootfsSwitchScript(
+            active = active,
+            localBackup = paths.local,
+            importedSlot = paths.imported,
+            temporaryLink = paths.temporary,
+            directMarker = File(environmentDir, LinuxEnvironmentPaths.DIRECT_LINK_MARKER),
+            sourcePath = source.rootfsPath,
+            activeImported = activeImported,
+            activeDirect = activeDirect,
+        )
+        val result = runRootScript(script, "Linux direct rootfs switch")
+        if (result.isSuccess) {
+            if (shouldRememberPrevious) {
+                rememberCurrentSelectionBeforeImport(context, previousDistribution, previousBackend)
+            }
+            prefs.edit()
+                .putBoolean(slotKey(source.distribution, source.backend, "active_imported"), false)
+                .putBoolean(directKey, true)
+                .putString(slotKey(source.distribution, source.backend, "direct_source_path"), source.rootfsPath)
+                .putString(slotKey(source.distribution, source.backend, "direct_source_label"), source.appLabel)
+                .putLong(slotKey(source.distribution, source.backend, "direct_source_size"), source.sizeBytes ?: 0L)
+                .apply()
+        }
+        result
+    }
+
+    internal fun buildDirectRootfsSwitchScript(
+        active: File,
+        localBackup: File,
+        importedSlot: File,
+        temporaryLink: File,
+        directMarker: File,
+        sourcePath: String,
+        activeImported: Boolean,
+        activeDirect: Boolean,
+    ): String = buildString {
+        require(sourcePath.startsWith('/')) { "direct rootfs path must be absolute" }
+        val directMarkerTemporary = File(directMarker.parentFile, "${directMarker.name}.tmp")
+        appendLine("set -eu")
+        appendLine("ACTIVE='${escape(active.absolutePath)}'")
+        appendLine("LOCAL='${escape(localBackup.absolutePath)}'")
+        appendLine("IMPORTED='${escape(importedSlot.absolutePath)}'")
+        appendLine("TEMP_LINK='${escape(temporaryLink.absolutePath)}'")
+        appendLine("DIRECT_MARKER='${escape(directMarker.absolutePath)}'")
+        appendLine("DIRECT_MARKER_TMP='${escape(directMarkerTemporary.absolutePath)}'")
+        appendLine("SOURCE='${escape(sourcePath)}'")
+        appendLine("[ -d \"\$SOURCE\" ] || { echo SOURCE_ROOTFS_MISSING >&2; exit 81; }")
+        appendLine(
+            "[ -f \"\$SOURCE/etc/os-release\" ] || [ -f \"\$SOURCE/etc/debian_version\" ] || " +
+                "[ -f \"\$SOURCE/etc/alpine-release\" ] || { echo SOURCE_ROOTFS_INVALID >&2; exit 82; }",
+        )
+        appendLine("mkdir -p ${escape(directMarker.parentFile.absolutePath)}")
+        appendLine("rm -f \"\$TEMP_LINK\" \"\$DIRECT_MARKER_TMP\"")
+        appendLine("ln -s \"\$SOURCE\" \"\$TEMP_LINK\"")
+        appendLine("printf '%s\\n' \"\$SOURCE\" > \"\$DIRECT_MARKER_TMP\"")
+        appendLine("eta_old_direct=''")
+        if (activeDirect) {
+            appendLine("eta_old_direct=\$(cat \"\$DIRECT_MARKER\" 2>/dev/null || true)")
+            appendLine("[ -n \"\$eta_old_direct\" ] || { echo DIRECT_MARKER_EMPTY >&2; exit 84; }")
+            appendLine("if [ -L \"\$ACTIVE\" ]; then rm -f \"\$ACTIVE\"; fi")
+            appendLine("rm -f \"\$DIRECT_MARKER\"")
+        } else if (activeImported) {
+            appendLine("[ -e \"\$ACTIVE\" ] || { echo IMPORTED_ROOTFS_MISSING >&2; exit 85; }")
+            appendLine("[ ! -e \"\$IMPORTED\" ] && [ ! -L \"\$IMPORTED\" ] || { echo IMPORT_SLOT_OCCUPIED >&2; exit 86; }")
+            appendLine("mv \"\$ACTIVE\" \"\$IMPORTED\"")
+        } else {
+            appendLine("if [ -e \"\$ACTIVE\" ] || [ -L \"\$ACTIVE\" ]; then")
+            appendLine("  [ ! -e \"\$LOCAL\" ] && [ ! -L \"\$LOCAL\" ] || { echo CURRENT_BACKUP_OCCUPIED >&2; exit 87; }")
+            appendLine("  mv \"\$ACTIVE\" \"\$LOCAL\"")
+            appendLine("fi")
+        }
+        appendLine("if ! mv \"\$TEMP_LINK\" \"\$ACTIVE\"; then")
+        appendLine("  if [ -n \"\$eta_old_direct\" ]; then ln -s \"\$eta_old_direct\" \"\$ACTIVE\" || true; printf '%s\\n' \"\$eta_old_direct\" > \"\$DIRECT_MARKER\" || true")
+        if (activeImported) appendLine("  elif [ -e \"\$IMPORTED\" ]; then mv \"\$IMPORTED\" \"\$ACTIVE\" || true")
+        if (!activeDirect && !activeImported) appendLine("  elif [ -e \"\$LOCAL\" ]; then mv \"\$LOCAL\" \"\$ACTIVE\" || true")
+        appendLine("  fi")
+        appendLine("  exit 88")
+        appendLine("fi")
+        appendLine("if ! mv \"\$DIRECT_MARKER_TMP\" \"\$DIRECT_MARKER\"; then")
+        appendLine("  rm -f \"\$ACTIVE\"")
+        appendLine("  if [ -n \"\$eta_old_direct\" ]; then ln -s \"\$eta_old_direct\" \"\$ACTIVE\" || true; printf '%s\\n' \"\$eta_old_direct\" > \"\$DIRECT_MARKER\" || true")
+        if (activeImported) appendLine("  elif [ -e \"\$IMPORTED\" ]; then mv \"\$IMPORTED\" \"\$ACTIVE\" || true")
+        if (!activeDirect && !activeImported) appendLine("  elif [ -e \"\$LOCAL\" ]; then mv \"\$LOCAL\" \"\$ACTIVE\" || true")
+        appendLine("  fi")
+        appendLine("  exit 89")
+        appendLine("fi")
     }
 
     fun switchState(
@@ -253,7 +407,12 @@ internal object LinuxEnvironmentImporter {
         val active = LinuxEnvironmentPaths.rootfsDir(context, distribution, backend)
         val paths = slotPaths(environmentDir, active)
         val prefs = context.getSharedPreferences(SWITCH_PREFS, Context.MODE_PRIVATE)
-        val activeImported = prefs.getBoolean(slotKey(distribution, backend, "active_imported"), false)
+        val directSourcePath = LinuxEnvironmentPaths.directRootfsTarget(active.absolutePath)
+        val activeDirect = directSourcePath != null
+        val activeImported = !activeDirect &&
+            prefs.getBoolean(slotKey(distribution, backend, "active_imported"), false)
+        val directMetadataMatches = activeDirect &&
+            prefs.getString(slotKey(distribution, backend, "direct_source_path"), null) == directSourcePath
         val previousDistribution = LinuxDistribution.entries.firstOrNull {
             it.wireName == prefs.getString("previous_distribution", null)
         }
@@ -276,13 +435,25 @@ internal object LinuxEnvironmentImporter {
         }
         return LinuxEnvironmentSwitchState(
             activeImported = activeImported,
-            activeSourceLabel = prefs.getString(slotKey(distribution, backend, "source_label"), null),
-            importedSizeBytes = prefs.getLong(slotKey(distribution, backend, "source_size"), 0L),
-            canRestoreCurrent = activeImported && isUsableRootfs(paths.local),
-            canSwitchToImported = !activeImported && isUsableRootfs(paths.imported),
+            // The symlink sidecar is durable; preferences may lag if Android kills the process
+            // after the root operation succeeds but before SharedPreferences.apply() completes.
+            activeDirect = activeDirect,
+            activeSourceLabel = prefs.getString(
+                slotKey(distribution, backend, if (activeDirect) "direct_source_label" else "source_label"),
+                null,
+            ).takeIf { !activeDirect || directMetadataMatches },
+            activeSourcePath = directSourcePath,
+            importedSizeBytes = prefs.getLong(
+                slotKey(distribution, backend, if (activeDirect) "direct_source_size" else "source_size"),
+                0L,
+            ).takeIf { !activeDirect || directMetadataMatches } ?: 0L,
+            canRestoreCurrent = (activeImported || activeDirect) && isUsableRootfs(paths.local),
+            canExitDirect = activeDirect,
+            canSwitchToImported = !activeImported && !activeDirect && isUsableRootfs(paths.imported),
             previousDistribution = previousDistribution,
             previousBackend = previousBackend,
-            canRestorePreviousSelection = activeImported && previousSelectionIsDifferent && previousRootfsReady,
+            canRestorePreviousSelection = (activeImported || activeDirect) &&
+                previousSelectionIsDifferent && previousRootfsReady,
         )
     }
 
@@ -323,34 +494,52 @@ internal object LinuxEnvironmentImporter {
         if (targetImported && (!current.canSwitchToImported || current.activeImported)) {
             return@withContext Result.failure(IllegalStateException("imported environment unavailable"))
         }
-        if (!targetImported && (!current.canRestoreCurrent || !current.activeImported)) {
+        if (!targetImported && !current.canRestoreCurrent && !current.canExitDirect) {
             return@withContext Result.failure(IllegalStateException("current Eta environment backup unavailable"))
         }
 
+        val prefs = context.getSharedPreferences(SWITCH_PREFS, Context.MODE_PRIVATE)
+        val activeKey = slotKey(distribution, backend, "active_imported")
+        val directKey = slotKey(distribution, backend, "active_direct")
+        val directMarker = File(requireNotNull(active.parentFile), LinuxEnvironmentPaths.DIRECT_LINK_MARKER)
+        val wasDirect = current.activeDirect
         val script = buildString {
             append("set -eu; ")
             append("ACTIVE='").append(escape(active.absolutePath)).append("'; ")
             append("LOCAL='").append(escape(paths.local.absolutePath)).append("'; ")
             append("IMPORTED='").append(escape(paths.imported.absolutePath)).append("'; ")
             if (targetImported) {
-                append("rm -rf \"\$LOCAL\"; ")
-                append("if [ -e \"\$ACTIVE\" ]; then mv \"\$ACTIVE\" \"\$LOCAL\"; fi; ")
+                append("if [ -e \"\$ACTIVE\" ] || [ -L \"\$ACTIVE\" ]; then ")
+                append("[ ! -e \"\$LOCAL\" ] && [ ! -L \"\$LOCAL\" ] || exit 90; ")
+                append("mv \"\$ACTIVE\" \"\$LOCAL\"; fi; ")
                 append("if ! mv \"\$IMPORTED\" \"\$ACTIVE\"; then ")
                 append("if [ -e \"\$LOCAL\" ] && [ ! -e \"\$ACTIVE\" ]; then mv \"\$LOCAL\" \"\$ACTIVE\"; fi; ")
                 append("exit 1; fi")
+                append("; rm -f '").append(escape(directMarker.absolutePath)).append("'")
             } else {
-                append("rm -rf \"\$IMPORTED\"; ")
-                append("if [ -e \"\$ACTIVE\" ]; then mv \"\$ACTIVE\" \"\$IMPORTED\"; fi; ")
-                append("if ! mv \"\$LOCAL\" \"\$ACTIVE\"; then ")
-                append("if [ -e \"\$IMPORTED\" ] && [ ! -e \"\$ACTIVE\" ]; then mv \"\$IMPORTED\" \"\$ACTIVE\"; fi; ")
-                append("exit 1; fi")
+                if (wasDirect) {
+                    append("if [ -L \"\$ACTIVE\" ]; then rm -f \"\$ACTIVE\"; fi; ")
+                    append("rm -f '").append(escape(directMarker.absolutePath)).append("'; ")
+                    append("if [ -e \"\$LOCAL\" ]; then mv \"\$LOCAL\" \"\$ACTIVE\"; fi")
+                } else {
+                    append("if [ -e \"\$ACTIVE\" ] || [ -L \"\$ACTIVE\" ]; then ")
+                    append("[ ! -e \"\$IMPORTED\" ] && [ ! -L \"\$IMPORTED\" ] || ")
+                    append("{ echo IMPORT_SLOT_OCCUPIED >&2; exit 93; }; ")
+                    append("mv \"\$ACTIVE\" \"\$IMPORTED\"; fi; ")
+                    append("if ! mv \"\$LOCAL\" \"\$ACTIVE\"; then ")
+                    append("if [ -e \"\$IMPORTED\" ] && [ ! -e \"\$ACTIVE\" ]; then mv \"\$IMPORTED\" \"\$ACTIVE\"; fi; ")
+                    append("exit 1; fi")
+                }
             }
         }
         val result = runRootScript(script, if (targetImported) "Linux imported environment switch" else "Linux environment restore")
         if (result.isSuccess) {
-            context.getSharedPreferences(SWITCH_PREFS, Context.MODE_PRIVATE)
-                .edit()
-                .putBoolean(slotKey(distribution, backend, "active_imported"), targetImported)
+            prefs.edit()
+                .putBoolean(activeKey, targetImported)
+                .putBoolean(directKey, false)
+                .remove(slotKey(distribution, backend, "direct_source_path"))
+                .remove(slotKey(distribution, backend, "direct_source_label"))
+                .remove(slotKey(distribution, backend, "direct_source_size"))
                 .apply()
         }
         result
@@ -390,6 +579,9 @@ internal object LinuxEnvironmentImporter {
             path.replaceFirst("/data/media/0/Android/data/", "/storage/emulated/0/Android/data/")
         else -> path
     }
+
+    internal fun isKnownMelonRootfs(path: String): Boolean =
+        path.trimEnd('/') == MELON_DEBIAN_ROOTFS
 
     private fun sizeCacheKey(path: String): String {
         val digest = MessageDigest.getInstance("SHA-256").digest(path.toByteArray(Charsets.UTF_8))

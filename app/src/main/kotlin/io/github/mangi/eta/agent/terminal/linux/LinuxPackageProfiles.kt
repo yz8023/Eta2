@@ -7,6 +7,7 @@ import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.withContext
 import io.github.mangi.eta.agent.terminal.LinuxDistribution
+import io.github.mangi.eta.agent.terminal.shellQuote
 import io.github.mangi.eta.agent.terminal.terminalEnvironment
 
 internal enum class PackageProfileInstallStage {
@@ -101,7 +102,102 @@ internal object LinuxPackageProfiles {
             ),
         ),
     )
-    val ALL = listOf(PYTHON, NODE, SSH)
+    val GIT = LinuxPackageProfile(
+        id = "git",
+        markerName = AlpineEnvironmentPaths.GIT_TOOLS_MARKER,
+        revision = AlpineEnvironmentPaths.GIT_TOOLS_REVISION,
+        specs = mapOf(
+            LinuxDistribution.ALPINE to LinuxPackageSpec(packages = listOf("git", "git-lfs")),
+            LinuxDistribution.DEBIAN to LinuxPackageSpec(packages = listOf("git", "git-lfs")),
+        ),
+    )
+    val COMPILER = LinuxPackageProfile(
+        id = "compiler",
+        markerName = AlpineEnvironmentPaths.COMPILER_TOOLS_MARKER,
+        revision = AlpineEnvironmentPaths.COMPILER_TOOLS_REVISION,
+        specs = mapOf(
+            LinuxDistribution.ALPINE to LinuxPackageSpec(
+                packages = listOf(
+                    "build-base", "cmake", "go", "rust", "cargo", "sqlite", "sqlite-dev",
+                    "autoconf", "automake", "libtool", "pkgconf", "openssl-dev", "zlib-dev",
+                ),
+            ),
+            LinuxDistribution.DEBIAN to LinuxPackageSpec(
+                packages = listOf(
+                    "build-essential", "cmake", "golang-go", "rustc", "cargo", "sqlite3",
+                    "libsqlite3-dev", "autoconf", "automake", "libtool", "pkg-config",
+                    "libssl-dev", "zlib1g-dev",
+                ),
+            ),
+        ),
+    )
+    val MEDIA = LinuxPackageProfile(
+        id = "media",
+        markerName = AlpineEnvironmentPaths.MEDIA_TOOLS_MARKER,
+        revision = AlpineEnvironmentPaths.MEDIA_TOOLS_REVISION,
+        specs = mapOf(
+            LinuxDistribution.ALPINE to LinuxPackageSpec(packages = listOf("ffmpeg", "imagemagick")),
+            LinuxDistribution.DEBIAN to LinuxPackageSpec(packages = listOf("ffmpeg", "imagemagick")),
+        ),
+    )
+    val CLI = LinuxPackageProfile(
+        id = "cli",
+        markerName = AlpineEnvironmentPaths.CLI_TOOLS_MARKER,
+        revision = AlpineEnvironmentPaths.CLI_TOOLS_REVISION,
+        specs = mapOf(
+            LinuxDistribution.ALPINE to LinuxPackageSpec(
+                packages = listOf(
+                    "curl", "wget", "jq", "ripgrep", "fd", "zip", "unzip", "tar", "xz",
+                    "tmux", "htop", "tree", "nano", "vim", "rsync", "nmap",
+                ),
+            ),
+            LinuxDistribution.DEBIAN to LinuxPackageSpec(
+                packages = listOf(
+                    "curl", "wget", "jq", "ripgrep", "fd-find", "zip", "unzip", "tar", "xz-utils",
+                    "tmux", "htop", "tree", "nano", "vim", "rsync", "nmap",
+                ),
+                setupScript = "ln -sf /usr/bin/fdfind /usr/local/bin/fd",
+            ),
+        ),
+    )
+    val ALL = listOf(PYTHON, NODE, SSH, GIT, COMPILER, MEDIA, CLI)
+}
+
+/** Refresh package helpers and install only missing packages for partial/older environments. */
+internal fun linuxEnsurePackagesCommand(
+    distribution: LinuxDistribution,
+    packages: List<String>,
+): String {
+    require(packages.isNotEmpty())
+    val requested = packages.joinToString(" ", transform = ::shellQuote)
+    val installedCheck = when (distribution) {
+        LinuxDistribution.ALPINE -> "apk info -e \"\$eta_pkg\" >/dev/null 2>&1"
+        LinuxDistribution.DEBIAN ->
+            "dpkg-query -W -f='\${Status}' \"\$eta_pkg\" 2>/dev/null | grep -qx 'install ok installed'"
+    }
+    val helperPath = when (distribution) {
+        LinuxDistribution.ALPINE -> "/usr/local/bin/eta-apk"
+        LinuxDistribution.DEBIAN -> "/usr/local/bin/eta-apt"
+    }
+    val helperContents = when (distribution) {
+        LinuxDistribution.ALPINE -> AlpineEnvironmentInstaller.apkMirrorScript()
+        LinuxDistribution.DEBIAN -> DebianEnvironmentInstaller.aptMirrorScript()
+    }
+    return buildString {
+        appendLine("set -e")
+        appendLine("eta_missing=\"\"")
+        appendLine("for eta_pkg in $requested; do")
+        appendLine("  if ! $installedCheck; then eta_missing=\"\$eta_missing \$eta_pkg\"; fi")
+        appendLine("done")
+        appendLine("if [ -z \"\$eta_missing\" ]; then exit 0; fi")
+        appendLine("mkdir -p /usr/local/bin")
+        appendLine("cat > ${shellQuote("$helperPath.eta.tmp")} <<'ETA_PACKAGE_HELPER_EOF'")
+        appendLine(helperContents.trimEnd())
+        appendLine("ETA_PACKAGE_HELPER_EOF")
+        appendLine("chmod 0755 ${shellQuote("$helperPath.eta.tmp")}")
+        appendLine("mv ${shellQuote("$helperPath.eta.tmp")} ${shellQuote(helperPath)}")
+        append("exec ${shellQuote(helperPath)} install \$eta_missing")
+    }
 }
 
 internal fun linuxPackageProfileReady(rootfs: File, profile: LinuxPackageProfile): Boolean {
@@ -121,7 +217,10 @@ internal class LinuxPackageProfileInstaller(
     private val rootfs = LinuxEnvironmentPaths.rootfsDir(context, distribution)
     private val managedToolInstaller = PinnedLinuxToolInstaller(context)
 
-    fun isReady(): Boolean = linuxPackageProfileReady(rootfs, profile)
+    fun isReady(): Boolean {
+        if (linuxPackageProfileReady(rootfs, profile)) return true
+        return LinuxDirectProfileStatus.isReady(context, rootfs, profile.id, profile.revision)
+    }
 
     suspend fun install(
         onProgress: suspend (PackageProfileInstallProgress) -> Unit = {},
@@ -139,8 +238,9 @@ internal class LinuxPackageProfileInstaller(
     ): PackageProfileInstallResult = withContext(Dispatchers.IO) {
         if (isReady()) return@withContext PackageProfileInstallResult.AlreadyReady
         onProgress(PackageProfileInstallProgress(PackageProfileInstallStage.CHECKING))
+        val directRootfs = LinuxEnvironmentPaths.directRootfsTarget(rootfs.absolutePath) != null
         if (!LinuxEnvironmentPaths.rootfsReady(rootfs.absolutePath) ||
-            !File(rootfs, AlpineEnvironmentPaths.COMMON_TOOLS_MARKER).isFile
+            (!directRootfs && !File(rootfs, AlpineEnvironmentPaths.COMMON_TOOLS_MARKER).isFile)
         ) {
             return@withContext PackageProfileInstallResult.EnvironmentNotReady
         }
@@ -172,14 +272,10 @@ internal class LinuxPackageProfileInstaller(
             }
         }
 
-        val packageHelper = when (distribution) {
-            LinuxDistribution.ALPINE -> "/usr/local/bin/eta-apk"
-            LinuxDistribution.DEBIAN -> "/usr/local/bin/eta-apt"
-        }
         onProgress(PackageProfileInstallProgress(PackageProfileInstallStage.INSTALLING))
         if (spec.packages.isNotEmpty()) {
             val installResult = InstallerShellRunner.run(
-                command = "$packageHelper install ${spec.packages.joinToString(" ")}",
+                command = linuxEnsurePackagesCommand(distribution, spec.packages),
                 timeoutSeconds = INSTALL_TIMEOUT_SECONDS,
                 environment = distribution.terminalEnvironment,
                 linuxRootfsPath = rootfs.absolutePath,
@@ -223,6 +319,7 @@ internal class LinuxPackageProfileInstaller(
         }
 
         onProgress(PackageProfileInstallProgress(PackageProfileInstallStage.COMPLETE))
+        LinuxDirectProfileStatus.markReady(context, rootfs, profile.id, profile.revision)
         PackageProfileInstallResult.Installed
     }
 

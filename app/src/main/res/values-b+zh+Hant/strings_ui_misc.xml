@@ -318,7 +318,7 @@
   <string name="xposed_module_builder_default_scope">依目標應用與本次要求的證據決定精簡範圍；預設處理開屏廣告及已確認廣告 SDK 初始化/載入，保留未要求刪除的功能。</string>
   <string name="xposed_module_builder_test_scope">自動建置並檢查 API 102 中繼資料、DexKit ABI 和簽名。只有 LSPosed 為目標應用載入模組並實測後，才標記介面功能通過。</string>
   <string name="xposed_module_builder_generate">準備模組任務草稿</string>
-  <string name="conversation_graph_title">思維雲圖</string>
+  <string name="conversation_graph_title">知識星圖</string>
   <string name="conversation_graph_count">%1$d 個節點 · 已分析 %2$d 則訊息</string>
   <string name="conversation_graph_count_memory">%1$d 個節點 · 長期記憶</string>
   <string name="conversation_graph_scope">本對話</string>
@@ -330,8 +330,8 @@
   <string name="conversation_graph_empty_draft">先傳送一則訊息，再為本對話產生雲圖。</string>
   <string name="conversation_graph_sync_failed">同步失敗，點選「同步檢索」重試。</string>
   <string name="conversation_graph_sync_busy">對話仍在執行，請等回覆完成後再同步或引用節點。</string>
-  <string name="conversation_graph_local_summary">點選同步後才讀取已儲存訊息，依原文引用和本機關鍵字建立關係；不呼叫模型、不消耗 API Token。</string>
-  <string name="conversation_graph_memory_summary">長期記憶圖譜來自 MEMORY.md 標題和明確連結。</string>
+  <string name="conversation_graph_local_summary">依訊息順序由中心向外排列星點；關係線預設隱藏，點選知識點後展開。本機生成，不呼叫模型。</string>
+  <string name="conversation_graph_memory_summary">長期記憶依章節順序排列星點；點選後查看正文與章節關係，不額外呼叫模型。</string>
   <string name="conversation_graph_memory_empty">MEMORY.md 還沒有圖譜主題；可在記憶頁新增標題或 [[主題]] 連結。</string>
   <string name="conversation_graph_omitted">目前檢視隱藏 %1$d 個節點，可搜尋或篩選查看。</string>
   <string name="conversation_graph_messages_omitted">較早的 %1$d 則訊息未納入本機圖譜。</string>

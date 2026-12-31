@@ -12,7 +12,9 @@ Reviewed for the v4.1.19 Eta2 work:
 The Qingshui document has useful engineering practices: inspect before editing,
 keep tool claims tied to returned evidence, use focused commands, diagnose the
 actual error, preserve the working tree, and distinguish a running job from a
-successful result. These are recorded in `AGENTS.md`.
+successful result. The current maintained behavior contract is
+`ETA2_REGRESSION_LEDGER.md`; the repository-root `AGENTS.md` was removed at the
+user's request.
 
 The file also contains model-policy and refusal-rewrite directives. Those are
 not repository engineering rules and are not copied into Eta2. Eta2 continues
@@ -58,10 +60,12 @@ semantic embedding index.
 - The linked GitHub `dsh-infinite-gen-n-qingshui` README describes a RikkaHub
   settings/prompt adaptation package (assistant cards, injections, knowledge
   book, and build scripts); it does not publish a cloud-graph UI implementation.
-- Eta2 therefore does not claim to have copied that app's graph screen. The
-  current conversation graph keeps Graphify's evidence-backed node/edge model
-  and gains category cloud lighting, smoother provenance-styled edges, larger
-  labels, and more visible nodes without adding synthetic hub edges or API calls.
+- Eta2 therefore does not claim to have copied that app's graph screen. At
+  v4.1.26 the conversation graph used category clouds; the later star-map
+  redesign and its choices are recorded in
+  `STAR_MAP_REFERENCE_REVIEW_2026-12-31.md`. It keeps Graphify's
+  evidence-backed node/edge model without adding synthetic hub edges or API
+  calls.
 
 ## Modern Web Guidance v1.0.5
 

@@ -304,7 +304,7 @@ private fun AppPickerRow(
                     )
                 },
             )
-            .padding(horizontal = 8.dp, vertical = 8.dp),
+            .padding(horizontal = 8.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
     ) {
@@ -362,13 +362,13 @@ private fun AppIcon(app: InstalledAppInfo) {
             bitmap = icon!!,
             contentDescription = null,
             modifier = Modifier
-                .size(40.dp)
+                .size(32.dp)
                 .clip(RoundedCornerShape(11.dp)),
         )
     } else {
         Box(
             modifier = Modifier
-                .size(40.dp)
+                .size(32.dp)
                 .clip(RoundedCornerShape(11.dp))
                 .background(MiuixTheme.colorScheme.surfaceContainerHigh),
         )

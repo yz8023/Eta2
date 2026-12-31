@@ -56,6 +56,11 @@ class PrefsDefaultsTest {
     }
 
     @Test
+    fun automaticCompactionHasAReasonableTurnFallbackWhenUsageIsUnavailable() {
+        assertEquals(50, Prefs.autoCompactionRoundLimit(preferences = null))
+    }
+
+    @Test
     fun defaultReasoningEffortParsesOffAndFallsBackFromMissingOrUnknownValues() {
         assertEquals(ReasoningEffort.DEFAULT, Prefs.defaultReasoningEffort(null))
         assertEquals(ReasoningEffort.DEFAULT, Prefs.defaultReasoningEffort(stringPreferences(null)))

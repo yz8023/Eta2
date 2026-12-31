@@ -49,7 +49,7 @@ internal object Prefs {
         const val AGENT_DEFAULT_REASONING_EFFORT = "agent_default_reasoning_effort"
         const val AGENT_AUTO_COMPACTION_ENABLED = "agent_auto_compaction_enabled"
         const val AGENT_AUTO_COMPACTION_ROUND_LIMIT = "agent_auto_compaction_round_limit"
-        const val DEFAULT_AUTO_COMPACTION_ROUND_LIMIT = 100
+        const val DEFAULT_AUTO_COMPACTION_ROUND_LIMIT = 50
         const val AGENT_SUBAGENT_ENABLED = "agent_subagent_enabled"
         const val AGENT_VIRTUAL_DISPLAY_ENABLED = "agent_virtual_display_enabled"
         const val AGENT_KEEP_SCREEN_ON_ENABLED = "agent_keep_screen_on_enabled"

@@ -383,7 +383,7 @@ internal object AgentPromptBuilder {
             appendLine("- 默认调用 observe_screen 仅获取 UI 树；节点为空、目标无法唯一识别或依赖图像、地图、二维码等视觉内容时，再传 include_screenshot=true（保持 include_ui_tree=true 同步刷新，禁止把新截图与旧节点混用）。")
             appendLine("- 点击优先用 tap_element 或 tap_area，输入文本直接用 type_text（中文与长文本直接传入，不经剪贴板）；用户明确要求发送消息时直接完成发送，不追加二次确认。")
             appendLine("- 成功动作返回的 after 已附带新界面与 observation_id；先读 after，screen_changed=false 时更换目标或方式，after 信息足够时直接续用其 observation_id，不要例行调用 observe_screen 或 wait。")
-            appendLine("- 跨应用任务默认在后台虚拟屏静默执行，仅在用户明确要求当面打开时设 display=main；后台到达付款、验证或安全页面时调用 present_to_user 交还用户。阶段完成后调用 release_gui；释放、用户接管或状态失配后先重新观察；无障碍不可用报错时动作未执行，不要改用坐标或 Shell 重放。")
+            appendLine("- 跨应用任务默认在后台虚拟屏静默执行；即使目标应用已在主屏前台，也使用隔离的虚拟任务，不复用或操作主屏任务。虚拟屏关闭或不可用时返回失败，不切到主屏；只有用户明确要求当面打开时才设 display=main。后台到达付款、验证或安全页面时调用 present_to_user 交还用户。阶段完成后调用 release_gui；释放、用户接管或状态失配后先重新观察；无障碍不可用报错时动作未执行，不要改用坐标或 Shell 重放。")
             appendLine("</gui>")
         }
 
@@ -475,8 +475,8 @@ internal object AgentPromptBuilder {
                 appendLine("memory_get 工具当前未启用；只可使用本提示中注入的记忆，不得声称读取了其他章节。")
             }
             if (writable && writeToolAvailable) {
-                appendLine("长期偏好自动记录：用户明确说“记住/以后/每次/固定/不要再”等稳定要求时，完成当前任务后主动调用 memory_write 保存，不再询问是否要记住；同一种偏好或工作流程在不同请求中重复出现两次以上时，也应归纳后写入，尤其是常用功能要求、固定保存目录、输出格式、开发/发布流程。写入前对照本轮快照或最近 memory_get 结果，把同类要求合并成简短、可复用的规则；保留准确含义、路径和例外，不复制对话或过程流水账。用户当前要求改变旧偏好时以最新明确要求更新。")
-                appendLine("只有明确稳定或重复出现的信息才自动写入；不推测未表达的隐私或偏好，不把一次性任务细节当作长期记忆。更新后确认 memory_write 返回 ok=true；失败或工具不可用时明确说明未保存，不能声称已记住。")
+                appendLine("最终答复前做一次记忆检查：用户明确要求“记住/以后/每次/固定/不要再”时，或相同偏好/工作流程已在不同请求中重复至少两次时，主动调用 memory_write 保存，不再询问；重点包括常用功能要求、固定保存目录、输出格式和开发/发布流程。写入前对照本轮快照或最近 memory_get 结果，合并去重为简短规则，保留准确路径与例外，不复制对话。当前要求改变旧偏好时以最新明确要求更新。没有稳定信息就不写；写入后检查 ok=true，失败不得声称已记住。")
+                appendLine("不推测隐私，不保存密码、密钥、验证码、敏感个人数据或一次性任务内容。")
             } else if (!writable) {
                 appendLine("这是用户的现实记忆，在角色会话中只读；禁止把虚构人设或剧情写入此文件。剧情记忆使用 character_memory_get/character_memory_write。")
             } else {

@@ -50,6 +50,29 @@ class AgentToolCatalogTest {
     }
 
     @Test
+    fun enabledMemoryMasterSwitchExposesReadWriteToolsDespiteLegacyIndividualToggles() {
+        val writable = AgentToolCatalog.build(
+            terminalTools = false,
+            browserTools = false,
+            memoryTools = true,
+            memoryWritable = true,
+            disabledTools = setOf("memory_get", "memory_write"),
+        ).toolNames().toSet()
+        val readOnly = AgentToolCatalog.build(
+            terminalTools = false,
+            browserTools = false,
+            memoryTools = true,
+            memoryWritable = false,
+            disabledTools = setOf("memory_get", "memory_write"),
+        ).toolNames().toSet()
+
+        assertTrue("memory_get" in writable)
+        assertTrue("memory_write" in writable)
+        assertTrue("memory_get" in readOnly)
+        assertFalse("memory_write" in readOnly)
+    }
+
+    @Test
     fun browserToolAllowsArbitraryUrlsAndFormSubmission() {
         val function = AgentToolCatalog.build(
             terminalTools = false,
@@ -99,6 +122,24 @@ class AgentToolCatalogTest {
         assertTrue(function.getString("description").contains("include_screenshot=true"))
         assertTrue(function.getString("description").contains("保持 include_ui_tree=true"))
         assertTrue(function.getString("description").contains("禁止把新截图与旧节点混用"))
+    }
+
+    @Test
+    fun appLaunchToolDescriptionKeepsForegroundAppsIsolated() {
+        val function = AgentToolCatalog.build(
+            terminalTools = false,
+            browserTools = false,
+        ).function("launch_app")
+        val displayDescription = function
+            .getJSONObject("parameters")
+            .getJSONObject("properties")
+            .getJSONObject("display")
+            .getString("description")
+
+        assertTrue(displayDescription.contains("隔离的后台虚拟屏任务"))
+        assertTrue(displayDescription.contains("返回失败，不切到主屏"))
+        assertTrue(displayDescription.contains("仅在用户明确要求前台打开时使用"))
+        assertFalse(displayDescription.contains("复用已在前台的目标应用"))
     }
 
     @Test

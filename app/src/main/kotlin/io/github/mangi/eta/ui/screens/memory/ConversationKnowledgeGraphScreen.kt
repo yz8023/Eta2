@@ -147,17 +147,10 @@ internal fun ConversationKnowledgeGraphScreen(
             .groupingBy { it }
             .eachCount()
     }
-    val visibleNodes = ConversationKnowledgeCategory.entries.flatMap { category ->
-        filteredNodes
-            .asSequence()
-            .filter { it.category == category }
-            .sortedWith(
-                compareByDescending<ConversationKnowledgeNode> { degreeByNodeId[it.id] ?: 0 }
-                    .thenByDescending(ConversationKnowledgeNode::order),
-            )
-            .take(MAX_VISIBLE_PER_CATEGORY)
-            .toList()
-    }
+    val visibleNodes = filteredNodes.sortedWith(
+        compareBy<ConversationKnowledgeNode>(ConversationKnowledgeNode::order)
+            .thenBy(ConversationKnowledgeNode::id),
+    )
     val visibleIds = visibleNodes.mapTo(mutableSetOf()) { it.id }
     val validSelectedIds = selectedIds intersect allNodes.mapTo(mutableSetOf()) { it.id }
     val visibleSelectedIds = validSelectedIds intersect visibleIds
@@ -173,32 +166,17 @@ internal fun ConversationKnowledgeGraphScreen(
                 }.thenByDescending { it.evidence.size },
             )
             .filter { edge ->
-                edge.fromId in focusedEdgeNodeIds ||
-                    edge.toId in focusedEdgeNodeIds ||
-                    edge.provenance == ConversationKnowledgeEdgeProvenance.EXTRACTED
+                edge.fromId in focusedEdgeNodeIds || edge.toId in focusedEdgeNodeIds
             }
             .take(MAX_FOCUSED_GRAPH_EDGES)
     } else {
-        candidateEdges.asSequence()
-            .filter { it.provenance == ConversationKnowledgeEdgeProvenance.EXTRACTED }
-            .sortedWith(compareByDescending<ConversationKnowledgeEdge> { it.evidence.size }.thenBy { it.fromId })
-            .take(MAX_UNFOCUSED_EXTRACTED_EDGES)
-            .toList() +
-            candidateEdges.asSequence()
-                .filter { it.provenance == ConversationKnowledgeEdgeProvenance.INFERRED }
-                .sortedWith(compareByDescending<ConversationKnowledgeEdge> { it.evidence.size }.thenBy { it.fromId })
-                .take(MAX_UNFOCUSED_INFERRED_EDGES)
-                .toList()
+        emptyList()
     }
     val omittedNodes = (graph?.omittedNodeCount ?: 0) +
         (filteredNodes.size - visibleNodes.size).coerceAtLeast(0)
     val omittedMessages = graph?.omittedSourceMessageCount ?: 0
     val focusedNode = visibleNodes.firstOrNull { it.id == focusedNodeId }
-    val clusterHubIds = visibleNodes.groupBy(ConversationKnowledgeNode::category)
-        .values
-        .mapNotNull { it.firstOrNull()?.id }
-        .toSet()
-    val labeledNodeIds = clusterHubIds + listOfNotNull(focusedNode?.id)
+    val labeledNodeIds = visibleSelectedIds + listOfNotNull(focusedNode?.id)
     val colors = MiuixTheme.colorScheme
     val graphSummary = if (graphScope == ConversationKnowledgeGraphScope.CONVERSATION) {
         stringResource(
@@ -369,7 +347,6 @@ internal fun ConversationKnowledgeGraphScreen(
                     with(density) {
                         val points = ConversationKnowledgeGraphLayout.layout(
                             nodes = visibleNodes,
-                            edges = visibleEdges,
                             width = mapWidth.toPx(),
                             height = mapHeight.toPx(),
                             nodeWidth = GRAPH_NODE_WIDTH.toPx(),
@@ -410,33 +387,21 @@ internal fun ConversationKnowledgeGraphScreen(
                     ) {
                         Canvas(Modifier.fillMaxSize()) {
                             drawRect(
-                                brush = Brush.linearGradient(
-                                    colors = listOf(Color(0xFF0B1420), Color(0xFF14202E)),
-                                    start = Offset.Zero,
-                                    end = Offset(size.width, size.height),
+                                brush = Brush.radialGradient(
+                                    colors = listOf(Color(0xFF111B2A), Color(0xFF05070D)),
+                                    center = Offset(size.width * 0.52f, size.height * 0.46f),
+                                    radius = maxOf(size.width, size.height).coerceAtLeast(1f) * 0.82f,
                                 ),
                             )
-                            placements.groupBy { it.node.category }.forEach { (category, entries) ->
-                                if (entries.size > 1) {
-                                    val center = Offset(
-                                        entries.map { it.center.x }.average().toFloat(),
-                                        entries.map { it.center.y }.average().toFloat(),
-                                    )
-                                    val cloudRadius = 40.dp.toPx() + sqrt(entries.size.toFloat()) * 7.dp.toPx()
-                                    drawCircle(
-                                        brush = Brush.radialGradient(
-                                            colors = listOf(
-                                                categoryColor(category).copy(alpha = 0.1f),
-                                                categoryColor(category).copy(alpha = 0.035f),
-                                                Color.Transparent,
-                                            ),
-                                            center = center,
-                                            radius = cloudRadius,
-                                        ),
-                                        radius = cloudRadius,
-                                        center = center,
-                                    )
-                                }
+                            repeat(BACKGROUND_STAR_COUNT) { index ->
+                                val xFraction = ((index * 73 + 19) % 997) / 997f
+                                val yFraction = ((index * 199 + 13) % 991) / 991f
+                                val isBright = index % 13 == 0
+                                drawCircle(
+                                    color = Color.White.copy(alpha = if (isBright) 0.48f else 0.17f),
+                                    radius = if (isBright) 1.1.dp.toPx() else 0.55.dp.toPx(),
+                                    center = Offset(xFraction * size.width, yFraction * size.height),
+                                )
                             }
                             visibleEdges.forEach { edge ->
                                 val from = placementsById[edge.fromId] ?: return@forEach
@@ -455,7 +420,8 @@ internal fun ConversationKnowledgeGraphScreen(
                                 val start = Offset(from.center.x + unitX * edgeInset, from.center.y + unitY * edgeInset)
                                 val end = Offset(to.center.x - unitX * edgeInset, to.center.y - unitY * edgeInset)
                                 val isExtracted = edge.provenance == ConversationKnowledgeEdgeProvenance.EXTRACTED
-                                val edgeSelected = from.node.id in validSelectedIds || to.node.id in validSelectedIds
+                                val edgeSelected =
+                                    from.node.id in focusedEdgeNodeIds || to.node.id in focusedEdgeNodeIds
                                 val lineColor = if (isExtracted) {
                                     categoryColor(to.node.category).copy(alpha = if (edgeSelected) 0.82f else 0.48f)
                                 } else {
@@ -502,13 +468,14 @@ internal fun ConversationKnowledgeGraphScreen(
                         placements.forEach { placement ->
                             val node = placement.node
                             val selected = node.id in visibleSelectedIds
+                            val focused = node.id == focusedNodeId
                             val nodeDescription = stringResource(
                                 R.string.conversation_graph_node_accessibility,
                                 node.title,
                                 stringResource(categoryLabel(node.category)),
                             )
                             val nodeColor = categoryColor(node.category)
-                            val labelVisible = node.id in labeledNodeIds || zoom >= GRAPH_LABEL_ZOOM
+                            val labelVisible = node.id in labeledNodeIds
                             Box(
                                 modifier = Modifier
                                     .offset(x = placement.x, y = placement.y)
@@ -531,50 +498,52 @@ internal fun ConversationKnowledgeGraphScreen(
                             ) {
                                 Canvas(Modifier.fillMaxSize()) {
                                     val center = Offset(size.width / 2f, size.height / 2f)
-                                    val radius = size.minDimension
+                                    val prominence = sqrt((degreeByNodeId[node.id] ?: 0).toFloat())
+                                    val coreRadius = (3.5f + prominence * 0.8f).dp.toPx()
+                                    val haloRadius = coreRadius * 3.6f
                                     drawCircle(
                                         brush = Brush.radialGradient(
                                             colors = listOf(
-                                                nodeColor.copy(alpha = if (selected) 0.5f else 0.36f),
-                                                nodeColor.copy(alpha = if (selected) 0.2f else 0.12f),
+                                                nodeColor.copy(alpha = if (selected || focused) 0.86f else 0.5f),
+                                                nodeColor.copy(alpha = if (selected || focused) 0.28f else 0.12f),
                                                 Color.Transparent,
                                             ),
                                             center = center,
-                                            radius = radius * 0.62f,
+                                            radius = haloRadius,
                                         ),
-                                        radius = radius * 0.62f,
+                                        radius = haloRadius,
                                         center = center,
                                     )
-                                    if (selected) {
+                                    if (selected || focused) {
                                         drawCircle(
                                             color = nodeColor.copy(alpha = 0.85f),
-                                            radius = radius * 0.43f,
+                                            radius = coreRadius * 2.3f,
                                             center = center,
                                             style = Stroke(width = 1.6.dp.toPx()),
                                         )
                                     }
                                     drawLine(
                                         color = Color.White.copy(alpha = 0.8f),
-                                        start = Offset(center.x, center.y - radius * 0.24f),
-                                        end = Offset(center.x, center.y + radius * 0.24f),
-                                        strokeWidth = 1.2.dp.toPx(),
+                                        start = Offset(center.x, center.y - coreRadius * 1.9f),
+                                        end = Offset(center.x, center.y + coreRadius * 1.9f),
+                                        strokeWidth = 0.8.dp.toPx(),
                                         cap = StrokeCap.Round,
                                     )
                                     drawLine(
                                         color = Color.White.copy(alpha = 0.8f),
-                                        start = Offset(center.x - radius * 0.24f, center.y),
-                                        end = Offset(center.x + radius * 0.24f, center.y),
-                                        strokeWidth = 1.2.dp.toPx(),
+                                        start = Offset(center.x - coreRadius * 1.9f, center.y),
+                                        end = Offset(center.x + coreRadius * 1.9f, center.y),
+                                        strokeWidth = 0.8.dp.toPx(),
                                         cap = StrokeCap.Round,
                                     )
                                     drawCircle(
                                         color = nodeColor,
-                                        radius = radius * 0.19f,
+                                        radius = coreRadius,
                                         center = center,
                                     )
                                     drawCircle(
                                         color = Color.White,
-                                        radius = radius * 0.07f,
+                                        radius = coreRadius * 0.34f,
                                         center = center,
                                     )
                                 }
@@ -592,12 +561,12 @@ internal fun ConversationKnowledgeGraphScreen(
                                         .background(Color(0xCC111B27))
                                         .padding(horizontal = 6.dp, vertical = 3.dp),
                                     style = MiuixTheme.textStyles.footnote2.copy(fontSize = 10.sp),
-                                    fontWeight = if (selected || node.id in clusterHubIds) {
+                                    fontWeight = if (selected || focused) {
                                         FontWeight.Medium
                                     } else {
                                         FontWeight.Normal
                                     },
-                                    color = if (selected) nodeColor else Color.White.copy(alpha = 0.9f),
+                                    color = if (selected || focused) nodeColor else Color.White.copy(alpha = 0.9f),
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis,
                                     textAlign = TextAlign.Center,
@@ -1077,11 +1046,8 @@ private fun longTermGraphAsConversationGraph(graph: AgentKnowledgeGraph): Conver
     )
 }
 
-private const val MAX_VISIBLE_PER_CATEGORY = 5
 private const val MAX_FOCUSED_GRAPH_EDGES = 72
-private const val MAX_UNFOCUSED_EXTRACTED_EDGES = 40
-private const val MAX_UNFOCUSED_INFERRED_EDGES = 24
-private const val GRAPH_LABEL_ZOOM = 1.35f
+private const val BACKGROUND_STAR_COUNT = 220
 private const val MIN_ZOOM = 0.6f
 private const val MAX_ZOOM = 3.0f
 private val GRAPH_NODE_WIDTH = 48.dp

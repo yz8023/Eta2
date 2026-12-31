@@ -65,23 +65,34 @@ class AgentContextCompactionTest {
     )
 
     @Test
-    fun largeHistoryWithoutUsageDoesNotTriggerCompaction() {
+    fun estimatedInputTriggersCompactionWhenProviderOmitsUsage() {
         val original = "历史事实".repeat(40_000)
-        var requests = 0
+        var compactionRequests = 0
+        var chatRequests = 0
         val result = AgentModelClient.complete(
-            config,
+            config.copy(contextWindow = 128_000),
             "继续",
             AgentModelClient.ToolExecutor { error("不应执行工具") },
             history = listOf(AgentModelClient.ConversationMessage("assistant", original)),
             provider = provider { request, _ ->
-                requests++
-                assertEquals(ProviderRequestPurpose.CHAT, request.purpose)
-                assertTrue(request.messages.toString().contains(original))
-                response("完成")
+                when (request.purpose) {
+                    ProviderRequestPurpose.COMPACTION -> {
+                        compactionRequests++
+                        response("历史任务已完成。")
+                    }
+                    ProviderRequestPurpose.CHAT -> {
+                        chatRequests++
+                        assertFalse(request.messages.toString().contains(original))
+                        response("完成")
+                    }
+                    else -> error("unexpected provider purpose=${request.purpose}")
+                }
             },
         )
-        assertEquals(1, requests)
-        assertNull(result.contextSnapshot)
+        assertEquals(1, compactionRequests)
+        assertEquals(1, chatRequests)
+        assertNotNull(result.contextSnapshot)
+        assertTrue(result.contextSnapshot!!.messages.any { it.contextSummary })
     }
 
     @Test

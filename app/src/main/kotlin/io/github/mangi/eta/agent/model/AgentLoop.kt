@@ -181,7 +181,17 @@ internal class AgentLoop(
             precedingTools = roundTools
             availableToolNames = roundTools.mapTo(mutableSetOf()) { it.name }
             publishTranscript()
-            if (purpose.allowsTools) context.compact()
+            if (purpose.allowsTools) {
+                if (config.autoCompactionEnabled && config.knownContextWindow != null) {
+                    val estimatedRequestMessages = AssistantScreenContextProjection.project(
+                        roleplayContext?.projectMessages(messages) ?: messages.toList(),
+                    )
+                    context.observeEstimatedInputTokens(
+                        AgentInputTokenEstimator.estimate(estimatedRequestMessages, roundTools),
+                    )
+                }
+                context.compact()
+            }
             var roundInputTokens: Int? = null
             var roundUsage: AgentTokenUsage? = null
             var stepStartedAtMs = monotonicNowMs()

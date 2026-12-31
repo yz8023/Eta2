@@ -13,6 +13,10 @@ internal object AlpineEnvironmentPaths {
     const val PYTHON_TOOLS_MARKER = ".eta-python-tools-ready"
     const val NODE_TOOLS_MARKER = ".eta-node-tools-ready"
     const val SSH_TOOLS_MARKER = ".eta-ssh-tools-ready"
+    const val GIT_TOOLS_MARKER = ".eta-git-tools-ready"
+    const val COMPILER_TOOLS_MARKER = ".eta-compiler-tools-ready"
+    const val MEDIA_TOOLS_MARKER = ".eta-media-tools-ready"
+    const val CLI_TOOLS_MARKER = ".eta-cli-tools-ready"
     const val TOOLSET_REVISION = 1
     // Revision 2 bundles pinned ARM64 AAPT2 and enables Apktool resource rebuilding.
     const val APK_ANALYSIS_REVISION = 2
@@ -21,6 +25,10 @@ internal object AlpineEnvironmentPaths {
     // revision 2：Debian 规格补装 libatomic1，已就绪环境需重走安装补齐依赖。
     const val NODE_TOOLS_REVISION = 2
     const val SSH_TOOLS_REVISION = 1
+    const val GIT_TOOLS_REVISION = 1
+    const val COMPILER_TOOLS_REVISION = 1
+    const val MEDIA_TOOLS_REVISION = 1
+    const val CLI_TOOLS_REVISION = 1
 
     fun environmentDir(context: Context): File =
         LinuxEnvironmentPaths.environmentDir(context, LinuxDistribution.ALPINE)

@@ -31,13 +31,11 @@ provided APK.
 ## Eta2 status
 
 Eta2 has an operation-authorization selector, scheduled tasks, context
-compaction, and continuation support. It does **not** currently expose a
-dedicated in-app Plan/Goal collaboration-mode selector with a persisted goal
-object. The authorization selector is not a substitute for those modes.
+compaction, continuation support, and a separate per-conversation Plan/Goal
+collaboration selector. Plan mode is enforced by the runtime tool filter; Goal
+mode persists its target and checkpoints. These modes remain separate from the
+operation-authorization selector.
 
-This review is recorded as a repository-level working rule in `AGENTS.md` and
-`ETA2_REGRESSION_LEDGER.md`. It is not represented as a new in-app mode in
-v4.1.18. A product implementation would need a persistent per-conversation goal
-and checkpoint model, an explicit read-only plan capability enforced by the
-runtime tool catalog, mode state carried through resume/continuation, and
-focused migration and runtime tests.
+This review is historical: v4.1.18 did not yet have the dedicated selector.
+The current behavior contract is in `ETA2_REGRESSION_LEDGER.md`; the
+repository-root `AGENTS.md` was removed at the user's request.

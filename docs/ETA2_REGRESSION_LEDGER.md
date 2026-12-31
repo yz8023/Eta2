@@ -1,8 +1,10 @@
 # Eta2 regression ledger and behavior contract
 
 This file is the source of truth for behavior that must not disappear during later
-feature work. Read it before editing; update the current release checklist before
-handoff. Companion rules are in the repository `AGENTS.md`.
+feature work. Read it before editing and update the current release checklist
+before handoff. The repository-root `AGENTS.md` was removed at the user's
+request; this ledger is the maintained behavior contract. Older release
+evidence below may mention the former file as historical context.
 
 ## Why regressions repeated
 
@@ -39,11 +41,10 @@ lessons are explicit read-only planning, full-goal continuation, progress checks
 and evidence-based completion. These are now repository workflow requirements;
 they are distinct from Eta2's existing operation-authorization setting.
 
-Eta2 does not claim to include a user-facing Plan/Goal mode in v4.1.18. Adding
-one requires runtime enforcement and persistent per-conversation goal state,
-not only copied prompt text. The reference audit and feature boundary are
-recorded here so future changes do not silently imply that the modes already
-exist.
+At v4.1.18 these modes were not implemented. Later Eta2 releases added
+runtime-enforced read-only Plan mode and persistent per-conversation Goal mode.
+Any future change must preserve the tool filter, saved state, migration, and
+resume behavior; copied prompt text alone is not a Plan mode.
 
 ## Permanent user-visible invariants
 
@@ -93,11 +94,13 @@ exist.
   in Room, and selectable once for the next send. The chat entry always opens
   the graph route while not editing; sync during an active run reports why it is
   paused instead of making the entry appear unresponsive.
-- The chat cloud graph is a different, per-conversation snapshot. It syncs locally
-  only on tap, keeps data in Room, uses evidence-backed category clouds and
-  visible relationship provenance, and opens from a reliable chat touch target.
-  Visual glow may group real category nodes but must not create fake edges.
-  Selecting nodes affects the next send once.
+- The chat knowledge star map is a per-conversation or long-term-memory view.
+  Conversation snapshots are created locally only on Sync and stored in Room.
+  Show all saved nodes within the graph cap, place earlier records toward the
+  core and later records outward, and hide relation lines until a point is
+  selected. Keep the category, evidence, and extracted/inferred provenance
+  visible in the selected-point detail. Never invent central links or make a
+  model request to draw the map. Selected excerpts affect the next send once.
 - One-click app slimming uses libxposed API `102.0.0`; the builder skill must not
   reintroduce API 82 examples. DexKit 2.3.1 is included by default with a
   verified-version fallback. Build, static artifact checks, and target-app
@@ -125,6 +128,41 @@ exist.
 - Returning to history immediately after reaching the latest messages cancels a
   short pending page-release window; the subsequent read must preserve the
   previous page set and continue loading from its original start index.
+
+## v4.1.35 memory, Linux, and background-work invariants
+
+- Auto compaction uses provider input usage when available, otherwise a local
+  message/tool estimate when the model context window is known. It triggers near
+  75% and clears the estimate after a successful compaction. If the context
+  window is unknown, the configured turn-count fallback remains active; never
+  tell users that automatic compaction is disabled just because the window is
+  unknown.
+- Enabled memory injects a bounded snapshot and exposes `memory_get` /
+  `memory_write` through the Runtime. The local fallback may save only a clear,
+  durable user request after a successful main chat; it is idempotent, revision
+  checked, and must reject credentials and sensitive personal data.
+- Root CHROOT Linux environments may use an external rootfs directly through a
+  symlink with a matching sidecar. Direct use makes package changes in the source
+  environment. Preserve Eta's own rootfs in a reversible slot; never copy the
+  external rootfs in direct mode. PRoot sources still use import/copy. Restore
+  and import paths must detect a live symlink even if SharedPreferences was not
+  persisted before process death.
+- Screen-off keep-alive holds CPU and Wi-Fi only while an active run exists and
+  the setting is enabled. Release both locks when the run ends or the service is
+  destroyed. This raises battery use and cannot prevent vendor force-stop or
+  network loss.
+- App selection rows stay compact and the installed-app picker retains the full
+  discoverable list; do not add a hard result cap.
+- The importable Eta engineering role card uses actual Runtime Skills names and
+  fetches Skill bodies on demand. Do not embed every installed Skill in the card
+  or system prompt.
+
+### v4.1.35 release checklist
+
+- [ ] Actions Lint and full unit tests pass.
+- [ ] Actions builds and verifies Debug/Release APKs and release ZIP.
+- [ ] The published Release contains the matching APK and ZIP; verify asset
+  checksums before handoff.
 
 ## v4.1.34 workspace, app picker, and optimization preset invariants
 
@@ -1003,8 +1041,8 @@ GitHub Actions' clean runner for the authoritative build and verification.
   `jobs.read()` as a JSONObject, unqualified runtime paths, and a nonexistent
   state-reader call. These were fixed in commit `fe5e2c8c`. The failures came
   from validating the separate ARTEX Go build without compiling Eta's Android
-  installer/manager; `AGENTS.md` now explicitly requires the Eta Build Action
-  for those Kotlin changes.
+  installer/manager; the then-current release contract required the Eta Build
+  Action for those Kotlin changes. The current checklist is maintained here.
 - Eta2 run [52286447979](https://github.com/yz8023/Eta2/actions/runs/52286447979)
   passed lint/unit tests, signed Debug/Release APK builds, APK verification,
   ZIP packaging, and formal Release publication at commit

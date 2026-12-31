@@ -20,6 +20,8 @@ import io.github.mangi.eta.agent.imagegen.ImageGenToolCatalog
 import io.github.mangi.eta.agent.imagegen.ImageGenToolExecutor
 import io.github.mangi.eta.agent.memory.AgentMemoryContext
 import io.github.mangi.eta.agent.memory.AgentMemoryContextBuilder
+import io.github.mangi.eta.agent.memory.AgentMemoryCaptureStatus
+import io.github.mangi.eta.agent.memory.AgentMemoryExplicitCapture
 import io.github.mangi.eta.agent.memory.ConversationMemoryPins
 import io.github.mangi.eta.agent.roleplay.CharacterMemoryTools
 import io.github.mangi.eta.agent.project.ProjectRunContext
@@ -57,6 +59,7 @@ import io.github.mangi.eta.data.repository.ExternalConversationRepository
 import io.github.mangi.eta.data.repository.ImageGenSettingsRepository
 import io.github.mangi.eta.data.repository.RuntimeConfigRepository
 import java.util.concurrent.atomic.AtomicReference
+import java.util.concurrent.atomic.AtomicBoolean
 import kotlinx.coroutines.runBlocking
 import org.json.JSONArray
 import org.json.JSONObject
@@ -113,6 +116,7 @@ internal class AgentRuntimeRunExecutor(
         var cancelled = false
         var checkpointRecorder: AgentRunCheckpointRecorder? = null
         val timing = AgentRunTiming(AndroidAgentLogger)
+        val modelMemoryWriteSucceeded = AtomicBoolean(false)
 
         // 失败清理需要在 try 外拿到会话 id。
         var memoryConversationId: String? = null
@@ -658,7 +662,10 @@ internal class AgentRuntimeRunExecutor(
                     if (call.name == "memory_write") {
                         runCatching { JSONObject(result.content) }.getOrNull()
                             ?.takeIf { it.optBoolean("ok") }
-                            ?.let { ConversationMemoryPins.recordOwnWrite(conversationId, it.optString("revision")) }
+                            ?.let {
+                                modelMemoryWriteSucceeded.set(true)
+                                ConversationMemoryPins.recordOwnWrite(conversationId, it.optString("revision"))
+                            }
                     }
                 }
             }
@@ -711,6 +718,30 @@ internal class AgentRuntimeRunExecutor(
                     entrySurfaceGuard,
                     checkpointRecorder,
                 )
+            }
+            if (
+                memoryEnabled &&
+                roleplayContext == null &&
+                conversationId != null &&
+                request.operation == AgentRuntimeWire.OP_CHAT &&
+                request.handoff?.source == AgentRuntimeWire.AGENT_UI_HANDOFF_SOURCE &&
+                !modelMemoryWriteSucceeded.get()
+            ) {
+                val capture = AgentMemoryExplicitCapture.capture(request.prompt)
+                when (capture.status) {
+                    AgentMemoryCaptureStatus.SAVED -> {
+                        ConversationMemoryPins.recordOwnWrite(conversationId, capture.revision)
+                        AndroidAgentLogger.info("Explicit long-term preference saved to MEMORY.md")
+                    }
+                    AgentMemoryCaptureStatus.FAILED,
+                    AgentMemoryCaptureStatus.CONFLICT,
+                    -> AndroidAgentLogger.warnThrottled("agent_memory_explicit_capture_failed") {
+                        "Explicit long-term preference could not be saved"
+                    }
+                    AgentMemoryCaptureStatus.NOT_EXPLICIT,
+                    AgentMemoryCaptureStatus.ALREADY_PRESENT,
+                    -> Unit
+                }
             }
             response = completedResponse
             AgentRuntimeWire.RunResult(

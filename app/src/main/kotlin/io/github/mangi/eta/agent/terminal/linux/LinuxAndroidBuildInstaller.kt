@@ -78,7 +78,15 @@ internal class LinuxAndroidBuildInstaller(
 ) {
     private val rootfs = LinuxEnvironmentPaths.rootfsDir(context, distribution)
 
-    fun isReady(): Boolean = distribution == LinuxDistribution.DEBIAN && linuxAndroidBuildReady(rootfs)
+    fun isReady(): Boolean =
+        distribution == LinuxDistribution.DEBIAN &&
+            (linuxAndroidBuildReady(rootfs) ||
+                LinuxDirectProfileStatus.isReady(
+                    context,
+                    rootfs,
+                    PROFILE_ID,
+                    AlpineEnvironmentPaths.ANDROID_BUILD_REVISION,
+                ))
 
     suspend fun install(
         onProgress: suspend (AndroidBuildInstallProgress) -> Unit = {},
@@ -104,8 +112,9 @@ internal class LinuxAndroidBuildInstaller(
             )
         if (isReady()) return@withContext AndroidBuildInstallResult.AlreadyReady
         onProgress(AndroidBuildInstallProgress(AndroidBuildInstallStage.CHECKING))
+        val directRootfs = LinuxEnvironmentPaths.directRootfsTarget(rootfs.absolutePath) != null
         if (!LinuxEnvironmentPaths.rootfsReady(rootfs.absolutePath) ||
-            !File(rootfs, AlpineEnvironmentPaths.COMMON_TOOLS_MARKER).isFile
+            (!directRootfs && !File(rootfs, AlpineEnvironmentPaths.COMMON_TOOLS_MARKER).isFile)
         ) {
             return@withContext AndroidBuildInstallResult.EnvironmentNotReady
         }
@@ -172,6 +181,12 @@ internal class LinuxAndroidBuildInstaller(
             rollback(rootfs)
             return@withContext AndroidBuildInstallResult.Failed(AndroidBuildInstallStage.VERIFYING)
         }
+        LinuxDirectProfileStatus.markReady(
+            context,
+            rootfs,
+            PROFILE_ID,
+            AlpineEnvironmentPaths.ANDROID_BUILD_REVISION,
+        )
 
         cleanupAfterSuccess(rootfs, downloadedArtifacts.values)
         onProgress(AndroidBuildInstallProgress(AndroidBuildInstallStage.COMPLETE))

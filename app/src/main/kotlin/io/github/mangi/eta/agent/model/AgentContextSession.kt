@@ -44,7 +44,11 @@ internal class AgentContextSession(
     fun snapshot(): AgentContextSnapshot? = committedSnapshot
 
     fun observeInputTokens(tokens: Int?) {
-        inputTokens = tokens?.takeIf { it >= 0 }
+        tokens?.takeIf { it >= 0 }?.let { inputTokens = it }
+    }
+
+    fun observeEstimatedInputTokens(tokens: Int) {
+        inputTokens = maxOf(inputTokens ?: 0, tokens.coerceAtLeast(0))
     }
 
     fun userAppended() {
@@ -170,6 +174,6 @@ internal class AgentContextSession(
     }
 
     private companion object {
-        const val TRIGGER_RATIO = 0.85
+        const val TRIGGER_RATIO = 0.75
     }
 }

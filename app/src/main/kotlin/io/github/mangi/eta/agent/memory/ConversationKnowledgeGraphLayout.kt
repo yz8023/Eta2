@@ -3,149 +3,127 @@ package io.github.mangi.eta.agent.memory
 import kotlin.math.PI
 import kotlin.math.abs
 import kotlin.math.cos
-import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.sin
+import kotlin.math.sqrt
 
 internal data class ConversationKnowledgeGraphPoint(
     val x: Float,
     val y: Float,
 )
 
-/** Deterministic category constellations: one real, well-connected node is the hub of each cluster. */
+/**
+ * Deterministic chronological star field. Older knowledge stays near the core and newer items
+ * grow outward; category affects the phase, while the saved graph order remains the source of truth.
+ */
 internal object ConversationKnowledgeGraphLayout {
-    private const val NODE_GAP = 4f
-    private const val MAX_FIRST_ORBIT_NODES = 6
+    private const val EDGE_GUTTER = 5f
+    private const val MIN_SEPARATION_RATIO = 0.62f
+    private const val GOLDEN_ANGLE = 2.3999632
+    private const val COLLISION_PASSES = 36
 
     fun layout(
         nodes: List<ConversationKnowledgeNode>,
-        edges: List<ConversationKnowledgeEdge>,
         width: Float,
         height: Float,
         nodeWidth: Float,
         nodeHeight: Float,
     ): Map<String, ConversationKnowledgeGraphPoint> {
         if (nodes.isEmpty() || width <= 0f || height <= 0f) return emptyMap()
-        val safeWidth = max(width, nodeWidth + NODE_GAP * 2f)
-        val safeHeight = max(height, nodeHeight + NODE_GAP * 2f)
-        val categoryAnchors = mapOf(
-            ConversationKnowledgeCategory.MEMORY to (safeWidth * 0.26f to safeHeight * 0.26f),
-            ConversationKnowledgeCategory.REQUIREMENT to (safeWidth * 0.74f to safeHeight * 0.26f),
-            ConversationKnowledgeCategory.CONCLUSION to (safeWidth * 0.26f to safeHeight * 0.74f),
-            ConversationKnowledgeCategory.EXPERIENCE to (safeWidth * 0.74f to safeHeight * 0.74f),
-        )
-        val degree = mutableMapOf<String, Int>()
-        edges.forEach { edge ->
-            degree[edge.fromId] = (degree[edge.fromId] ?: 0) + 1
-            degree[edge.toId] = (degree[edge.toId] ?: 0) + 1
-        }
-        val positions = mutableMapOf<String, ConversationKnowledgeGraphPoint>()
-        val maxOrbitX = (safeWidth * 0.23f - nodeWidth / 2f - NODE_GAP).coerceAtLeast(0f)
-        val maxOrbitY = (safeHeight * 0.23f - nodeHeight / 2f - NODE_GAP).coerceAtLeast(0f)
-        val firstOrbit = min(maxOrbitX, maxOrbitY) * 0.9f
 
-        ConversationKnowledgeCategory.entries.forEach { category ->
-            val cluster = nodes.filter { it.category == category }
-                .sortedWith(
-                    compareByDescending<ConversationKnowledgeNode> { degree[it.id] ?: 0 }
-                        .thenBy(ConversationKnowledgeNode::order)
-                        .thenBy(ConversationKnowledgeNode::id),
-                )
-            if (cluster.isEmpty()) return@forEach
-            val center = categoryAnchors.getValue(category)
-            positions[cluster.first().id] = ConversationKnowledgeGraphPoint(center.first, center.second)
-            cluster.drop(1).forEachIndexed { index, node ->
-                val ring = index / MAX_FIRST_ORBIT_NODES + 1
-                val slot = index % MAX_FIRST_ORBIT_NODES
-                val slotsInRing = min(
-                    MAX_FIRST_ORBIT_NODES,
-                    (cluster.size - 1 - (ring - 1) * MAX_FIRST_ORBIT_NODES).coerceAtLeast(1),
-                )
-                val phase = ((cluster.first().id.hashCode().toLong() and 0x7fffffffL) % 10_000L) /
-                    10_000f * (PI * 2.0)
-                val angle = phase + (2.0 * PI * slot / slotsInRing.coerceAtLeast(1))
-                val radius = min(firstOrbit * ring, min(maxOrbitX, maxOrbitY))
-                positions[node.id] = ConversationKnowledgeGraphPoint(
-                    x = (center.first + cos(angle).toFloat() * radius)
-                        .coerceIn(nodeWidth / 2f + NODE_GAP, safeWidth - nodeWidth / 2f - NODE_GAP),
-                    y = (center.second + sin(angle).toFloat() * radius)
-                        .coerceIn(nodeHeight / 2f + NODE_GAP, safeHeight - nodeHeight / 2f - NODE_GAP),
-                )
-            }
+        val safeNodeWidth = min(nodeWidth.coerceAtLeast(1f), width)
+        val safeNodeHeight = min(nodeHeight.coerceAtLeast(1f), height)
+        val horizontalGutter = min(EDGE_GUTTER, (width - safeNodeWidth) / 2f)
+        val verticalGutter = min(EDGE_GUTTER, (height - safeNodeHeight) / 2f)
+        val left = safeNodeWidth / 2f + horizontalGutter
+        val right = width - safeNodeWidth / 2f - horizontalGutter
+        val top = safeNodeHeight / 2f + verticalGutter
+        val bottom = height - safeNodeHeight / 2f - verticalGutter
+        val centerX = (left + right) / 2f
+        val centerY = (top + bottom) / 2f
+        val radiusX = ((right - left) / 2f * 0.96f).coerceAtLeast(0f)
+        val radiusY = ((bottom - top) / 2f * 0.96f).coerceAtLeast(0f)
+        val orderedNodes = nodes.sortedWith(
+            compareBy<ConversationKnowledgeNode>(ConversationKnowledgeNode::order)
+                .thenBy(ConversationKnowledgeNode::id),
+        )
+        val positions = linkedMapOf<String, ConversationKnowledgeGraphPoint>()
+        val lastIndex = (orderedNodes.lastIndex).coerceAtLeast(1)
+
+        orderedNodes.forEachIndexed { index, node ->
+            val progress = index.toFloat() / lastIndex
+            val radius = sqrt(progress)
+            val angle = index * GOLDEN_ANGLE +
+                node.category.ordinal * (2.0 * PI / ConversationKnowledgeCategory.entries.size)
+            positions[node.id] = ConversationKnowledgeGraphPoint(
+                x = centerX + cos(angle).toFloat() * radiusX * radius,
+                y = centerY + sin(angle).toFloat() * radiusY * radius,
+            )
         }
+
         return resolveCollisions(
-            nodes = nodes,
+            nodes = orderedNodes,
             positions = positions,
-            width = safeWidth,
-            height = safeHeight,
-            nodeWidth = nodeWidth,
-            nodeHeight = nodeHeight,
+            left = left,
+            right = right,
+            top = top,
+            bottom = bottom,
+            requiredX = safeNodeWidth * MIN_SEPARATION_RATIO,
+            requiredY = safeNodeHeight * MIN_SEPARATION_RATIO,
         )
     }
 
-    /** Stable minimum-separation pass keeps dense clusters readable on narrow screens. */
+    /** Stable small-node spacing pass; any remaining close stars can be separated by zooming in. */
     private fun resolveCollisions(
         nodes: List<ConversationKnowledgeNode>,
         positions: MutableMap<String, ConversationKnowledgeGraphPoint>,
-        width: Float,
-        height: Float,
-        nodeWidth: Float,
-        nodeHeight: Float,
+        left: Float,
+        right: Float,
+        top: Float,
+        bottom: Float,
+        requiredX: Float,
+        requiredY: Float,
     ): Map<String, ConversationKnowledgeGraphPoint> {
-        val ordered = nodes.sortedWith(
-            compareBy<ConversationKnowledgeNode> { it.category.ordinal }
-                .thenBy(ConversationKnowledgeNode::order)
-                .thenBy(ConversationKnowledgeNode::id),
-        )
-        val minX = nodeWidth / 2f + NODE_GAP
-        val maxX = (width - nodeWidth / 2f - NODE_GAP).coerceAtLeast(minX)
-        val minY = nodeHeight / 2f + NODE_GAP
-        val maxY = (height - nodeHeight / 2f - NODE_GAP).coerceAtLeast(minY)
-        val requiredX = nodeWidth + NODE_GAP
-        val requiredY = nodeHeight + NODE_GAP
-
-        repeat(MAX_COLLISION_PASSES) {
+        repeat(COLLISION_PASSES) {
             var moved = false
-            for (leftIndex in ordered.indices) {
-                val leftNode = ordered[leftIndex]
-                for (rightIndex in leftIndex + 1 until ordered.size) {
-                    val rightNode = ordered[rightIndex]
-                    val left = positions[leftNode.id] ?: continue
-                    val right = positions[rightNode.id] ?: continue
-                    val dx = left.x - right.x
-                    val dy = left.y - right.y
-                    val overlapX = requiredX - abs(dx)
-                    val overlapY = requiredY - abs(dy)
+            for (leftIndex in nodes.indices) {
+                val leftNode = nodes[leftIndex]
+                for (rightIndex in leftIndex + 1 until nodes.size) {
+                    val rightNode = nodes[rightIndex]
+                    val leftPoint = positions[leftNode.id] ?: continue
+                    val rightPoint = positions[rightNode.id] ?: continue
+                    val overlapX = requiredX - abs(leftPoint.x - rightPoint.x)
+                    val overlapY = requiredY - abs(leftPoint.y - rightPoint.y)
                     if (overlapX <= 0f || overlapY <= 0f) continue
-
                     moved = true
+
                     if (overlapX <= overlapY) {
                         val direction = when {
-                            dx < 0f -> -1f
-                            dx > 0f -> 1f
+                            leftPoint.x < rightPoint.x -> -1f
+                            leftPoint.x > rightPoint.x -> 1f
                             leftNode.id < rightNode.id -> -1f
                             else -> 1f
                         }
                         val shift = overlapX / 2f + 0.5f
-                        positions[leftNode.id] = left.copy(
-                            x = (left.x + direction * shift).coerceIn(minX, maxX),
+                        positions[leftNode.id] = leftPoint.copy(
+                            x = (leftPoint.x + direction * shift).coerceIn(left, right),
                         )
-                        positions[rightNode.id] = right.copy(
-                            x = (right.x - direction * shift).coerceIn(minX, maxX),
+                        positions[rightNode.id] = rightPoint.copy(
+                            x = (rightPoint.x - direction * shift).coerceIn(left, right),
                         )
                     } else {
                         val direction = when {
-                            dy < 0f -> -1f
-                            dy > 0f -> 1f
+                            leftPoint.y < rightPoint.y -> -1f
+                            leftPoint.y > rightPoint.y -> 1f
                             leftNode.id < rightNode.id -> -1f
                             else -> 1f
                         }
                         val shift = overlapY / 2f + 0.5f
-                        positions[leftNode.id] = left.copy(
-                            y = (left.y + direction * shift).coerceIn(minY, maxY),
+                        positions[leftNode.id] = leftPoint.copy(
+                            y = (leftPoint.y + direction * shift).coerceIn(top, bottom),
                         )
-                        positions[rightNode.id] = right.copy(
-                            y = (right.y - direction * shift).coerceIn(minY, maxY),
+                        positions[rightNode.id] = rightPoint.copy(
+                            y = (rightPoint.y - direction * shift).coerceIn(top, bottom),
                         )
                     }
                 }
@@ -154,6 +132,4 @@ internal object ConversationKnowledgeGraphLayout {
         }
         return positions
     }
-
-    private const val MAX_COLLISION_PASSES = 48
 }

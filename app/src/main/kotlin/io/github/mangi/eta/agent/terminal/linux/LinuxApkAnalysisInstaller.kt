@@ -52,13 +52,15 @@ internal fun linuxApkAnalysisReady(rootfs: File): Boolean {
 
 internal fun linuxApkJavaInstallCommand(distribution: LinuxDistribution): String {
     val install = when (distribution) {
-        LinuxDistribution.ALPINE -> "/usr/local/bin/eta-apk install openjdk25-jdk"
-        LinuxDistribution.DEBIAN -> "/usr/local/bin/eta-apt install openjdk-25-jdk-headless"
+        LinuxDistribution.ALPINE -> linuxEnsurePackagesCommand(distribution, listOf("openjdk25-jdk"))
+        LinuxDistribution.DEBIAN -> linuxEnsurePackagesCommand(distribution, listOf("openjdk-25-jdk-headless"))
     }
     return buildString {
         appendLine("eta_previous_java=\$(readlink -f /usr/bin/java 2>/dev/null || true)")
         appendLine("eta_previous_javac=\$(readlink -f /usr/bin/javac 2>/dev/null || true)")
-        appendLine(install)
+        appendLine("(")
+        install.lineSequence().forEach { appendLine("  $it") }
+        appendLine(")")
         appendLine("eta_install_status=\$?")
         if (distribution == LinuxDistribution.DEBIAN) {
             appendLine("if [ -n \"\$eta_previous_java\" ] && [ -x \"\$eta_previous_java\" ]; then update-alternatives --set java \"\$eta_previous_java\" >/dev/null 2>&1 || true; fi")
@@ -79,7 +81,14 @@ internal class LinuxApkAnalysisInstaller(
 ) {
     private val rootfs = LinuxEnvironmentPaths.rootfsDir(context, distribution)
 
-    fun isReady(): Boolean = linuxApkAnalysisReady(rootfs)
+    fun isReady(): Boolean =
+        linuxApkAnalysisReady(rootfs) ||
+            LinuxDirectProfileStatus.isReady(
+                context,
+                rootfs,
+                "apk-analysis",
+                AlpineEnvironmentPaths.APK_ANALYSIS_REVISION,
+            )
 
     suspend fun install(
         onProgress: suspend (ApkAnalysisInstallProgress) -> Unit = {},
@@ -97,8 +106,9 @@ internal class LinuxApkAnalysisInstaller(
     ): ApkAnalysisInstallResult = withContext(Dispatchers.IO) {
         if (isReady()) return@withContext ApkAnalysisInstallResult.AlreadyReady
         onProgress(ApkAnalysisInstallProgress(ApkAnalysisInstallStage.CHECKING))
+        val directRootfs = LinuxEnvironmentPaths.directRootfsTarget(rootfs.absolutePath) != null
         if (!LinuxEnvironmentPaths.rootfsReady(rootfs.absolutePath) ||
-            !File(rootfs, AlpineEnvironmentPaths.COMMON_TOOLS_MARKER).isFile
+            (!directRootfs && !File(rootfs, AlpineEnvironmentPaths.COMMON_TOOLS_MARKER).isFile)
         ) {
             return@withContext ApkAnalysisInstallResult.EnvironmentNotReady
         }
@@ -162,6 +172,12 @@ internal class LinuxApkAnalysisInstaller(
             rollback(rootfs)
             return@withContext ApkAnalysisInstallResult.Failed(ApkAnalysisInstallStage.VERIFYING)
         }
+        LinuxDirectProfileStatus.markReady(
+            context,
+            rootfs,
+            "apk-analysis",
+            AlpineEnvironmentPaths.APK_ANALYSIS_REVISION,
+        )
 
         cleanupAfterSuccess(rootfs, downloadedArtifacts.values)
         onProgress(ApkAnalysisInstallProgress(ApkAnalysisInstallStage.COMPLETE))
