@@ -1483,4 +1483,7 @@ GitHub Actions' clean runner for the authoritative build and verification.
   substantial visible content turnover and small opposite-axis event jitter.
   These have migration, capability, and boundary regression tests. Catalog
   metadata is not a live test of every provider account or endpoint.
+- Upstream `fbeb93f0` routes an already-foreground target back to the main
+  screen even for virtual requests; keep that exception excluded because it
+  conflicts with Eta2's background virtual-display contract.
 
