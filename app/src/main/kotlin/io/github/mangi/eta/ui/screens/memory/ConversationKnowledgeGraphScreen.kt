@@ -711,6 +711,7 @@ private fun FilterChip(
                 CircleShape,
             )
             .clickable(role = Role.Button, onClick = onClick)
+            .semantics { contentDescription = label }
             .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp),

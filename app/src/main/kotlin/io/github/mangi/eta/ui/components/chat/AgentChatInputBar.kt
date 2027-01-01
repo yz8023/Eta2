@@ -223,6 +223,7 @@ internal fun AgentChatInputBar(
     modifier: Modifier = Modifier,
 ) {
     val context = LocalContext.current
+    val longTextFilePrompt = stringResource(R.string.chat_long_text_file_prompt)
     val keyboard = LocalSoftwareKeyboardController.current
     val hapticFeedback = LocalHapticFeedback.current
     val focusRequester = remember { FocusRequester() }
@@ -564,9 +565,7 @@ internal fun AgentChatInputBar(
                                                     kind = AgentFileReferenceKind.File,
                                                 ),
                                             )
-                                            textFieldState.setTextAndPlaceCursorAtEnd(
-                                                context.getString(R.string.chat_long_text_file_prompt),
-                                            )
+                                            textFieldState.setTextAndPlaceCursorAtEnd(longTextFilePrompt)
                                             moduleDraftFocusVersion += 1
                                         } catch (cancelled: kotlinx.coroutines.CancellationException) {
                                             throw cancelled
