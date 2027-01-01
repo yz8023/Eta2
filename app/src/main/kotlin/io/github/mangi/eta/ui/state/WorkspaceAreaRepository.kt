@@ -22,6 +22,8 @@ internal data class WorkspaceAreaOption(
     val summary: String,
     val path: String,
     val requiresRoot: Boolean = false,
+    val customLocationId: String? = null,
+    val group: String = "",
 )
 
 internal object WorkspaceAreaRepository {
@@ -123,6 +125,18 @@ internal object WorkspaceAreaRepository {
             summary = appContext.getString(R.string.capability_workspace_private_summary),
             path = privatePath,
         )
+        WorkspaceDirectoryRegistry.list(appContext).forEach { saved ->
+            areas += WorkspaceAreaOption(
+                id = "saved:${saved.id}",
+                title = saved.name,
+                summary = saved.path,
+                path = saved.path,
+                requiresRoot = saved.path.startsWith("/data/") &&
+                    !saved.path.startsWith(appContext.filesDir.absolutePath),
+                customLocationId = saved.id,
+                group = saved.group,
+            )
+        }
         areas.distinctBy { it.path }
     }
 }

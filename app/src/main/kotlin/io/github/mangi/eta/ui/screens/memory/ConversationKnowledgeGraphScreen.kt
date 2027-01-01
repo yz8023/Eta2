@@ -21,9 +21,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
-import androidx.compose.foundation.text.BasicTextField
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.text.BasicTextField
+import androidx.compose.foundation.text.selection.SelectionContainer
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableFloatStateOf
@@ -38,10 +39,11 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.SolidColor
 import androidx.compose.ui.graphics.StrokeCap
+import androidx.compose.ui.graphics.drawscope.DrawScope
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
-import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -54,23 +56,23 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import io.github.mangi.eta.R
+import io.github.mangi.eta.agent.memory.AgentKnowledgeGraph
+import io.github.mangi.eta.agent.memory.AgentKnowledgeGraphBuilder
+import io.github.mangi.eta.agent.memory.AgentKnowledgeGraphNode
+import io.github.mangi.eta.agent.memory.ConversationGraphSourceKind
 import io.github.mangi.eta.agent.memory.ConversationKnowledgeCategory
 import io.github.mangi.eta.agent.memory.ConversationKnowledgeEdge
 import io.github.mangi.eta.agent.memory.ConversationKnowledgeEdgeProvenance
-import io.github.mangi.eta.agent.memory.ConversationKnowledgeGraphLayout
-import io.github.mangi.eta.agent.memory.ConversationKnowledgeGraphScope
 import io.github.mangi.eta.agent.memory.ConversationKnowledgeGraph
 import io.github.mangi.eta.agent.memory.ConversationKnowledgeGraphBuilder
 import io.github.mangi.eta.agent.memory.ConversationKnowledgeGraphCodec
-import io.github.mangi.eta.agent.memory.AgentKnowledgeGraph
-import io.github.mangi.eta.agent.memory.AgentKnowledgeGraphBuilder
+import io.github.mangi.eta.agent.memory.ConversationKnowledgeGraphLayout
+import io.github.mangi.eta.agent.memory.ConversationKnowledgeGraphScope
 import io.github.mangi.eta.agent.memory.ConversationKnowledgeNode
 import io.github.mangi.eta.ui.components.PageScaffold
 import io.github.mangi.eta.ui.layout.horizontalCutoutPadding
 import io.github.mangi.eta.ui.state.ConversationKnowledgeGraphUiState
 import java.util.Locale
-import kotlin.math.abs
-import kotlin.math.min
 import kotlin.math.sqrt
 import top.yukonga.miuix.kmp.basic.InfiniteProgressIndicator
 import top.yukonga.miuix.kmp.basic.Icon
@@ -82,6 +84,11 @@ import top.yukonga.miuix.kmp.icon.symbol.Search
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
 
+/**
+ * Fresh evidence-map screen. The old chronological star-field renderer was replaced wholesale:
+ * recurring topics form islands, saved edges carry the only relationships, and source details stay
+ * attached to each point.
+ */
 @Composable
 internal fun ConversationKnowledgeGraphScreen(
     conversationId: String?,
@@ -107,6 +114,12 @@ internal fun ConversationKnowledgeGraphScreen(
     var selectedCategory by rememberSaveable(conversationId, graphScope) {
         mutableStateOf<ConversationKnowledgeCategory?>(null)
     }
+    var zoom by rememberSaveable(conversationId, graphScope) { mutableFloatStateOf(1f) }
+    var panX by rememberSaveable(conversationId, graphScope) { mutableFloatStateOf(0f) }
+    var panY by rememberSaveable(conversationId, graphScope) { mutableFloatStateOf(0f) }
+    var selectedIds by remember(conversationId, graphScope) { mutableStateOf(selectedNodeIds.toSet()) }
+    var focusedNodeId by remember(conversationId, graphScope) { mutableStateOf<String?>(null) }
+
     val conversationGraph = state.graph.takeIf { state.conversationId == conversationId }
     val memoryGraph = remember(longTermMemoryGraph) { longTermGraphAsConversationGraph(longTermMemoryGraph) }
     val graph = when (graphScope) {
@@ -121,18 +134,13 @@ internal fun ConversationKnowledgeGraphScreen(
     val hasError = graphScope == ConversationKnowledgeGraphScope.CONVERSATION &&
         state.hasError &&
         state.conversationId == conversationId
-    val graphNeedsRefresh = graphScope == ConversationKnowledgeGraphScope.CONVERSATION &&
+    val needsRefresh = graphScope == ConversationKnowledgeGraphScope.CONVERSATION &&
         (conversationGraph?.schemaVersion ?: ConversationKnowledgeGraphCodec.CURRENT_VERSION) <
         ConversationKnowledgeGraphCodec.CURRENT_VERSION
-    val canUseGraphSelection = selectionEnabled && !graphNeedsRefresh
-    var zoom by rememberSaveable(conversationId) { mutableFloatStateOf(1f) }
-    var panX by rememberSaveable(conversationId) { mutableFloatStateOf(0f) }
-    var panY by rememberSaveable(conversationId) { mutableFloatStateOf(0f) }
-    var selectedIds by remember(conversationId) { mutableStateOf(selectedNodeIds.toSet()) }
-    var focusedNodeId by remember(conversationId) { mutableStateOf<String?>(null) }
+    val canUseSelection = selectionEnabled && !needsRefresh
     val allNodes = graph?.nodes.orEmpty()
     val normalizedQuery = searchQuery.trim().lowercase(Locale.ROOT)
-    val filteredNodes = allNodes.filter { node ->
+    val visibleNodes = allNodes.filter { node ->
         (selectedCategory == null || node.category == selectedCategory) &&
             (
                 normalizedQuery.isBlank() ||
@@ -140,45 +148,29 @@ internal fun ConversationKnowledgeGraphScreen(
                     node.body.lowercase(Locale.ROOT).contains(normalizedQuery) ||
                     node.topics.any { it.lowercase(Locale.ROOT).contains(normalizedQuery) }
                 )
-    }
-    val degreeByNodeId = remember(graph?.edges) {
-        graph?.edges.orEmpty()
-            .flatMap { listOf(it.fromId, it.toId) }
-            .groupingBy { it }
-            .eachCount()
-    }
-    val visibleNodes = filteredNodes.sortedWith(
-        compareBy<ConversationKnowledgeNode>(ConversationKnowledgeNode::order)
-            .thenBy(ConversationKnowledgeNode::id),
-    )
+    }.sortedWith(compareBy<ConversationKnowledgeNode> { it.order }.thenBy { it.id })
     val visibleIds = visibleNodes.mapTo(mutableSetOf()) { it.id }
     val validSelectedIds = selectedIds intersect allNodes.mapTo(mutableSetOf()) { it.id }
-    val visibleSelectedIds = validSelectedIds intersect visibleIds
-    val focusedEdgeNodeIds = visibleSelectedIds + listOfNotNull(focusedNodeId?.takeIf { it in visibleIds })
-    val candidateEdges = graph?.edges.orEmpty().filter { it.fromId in visibleIds && it.toId in visibleIds }
-    val visibleEdges = if (focusedEdgeNodeIds.isNotEmpty()) {
+    val focusedNode = visibleNodes.firstOrNull { it.id == focusedNodeId }
+    val activeNodeIds = validSelectedIds + listOfNotNull(focusedNode?.id)
+    val candidateEdges = graph?.edges.orEmpty().filter {
+        it.fromId in visibleIds && it.toId in visibleIds
+    }
+    val visibleEdges = if (activeNodeIds.isNotEmpty()) {
         candidateEdges
+            .filter { it.fromId in activeNodeIds || it.toId in activeNodeIds }
             .sortedWith(
-                compareByDescending<ConversationKnowledgeEdge> {
-                    it.fromId in focusedEdgeNodeIds || it.toId in focusedEdgeNodeIds
-                }.thenBy {
+                compareBy<ConversationKnowledgeEdge> {
                     if (it.provenance == ConversationKnowledgeEdgeProvenance.EXTRACTED) 0 else 1
                 }.thenByDescending { it.evidence.size },
             )
-            .filter { edge ->
-                edge.fromId in focusedEdgeNodeIds || edge.toId in focusedEdgeNodeIds
-            }
-            .take(MAX_FOCUSED_GRAPH_EDGES)
+            .take(MAX_ACTIVE_EDGES)
     } else {
         emptyList()
     }
     val omittedNodes = (graph?.omittedNodeCount ?: 0) +
-        (filteredNodes.size - visibleNodes.size).coerceAtLeast(0)
-    val omittedMessages = graph?.omittedSourceMessageCount ?: 0
-    val focusedNode = visibleNodes.firstOrNull { it.id == focusedNodeId }
-    val labeledNodeIds = visibleSelectedIds + listOfNotNull(focusedNode?.id)
-    val colors = MiuixTheme.colorScheme
-    val graphSummary = if (graphScope == ConversationKnowledgeGraphScope.CONVERSATION) {
+        (allNodes.size - visibleNodes.size).coerceAtLeast(0)
+    val graphCount = if (graphScope == ConversationKnowledgeGraphScope.CONVERSATION) {
         stringResource(
             R.string.conversation_graph_count,
             graph?.nodes?.size ?: 0,
@@ -199,8 +191,7 @@ internal fun ConversationKnowledgeGraphScreen(
         actions = {
             TextButton(
                 text = stringResource(
-                    if (syncing) R.string.conversation_graph_syncing
-                    else R.string.conversation_graph_sync,
+                    if (syncing) R.string.conversation_graph_syncing else R.string.conversation_graph_sync,
                 ),
                 enabled = canSync,
                 onClick = { onSync(graphScope) },
@@ -223,19 +214,19 @@ internal fun ConversationKnowledgeGraphScreen(
             Row(
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 8.dp),
+                    .padding(horizontal = 16.dp, vertical = 6.dp),
                 verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                horizontalArrangement = Arrangement.spacedBy(10.dp),
             ) {
                 Text(
-                    text = graphSummary,
+                    text = graphCount,
                     modifier = Modifier.weight(1f),
                     style = MiuixTheme.textStyles.footnote1,
-                    color = colors.onSurfaceVariantSummary,
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
-                GraphScopePill(
+                ScopeSwitch(
                     scope = graphScope,
                     onClick = {
                         graphScope = if (graphScope == ConversationKnowledgeGraphScope.CONVERSATION) {
@@ -243,6 +234,7 @@ internal fun ConversationKnowledgeGraphScreen(
                         } else {
                             ConversationKnowledgeGraphScope.CONVERSATION
                         }
+                        focusedNodeId = null
                     },
                 )
             }
@@ -256,7 +248,7 @@ internal fun ConversationKnowledgeGraphScreen(
                 ),
                 modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
                 style = MiuixTheme.textStyles.footnote2,
-                color = colors.onSurfaceVariantSummary,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -266,105 +258,108 @@ internal fun ConversationKnowledgeGraphScreen(
                 onClear = { searchQuery = "" },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 16.dp, vertical = 6.dp),
+                    .padding(horizontal = 16.dp, vertical = 7.dp),
             )
-            GraphLegend(
-                selectedCategory = selectedCategory,
-                onSelectCategory = { selectedCategory = it },
+            CategoryFilters(
+                selected = selectedCategory,
+                onSelect = {
+                    selectedCategory = if (it == selectedCategory) null else it
+                    focusedNodeId = null
+                },
                 modifier = Modifier
                     .fillMaxWidth()
-                    .padding(horizontal = 12.dp, vertical = 2.dp),
+                    .padding(horizontal = 12.dp),
             )
-            GraphRelationLegend(
-                modifier = Modifier.padding(start = 16.dp, bottom = 4.dp),
-            )
-            if (graphNeedsRefresh) {
+            Row(
+                modifier = Modifier.padding(start = 16.dp, top = 4.dp, bottom = 4.dp),
+                horizontalArrangement = Arrangement.spacedBy(12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                RelationLegend(extracted = true)
+                RelationLegend(extracted = false)
                 Text(
-                    text = stringResource(R.string.conversation_graph_refresh_required),
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
-                    style = MiuixTheme.textStyles.footnote2,
-                    color = colors.primary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
+                    text = stringResource(R.string.conversation_graph_local_only_badge),
+                    style = MiuixTheme.textStyles.footnote2.copy(fontSize = 9.sp),
+                    color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 )
+            }
+            if (needsRefresh) {
+                InfoLine(text = stringResource(R.string.conversation_graph_refresh_required), error = false)
             }
             if (omittedNodes > 0) {
-                Text(
+                InfoLine(
                     text = stringResource(R.string.conversation_graph_omitted, omittedNodes),
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
-                    style = MiuixTheme.textStyles.footnote2,
-                    color = colors.onSurfaceVariantSummary,
-                    maxLines = 1,
+                    error = false,
                 )
             }
-            if (omittedMessages > 0) {
-                Text(
-                    text = stringResource(R.string.conversation_graph_messages_omitted, omittedMessages),
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
-                    style = MiuixTheme.textStyles.footnote2,
-                    color = colors.onSurfaceVariantSummary,
-                    maxLines = 1,
+            if ((graph?.omittedSourceMessageCount ?: 0) > 0) {
+                InfoLine(
+                    text = stringResource(
+                        R.string.conversation_graph_messages_omitted,
+                        graph?.omittedSourceMessageCount ?: 0,
+                    ),
+                    error = false,
                 )
             }
             if (hasError) {
-                Text(
-                    text = stringResource(R.string.conversation_graph_sync_failed),
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
-                    style = MiuixTheme.textStyles.footnote2,
-                    color = colors.error,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                InfoLine(text = stringResource(R.string.conversation_graph_sync_failed), error = true)
             } else if (
                 graphScope == ConversationKnowledgeGraphScope.CONVERSATION &&
                 conversationId != null &&
                 !syncEnabled &&
-                !syncing &&
-                !loading
+                !loading &&
+                !syncing
             ) {
-                Text(
-                    text = stringResource(R.string.conversation_graph_sync_busy),
-                    modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
-                    style = MiuixTheme.textStyles.footnote2,
-                    color = colors.onSurfaceVariantSummary,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+                InfoLine(text = stringResource(R.string.conversation_graph_sync_busy), error = false)
             }
 
             BoxWithConstraints(
                 modifier = Modifier
                     .fillMaxWidth()
                     .weight(1f)
-                    .padding(horizontal = 12.dp)
+                    .padding(horizontal = 12.dp, vertical = 5.dp)
                     .clip(RoundedCornerShape(24.dp))
-                    .background(Color(0xFF0C1420)),
+                    .background(Color(0xFF09131D)),
             ) {
-                val mapWidth = maxWidth
-                val mapHeight = maxHeight
                 val density = LocalDensity.current
-                val placements = remember(visibleNodes, visibleEdges, mapWidth, mapHeight, density) {
+                val mapWidthDp = maxWidth
+                val mapHeightDp = maxHeight
+                val placedNodes = remember(
+                    visibleNodes,
+                    candidateEdges,
+                    maxWidth,
+                    maxHeight,
+                    density,
+                ) {
                     with(density) {
                         val points = ConversationKnowledgeGraphLayout.layout(
                             nodes = visibleNodes,
-                            width = mapWidth.toPx(),
-                            height = mapHeight.toPx(),
-                            nodeWidth = GRAPH_NODE_WIDTH.toPx(),
-                            nodeHeight = GRAPH_NODE_HEIGHT.toPx(),
+                            edges = candidateEdges,
+                            width = maxWidth.toPx(),
+                            height = maxHeight.toPx(),
+                            nodeWidth = MAP_NODE_SIZE.toPx(),
+                            nodeHeight = MAP_NODE_SIZE.toPx(),
                         )
                         visibleNodes.mapNotNull { node ->
-                            val point = points[node.id] ?: return@mapNotNull null
-                            PlacedConversationNode(
-                                node = node,
-                                x = (point.x - GRAPH_NODE_WIDTH.toPx() / 2f).toDp(),
-                                y = (point.y - GRAPH_NODE_HEIGHT.toPx() / 2f).toDp(),
-                                center = Offset(point.x, point.y),
-                            )
+                            points[node.id]?.let { point ->
+                                PlacedNode(
+                                    node = node,
+                                    center = Offset(point.x, point.y),
+                                    clusterId = point.clusterId,
+                                    clusterTitle = point.clusterTitle,
+                                    clusterCenter = Offset(point.clusterCenterX, point.clusterCenterY),
+                                )
+                            }
                         }
                     }
                 }
-                val placementsById = remember(placements) { placements.associateBy { it.node.id } }
-                val transformState = rememberTransformableState { zoomChange, panChange, _ ->
+                val nodeById = remember(placedNodes) { placedNodes.associateBy { it.node.id } }
+                val islands = remember(placedNodes) {
+                    placedNodes.groupBy(PlacedNode::clusterId).values.mapNotNull { members ->
+                        members.firstOrNull()?.let { it to members }
+                    }
+                }
+                val transform = rememberTransformableState { zoomChange, panChange, _ ->
                     zoom = (zoom * zoomChange).coerceIn(MIN_ZOOM, MAX_ZOOM)
                     panX += panChange.x
                     panY += panChange.y
@@ -373,7 +368,7 @@ internal fun ConversationKnowledgeGraphScreen(
                 Box(
                     modifier = Modifier
                         .fillMaxSize()
-                        .transformable(transformState),
+                        .transformable(transform),
                 ) {
                     Box(
                         modifier = Modifier
@@ -387,226 +382,126 @@ internal fun ConversationKnowledgeGraphScreen(
                     ) {
                         Canvas(Modifier.fillMaxSize()) {
                             drawRect(
-                                brush = Brush.radialGradient(
-                                    colors = listOf(Color(0xFF111B2A), Color(0xFF05070D)),
-                                    center = Offset(size.width * 0.52f, size.height * 0.46f),
-                                    radius = maxOf(size.width, size.height).coerceAtLeast(1f) * 0.82f,
+                                brush = Brush.verticalGradient(
+                                    listOf(Color(0xFF0C1B28), Color(0xFF07111B), Color(0xFF050B12)),
                                 ),
                             )
-                            repeat(BACKGROUND_STAR_COUNT) { index ->
-                                val xFraction = ((index * 73 + 19) % 997) / 997f
-                                val yFraction = ((index * 199 + 13) % 991) / 991f
-                                val isBright = index % 13 == 0
+                            islands.forEach { (representative, members) ->
+                                val center = representative.clusterCenter
+                                val extent = members.maxOfOrNull { member ->
+                                    val dx = member.center.x - center.x
+                                    val dy = member.center.y - center.y
+                                    sqrt(dx * dx + dy * dy)
+                                } ?: 0f
+                                val radius = maxOf(40.dp.toPx(), extent + 28.dp.toPx())
+                                val tint = categoryColor(representative.node.category)
                                 drawCircle(
-                                    color = Color.White.copy(alpha = if (isBright) 0.48f else 0.17f),
-                                    radius = if (isBright) 1.1.dp.toPx() else 0.55.dp.toPx(),
-                                    center = Offset(xFraction * size.width, yFraction * size.height),
+                                    brush = Brush.radialGradient(
+                                        listOf(
+                                            tint.copy(alpha = 0.16f),
+                                            tint.copy(alpha = 0.05f),
+                                            Color.Transparent,
+                                        ),
+                                        center,
+                                        radius,
+                                    ),
+                                    radius = radius,
+                                    center = center,
+                                )
+                                drawCircle(
+                                    color = tint.copy(alpha = 0.18f),
+                                    radius = radius * 0.76f,
+                                    center = center,
+                                    style = Stroke(width = 0.8.dp.toPx()),
                                 )
                             }
                             visibleEdges.forEach { edge ->
-                                val from = placementsById[edge.fromId] ?: return@forEach
-                                val to = placementsById[edge.toId] ?: return@forEach
-                                val dx = to.center.x - from.center.x
-                                val dy = to.center.y - from.center.y
-                                val length = sqrt(dx * dx + dy * dy).coerceAtLeast(0.01f)
-                                val unitX = dx / length
-                                val unitY = dy / length
-                                val halfWidth = GRAPH_NODE_WIDTH.toPx() / 2f
-                                val halfHeight = GRAPH_NODE_HEIGHT.toPx() / 2f
-                                val edgeInset = min(
-                                    halfWidth / abs(unitX).coerceAtLeast(0.001f),
-                                    halfHeight / abs(unitY).coerceAtLeast(0.001f),
-                                )
-                                val start = Offset(from.center.x + unitX * edgeInset, from.center.y + unitY * edgeInset)
-                                val end = Offset(to.center.x - unitX * edgeInset, to.center.y - unitY * edgeInset)
-                                val isExtracted = edge.provenance == ConversationKnowledgeEdgeProvenance.EXTRACTED
-                                val edgeSelected =
-                                    from.node.id in focusedEdgeNodeIds || to.node.id in focusedEdgeNodeIds
-                                val lineColor = if (isExtracted) {
-                                    categoryColor(to.node.category).copy(alpha = if (edgeSelected) 0.82f else 0.48f)
-                                } else {
-                                    Color(0xFF9EACBC).copy(alpha = if (edgeSelected) 0.66f else 0.28f)
-                                }
-                                drawLine(
-                                    color = lineColor,
-                                    start = start,
-                                    end = end,
-                                    strokeWidth = if (isExtracted) 1.5.dp.toPx() else 0.9.dp.toPx(),
-                                    cap = StrokeCap.Round,
-                                    pathEffect = if (isExtracted) {
-                                        null
-                                    } else {
-                                        PathEffect.dashPathEffect(floatArrayOf(5.dp.toPx(), 4.dp.toPx()))
-                                    },
-                                )
-                                if (edge.directed) {
-                                    val arrowLength = 7.dp.toPx()
-                                    val arrowHalfWidth = 3.5.dp.toPx()
-                                    val arrowUnitX = unitX
-                                    val arrowUnitY = unitY
-                                    val arrowPerpendicularX = -arrowUnitY
-                                    val arrowPerpendicularY = arrowUnitX
-                                    val base = Offset(
-                                        end.x - arrowUnitX * arrowLength,
-                                        end.y - arrowUnitY * arrowLength,
-                                    )
-                                    listOf(-1f, 1f).forEach { side ->
-                                        drawLine(
-                                            color = lineColor,
-                                            start = end,
-                                            end = Offset(
-                                                base.x + arrowPerpendicularX * arrowHalfWidth * side,
-                                                base.y + arrowPerpendicularY * arrowHalfWidth * side,
-                                            ),
-                                            strokeWidth = 1.4.dp.toPx(),
-                                        )
-                                    }
-                                }
+                                val from = nodeById[edge.fromId] ?: return@forEach
+                                val to = nodeById[edge.toId] ?: return@forEach
+                                drawEvidenceEdge(from, to, edge)
                             }
                         }
 
-                        placements.forEach { placement ->
-                            val node = placement.node
-                            val selected = node.id in visibleSelectedIds
-                            val focused = node.id == focusedNodeId
-                            val nodeDescription = stringResource(
-                                R.string.conversation_graph_node_accessibility,
-                                node.title,
-                                stringResource(categoryLabel(node.category)),
-                            )
-                            val nodeColor = categoryColor(node.category)
-                            val labelVisible = node.id in labeledNodeIds
-                            Box(
+                        islands.filter { (_, members) -> members.size > 1 }.forEach { (island, members) ->
+                            val center = island.clusterCenter
+                            val x = with(density) { center.x.toDp() - 64.dp }
+                                .coerceIn(4.dp, (mapWidthDp - 132.dp).coerceAtLeast(4.dp))
+                            val y = with(density) { center.y.toDp() - 42.dp }
+                                .coerceIn(4.dp, (mapHeightDp - 24.dp).coerceAtLeast(4.dp))
+                            Text(
+                                text = "${island.clusterTitle} · ${members.size}",
                                 modifier = Modifier
-                                    .offset(x = placement.x, y = placement.y)
-                                    .size(GRAPH_NODE_WIDTH, GRAPH_NODE_HEIGHT)
-                                    .clip(CircleShape)
-                                    .clickable(
-                                        enabled = canUseGraphSelection && !loading && !syncing,
-                                        role = Role.Button,
-                                        onClick = {
-                                            focusedNodeId = node.id
-                                            selectedIds = if (selected) {
-                                                selectedIds - node.id
-                                            } else {
-                                                selectedIds + node.id
-                                            }
-                                        },
-                                    )
-                                    .semantics { contentDescription = nodeDescription },
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Canvas(Modifier.fillMaxSize()) {
-                                    val center = Offset(size.width / 2f, size.height / 2f)
-                                    val prominence = sqrt((degreeByNodeId[node.id] ?: 0).toFloat())
-                                    val coreRadius = (3.5f + prominence * 0.8f).dp.toPx()
-                                    val haloRadius = coreRadius * 3.6f
-                                    drawCircle(
-                                        brush = Brush.radialGradient(
-                                            colors = listOf(
-                                                nodeColor.copy(alpha = if (selected || focused) 0.86f else 0.5f),
-                                                nodeColor.copy(alpha = if (selected || focused) 0.28f else 0.12f),
-                                                Color.Transparent,
-                                            ),
-                                            center = center,
-                                            radius = haloRadius,
-                                        ),
-                                        radius = haloRadius,
-                                        center = center,
-                                    )
-                                    if (selected || focused) {
-                                        drawCircle(
-                                            color = nodeColor.copy(alpha = 0.85f),
-                                            radius = coreRadius * 2.3f,
-                                            center = center,
-                                            style = Stroke(width = 1.6.dp.toPx()),
-                                        )
-                                    }
-                                    drawLine(
-                                        color = Color.White.copy(alpha = 0.8f),
-                                        start = Offset(center.x, center.y - coreRadius * 1.9f),
-                                        end = Offset(center.x, center.y + coreRadius * 1.9f),
-                                        strokeWidth = 0.8.dp.toPx(),
-                                        cap = StrokeCap.Round,
-                                    )
-                                    drawLine(
-                                        color = Color.White.copy(alpha = 0.8f),
-                                        start = Offset(center.x - coreRadius * 1.9f, center.y),
-                                        end = Offset(center.x + coreRadius * 1.9f, center.y),
-                                        strokeWidth = 0.8.dp.toPx(),
-                                        cap = StrokeCap.Round,
-                                    )
-                                    drawCircle(
-                                        color = nodeColor,
-                                        radius = coreRadius,
-                                        center = center,
-                                    )
-                                    drawCircle(
-                                        color = Color.White,
-                                        radius = coreRadius * 0.34f,
-                                        center = center,
-                                    )
-                                }
-                            }
-                            if (labelVisible) {
-                                Text(
-                                    text = node.title,
-                                    modifier = Modifier
-                                        .offset(
-                                            x = placement.x + GRAPH_NODE_WIDTH / 2f - GRAPH_LABEL_WIDTH / 2f,
-                                            y = placement.y + GRAPH_NODE_HEIGHT + 2.dp,
-                                        )
-                                        .width(GRAPH_LABEL_WIDTH)
-                                        .clip(RoundedCornerShape(8.dp))
-                                        .background(Color(0xCC111B27))
-                                        .padding(horizontal = 6.dp, vertical = 3.dp),
-                                    style = MiuixTheme.textStyles.footnote2.copy(fontSize = 10.sp),
-                                    fontWeight = if (selected || focused) {
-                                        FontWeight.Medium
-                                    } else {
-                                        FontWeight.Normal
-                                    },
-                                    color = if (selected || focused) nodeColor else Color.White.copy(alpha = 0.9f),
-                                    maxLines = 1,
-                                    overflow = TextOverflow.Ellipsis,
-                                    textAlign = TextAlign.Center,
-                                )
-                            }
+                                    .offset(x = x, y = y)
+                                    .width(128.dp)
+                                    .clip(RoundedCornerShape(10.dp))
+                                    .background(Color(0xC20A1420))
+                                    .padding(horizontal = 7.dp, vertical = 4.dp),
+                                style = MiuixTheme.textStyles.footnote2.copy(fontSize = 10.sp),
+                                color = categoryColor(island.node.category),
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                                textAlign = TextAlign.Center,
+                            )
+                        }
+
+                        placedNodes.forEach { placed ->
+                            val selected = placed.node.id in validSelectedIds
+                            val focused = placed.node.id == focusedNodeId
+                            MapPoint(
+                                title = placed.node.title,
+                                category = placed.node.category,
+                                selected = selected,
+                                focused = focused,
+                                labelVisible = selected || focused,
+                                centerX = with(density) { placed.center.x.toDp() },
+                                centerY = with(density) { placed.center.y.toDp() },
+                                onClick = {
+                                    focusedNodeId = placed.node.id
+                                    selectedIds = if (selected) selectedIds - placed.node.id
+                                    else selectedIds + placed.node.id
+                                },
+                            )
                         }
                     }
 
                     if (loading || syncing) {
-                        Box(
-                            modifier = Modifier.fillMaxSize(),
-                            contentAlignment = Alignment.Center,
-                        ) {
-                            InfiniteProgressIndicator(size = 24.dp)
+                        Box(Modifier.fillMaxSize(), contentAlignment = Alignment.Center) {
+                            Column(horizontalAlignment = Alignment.CenterHorizontally) {
+                                InfiniteProgressIndicator(size = 26.dp)
+                                Text(
+                                    text = stringResource(
+                                        if (syncing) R.string.conversation_graph_syncing
+                                        else R.string.conversation_graph_loading,
+                                    ),
+                                    modifier = Modifier.padding(top = 8.dp),
+                                    style = MiuixTheme.textStyles.footnote1,
+                                    color = Color.White.copy(alpha = 0.8f),
+                                )
+                            }
                         }
                     } else if (
                         graphScope == ConversationKnowledgeGraphScope.CONVERSATION &&
                         conversationId == null
                     ) {
-                        EmptyGraphMessage(
+                        MapEmptyState(
                             text = stringResource(R.string.conversation_graph_empty_draft),
-                            onSync = { onSync(graphScope) },
                             enabled = false,
+                            onSync = { onSync(graphScope) },
                             modifier = Modifier.align(Alignment.Center),
                         )
                     } else if (visibleNodes.isEmpty()) {
-                        EmptyGraphMessage(
-                            text = stringResource(
-                                when {
-                                    hasError -> R.string.conversation_graph_sync_failed
-                                    filteredNodes.isEmpty() &&
-                                        (normalizedQuery.isNotBlank() || selectedCategory != null) ->
-                                        R.string.conversation_graph_no_match
-                                    graphScope == ConversationKnowledgeGraphScope.LONG_TERM_MEMORY ->
-                                        R.string.conversation_graph_memory_empty
-                                    else -> R.string.conversation_graph_empty
-                                },
-                            ),
-                            onSync = { onSync(graphScope) },
+                        val emptyText = when {
+                            hasError -> R.string.conversation_graph_sync_failed
+                            normalizedQuery.isNotBlank() || selectedCategory != null ->
+                                R.string.conversation_graph_no_match
+                            graphScope == ConversationKnowledgeGraphScope.LONG_TERM_MEMORY ->
+                                R.string.conversation_graph_memory_empty
+                            else -> R.string.conversation_graph_empty
+                        }
+                        MapEmptyState(
+                            text = stringResource(emptyText),
                             enabled = canSync && normalizedQuery.isBlank() && selectedCategory == null,
+                            onSync = { onSync(graphScope) },
                             modifier = Modifier.align(Alignment.Center),
                         )
                     }
@@ -614,16 +509,16 @@ internal fun ConversationKnowledgeGraphScreen(
                     Column(
                         modifier = Modifier
                             .align(Alignment.CenterEnd)
-                            .padding(end = 12.dp),
-                        verticalArrangement = Arrangement.spacedBy(10.dp),
+                            .padding(end = 10.dp),
+                        verticalArrangement = Arrangement.spacedBy(8.dp),
                     ) {
-                        GraphControlButton("+", stringResource(R.string.conversation_graph_zoom_in)) {
+                        MapControlButton("+", stringResource(R.string.conversation_graph_zoom_in)) {
                             zoom = (zoom * 1.2f).coerceAtMost(MAX_ZOOM)
                         }
-                        GraphControlButton("−", stringResource(R.string.conversation_graph_zoom_out)) {
+                        MapControlButton("−", stringResource(R.string.conversation_graph_zoom_out)) {
                             zoom = (zoom / 1.2f).coerceAtLeast(MIN_ZOOM)
                         }
-                        GraphControlButton("↻", stringResource(R.string.conversation_graph_reset_view)) {
+                        MapControlButton("•", stringResource(R.string.conversation_graph_reset_view)) {
                             zoom = 1f
                             panX = 0f
                             panY = 0f
@@ -632,105 +527,76 @@ internal fun ConversationKnowledgeGraphScreen(
                 }
             }
 
-            if (focusedNode != null) {
-                val relatedEdges = graph?.edges.orEmpty().filter {
-                    it.fromId == focusedNode.id || it.toId == focusedNode.id
+            focusedNode?.let { node ->
+                val sourceLabel = if (graphScope == ConversationKnowledgeGraphScope.CONVERSATION) {
+                    node.sourceKind?.let { kind ->
+                        stringResource(
+                            R.string.conversation_graph_source_record,
+                            stringResource(sourceKindLabel(kind)),
+                            node.order + 1,
+                        )
+                    }
+                } else {
+                    longTermMemoryGraph.nodes.firstOrNull { it.id == node.id }?.let {
+                        stringResource(R.string.memory_graph_source, it.startLine, it.endLine)
+                    }
                 }
-                FocusedGraphNode(
-                    node = focusedNode,
-                    relatedEdges = relatedEdges,
-                    nodesById = allNodes.associateBy(ConversationKnowledgeNode::id),
-                    sourceLabel = if (graphScope == ConversationKnowledgeGraphScope.CONVERSATION) {
-                        focusedNode.sourceKind?.let { kind ->
-                            stringResource(
-                                R.string.conversation_graph_source_record,
-                                stringResource(sourceKindLabel(kind)),
-                                focusedNode.order + 1,
-                            )
-                        }
-                    } else {
-                        null
+                EvidenceDetailCard(
+                    node = node,
+                    sourceLabel = sourceLabel,
+                    relatedEdges = graph?.edges.orEmpty().filter {
+                        it.fromId == node.id || it.toId == node.id
                     },
+                    nodesById = allNodes.associateBy(ConversationKnowledgeNode::id),
                     modifier = Modifier
                         .fillMaxWidth()
-                        .padding(horizontal = 12.dp)
-                        .padding(bottom = 8.dp),
+                        .padding(horizontal = 12.dp, vertical = 3.dp),
                 )
             }
 
             TextButton(
                 text = stringResource(R.string.conversation_graph_use_selected, validSelectedIds.size),
-                enabled = validSelectedIds.isNotEmpty() && canUseGraphSelection && !syncing && !loading,
+                enabled = validSelectedIds.isNotEmpty() && canUseSelection && !loading && !syncing,
                 onClick = {
                     val selectedNodes = graph?.nodes.orEmpty().filter { it.id in validSelectedIds }
                     val ids = selectedNodes.map { it.id }
                     val titles = selectedNodes.map { it.title }
-                    val context = if (graphScope == ConversationKnowledgeGraphScope.LONG_TERM_MEMORY) {
+                    val selectedContext = if (graphScope == ConversationKnowledgeGraphScope.LONG_TERM_MEMORY) {
                         AgentKnowledgeGraphBuilder.selectedContext(longTermMemoryGraph, validSelectedIds)
                     } else {
                         graph?.let {
                             ConversationKnowledgeGraphBuilder.selectedContext(it, validSelectedIds)
                         }.orEmpty()
                     }
-                    onUseSelection(graphScope, ids, titles, context)
+                    onUseSelection(graphScope, ids, titles, selectedContext)
                 },
                 modifier = Modifier
                     .align(Alignment.CenterHorizontally)
-                    .padding(bottom = 8.dp),
-                minHeight = 44.dp,
-                insideMargin = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
+                    .padding(top = 3.dp, bottom = 6.dp),
+                minHeight = 42.dp,
+                insideMargin = PaddingValues(horizontal = 18.dp, vertical = 7.dp),
             )
         }
     }
 }
 
 @Composable
-private fun GraphScopePill(
+private fun ScopeSwitch(
     scope: ConversationKnowledgeGraphScope,
     onClick: () -> Unit,
 ) {
     TextButton(
         text = stringResource(
             if (scope == ConversationKnowledgeGraphScope.CONVERSATION) {
-                R.string.conversation_graph_scope_switch_conversation
-            } else {
                 R.string.conversation_graph_scope_switch_memory
+            } else {
+                R.string.conversation_graph_scope_switch_conversation
             },
         ),
         onClick = onClick,
         minHeight = 36.dp,
-        insideMargin = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
+        insideMargin = PaddingValues(horizontal = 11.dp, vertical = 6.dp),
     )
-}
-
-@Composable
-private fun EmptyGraphMessage(
-    text: String,
-    onSync: () -> Unit,
-    enabled: Boolean,
-    modifier: Modifier = Modifier,
-) {
-    Column(
-        modifier = modifier
-            .fillMaxWidth()
-            .padding(horizontal = 56.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-        verticalArrangement = Arrangement.spacedBy(10.dp),
-    ) {
-        Text(
-            text = text,
-            style = MiuixTheme.textStyles.body2,
-            color = Color.White.copy(alpha = 0.82f),
-        )
-        if (enabled) {
-            TextButton(
-                text = stringResource(R.string.conversation_graph_sync),
-                onClick = onSync,
-                minHeight = 44.dp,
-                insideMargin = PaddingValues(horizontal = 18.dp, vertical = 8.dp),
-            )
-        }
-    }
 }
 
 @Composable
@@ -741,23 +607,22 @@ private fun GraphSearchField(
     modifier: Modifier = Modifier,
 ) {
     val colors = MiuixTheme.colorScheme
-    val isDark = colors.surface.luminance() < 0.5f
     val searchDescription = stringResource(R.string.conversation_graph_search)
     val clearSearchDescription = stringResource(R.string.conversation_graph_clear_search)
     Row(
         modifier = modifier
             .heightIn(min = 44.dp)
             .clip(RoundedCornerShape(14.dp))
-            .background(colors.onSurface.copy(alpha = if (isDark) 0.07f else 0.045f))
-            .border(0.5.dp, colors.outline.copy(alpha = 0.3f), RoundedCornerShape(14.dp))
-            .padding(horizontal = 12.dp, vertical = 8.dp),
+            .background(colors.surfaceContainer)
+            .border(0.6.dp, colors.outline.copy(alpha = 0.28f), RoundedCornerShape(14.dp))
+            .padding(horizontal = 12.dp, vertical = 7.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(8.dp),
     ) {
         Icon(
             painter = rememberSymbolPainter(MiuixIcons.Symbol.Search),
             contentDescription = null,
-            modifier = Modifier.size(16.dp),
+            modifier = Modifier.size(17.dp),
             tint = colors.onSurfaceVariantSummary,
         )
         Box(modifier = Modifier.weight(1f)) {
@@ -774,18 +639,16 @@ private fun GraphSearchField(
                 onValueChange = onQueryChange,
                 singleLine = true,
                 textStyle = MiuixTheme.textStyles.footnote1.copy(color = colors.onSurface),
-                cursorBrush = androidx.compose.ui.graphics.SolidColor(colors.primary),
+                cursorBrush = SolidColor(colors.primary),
                 modifier = Modifier
                     .fillMaxWidth()
-                    .semantics {
-                        contentDescription = searchDescription
-                    },
+                    .semantics { contentDescription = searchDescription },
             )
         }
         if (query.isNotBlank()) {
             Box(
                 modifier = Modifier
-                    .size(40.dp)
+                    .size(36.dp)
                     .clip(CircleShape)
                     .clickable(role = Role.Button, onClick = onClear)
                     .semantics { contentDescription = clearSearchDescription },
@@ -803,9 +666,9 @@ private fun GraphSearchField(
 }
 
 @Composable
-private fun GraphLegend(
-    selectedCategory: ConversationKnowledgeCategory?,
-    onSelectCategory: (ConversationKnowledgeCategory?) -> Unit,
+private fun CategoryFilters(
+    selected: ConversationKnowledgeCategory?,
+    onSelect: (ConversationKnowledgeCategory?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Row(
@@ -813,121 +676,244 @@ private fun GraphLegend(
         horizontalArrangement = Arrangement.spacedBy(6.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        GraphFilterChip(
+        FilterChip(
             label = stringResource(R.string.conversation_graph_filter_all),
             color = MiuixTheme.colorScheme.primary,
-            selected = selectedCategory == null,
-            onClick = { onSelectCategory(null) },
+            selected = selected == null,
+            onClick = { onSelect(null) },
         )
         ConversationKnowledgeCategory.entries.forEach { category ->
-            GraphFilterChip(
+            FilterChip(
                 label = stringResource(categoryLabel(category)),
                 color = categoryColor(category),
-                selected = selectedCategory == category,
-                onClick = {
-                    onSelectCategory(if (selectedCategory == category) null else category)
-                },
+                selected = selected == category,
+                onClick = { onSelect(category) },
             )
         }
     }
 }
 
 @Composable
-private fun GraphFilterChip(
+private fun FilterChip(
     label: String,
     color: Color,
     selected: Boolean,
     onClick: () -> Unit,
 ) {
-    val colors = MiuixTheme.colorScheme
     Row(
         modifier = Modifier
-            .heightIn(min = 40.dp)
+            .heightIn(min = 38.dp)
             .clip(CircleShape)
-            .background(
-                if (selected) color.copy(alpha = 0.18f)
-                else colors.onSurface.copy(alpha = 0.04f),
-            )
+            .background(if (selected) color.copy(alpha = 0.15f) else Color.Transparent)
             .border(
-                width = 0.75.dp,
-                color = color.copy(alpha = if (selected) 0.72f else 0.32f),
-                shape = CircleShape,
+                0.75.dp,
+                color.copy(alpha = if (selected) 0.7f else 0.32f),
+                CircleShape,
             )
             .clickable(role = Role.Button, onClick = onClick)
-            .semantics { contentDescription = label }
             .padding(horizontal = 10.dp, vertical = 6.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(5.dp),
     ) {
-        Box(
-            modifier = Modifier
-                .size(7.dp)
-                .clip(CircleShape)
-                .background(color),
-        )
+        Box(Modifier.size(7.dp).clip(CircleShape).background(color))
         Text(
             text = label,
             style = MiuixTheme.textStyles.footnote2.copy(
                 fontSize = 10.5.sp,
                 fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
             ),
-            color = if (selected) colors.onSurface else colors.onSurfaceVariantSummary,
+            color = if (selected) MiuixTheme.colorScheme.onSurface else MiuixTheme.colorScheme.onSurfaceVariantSummary,
             maxLines = 1,
         )
     }
 }
 
 @Composable
-private fun GraphRelationLegend(modifier: Modifier = Modifier) {
-    val textColor = MiuixTheme.colorScheme.onSurfaceVariantSummary
+private fun RelationLegend(extracted: Boolean) {
+    val label = stringResource(
+        if (extracted) R.string.conversation_graph_edge_extracted else R.string.conversation_graph_edge_inferred,
+    )
+    val tint = if (extracted) MiuixTheme.colorScheme.primary else MiuixTheme.colorScheme.onSurfaceVariantSummary
     Row(
-        modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(5.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
     ) {
-        RelationLineSample(extracted = true)
+        Canvas(Modifier.size(width = 16.dp, height = 8.dp)) {
+            drawLine(
+                color = tint,
+                start = Offset(0f, size.height / 2f),
+                end = Offset(size.width, size.height / 2f),
+                strokeWidth = 1.3.dp.toPx(),
+                pathEffect = if (extracted) null else PathEffect.dashPathEffect(
+                    floatArrayOf(4.dp.toPx(), 3.dp.toPx()),
+                ),
+            )
+        }
         Text(
-            text = stringResource(R.string.conversation_graph_edge_extracted),
+            text = label,
             style = MiuixTheme.textStyles.footnote2.copy(fontSize = 9.sp),
-            color = textColor,
-        )
-        RelationLineSample(extracted = false)
-        Text(
-            text = stringResource(R.string.conversation_graph_edge_inferred),
-            style = MiuixTheme.textStyles.footnote2.copy(fontSize = 9.sp),
-            color = textColor,
+            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
         )
     }
 }
 
 @Composable
-private fun RelationLineSample(extracted: Boolean) {
-    val color = MiuixTheme.colorScheme.onSurfaceVariantSummary.copy(alpha = if (extracted) 0.75f else 0.45f)
-    Canvas(Modifier.size(width = 18.dp, height = 8.dp)) {
-        drawLine(
-            color = color,
-            start = Offset(0f, size.height / 2f),
-            end = Offset(size.width, size.height / 2f),
-            strokeWidth = if (extracted) 1.6.dp.toPx() else 1.dp.toPx(),
-            pathEffect = if (extracted) null else PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx())),
-        )
-    }
+private fun InfoLine(text: String, error: Boolean) {
+    Text(
+        text = text,
+        modifier = Modifier.padding(horizontal = 16.dp, vertical = 2.dp),
+        style = MiuixTheme.textStyles.footnote2,
+        color = if (error) MiuixTheme.colorScheme.error else MiuixTheme.colorScheme.onSurfaceVariantSummary,
+        maxLines = 2,
+        overflow = TextOverflow.Ellipsis,
+    )
 }
 
 @Composable
-private fun FocusedGraphNode(
-    node: ConversationKnowledgeNode,
-    relatedEdges: List<ConversationKnowledgeEdge>,
-    nodesById: Map<String, ConversationKnowledgeNode>,
-    sourceLabel: String?,
+private fun MapEmptyState(
+    text: String,
+    enabled: Boolean,
+    onSync: () -> Unit,
     modifier: Modifier = Modifier,
 ) {
     Column(
         modifier = modifier
-            .clip(RoundedCornerShape(14.dp))
+            .fillMaxWidth()
+            .padding(horizontal = 52.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
+        verticalArrangement = Arrangement.spacedBy(10.dp),
+    ) {
+        Text(
+            text = text,
+            style = MiuixTheme.textStyles.body2,
+            color = Color.White.copy(alpha = 0.85f),
+            textAlign = TextAlign.Center,
+        )
+        if (enabled) {
+            TextButton(
+                text = stringResource(R.string.conversation_graph_sync),
+                onClick = onSync,
+                minHeight = 42.dp,
+            )
+        }
+    }
+}
+
+@Composable
+private fun MapPoint(
+    title: String,
+    category: ConversationKnowledgeCategory,
+    selected: Boolean,
+    focused: Boolean,
+    labelVisible: Boolean,
+    centerX: Dp,
+    centerY: Dp,
+    onClick: () -> Unit,
+) {
+    val tint = categoryColor(category)
+    val description = stringResource(
+        R.string.conversation_graph_node_accessibility,
+        title,
+        stringResource(categoryLabel(category)),
+    )
+    Column(
+        modifier = Modifier
+            .offset(x = centerX - MAP_LABEL_WIDTH / 2f, y = centerY - MAP_NODE_SIZE / 2f)
+            .width(MAP_LABEL_WIDTH),
+        horizontalAlignment = Alignment.CenterHorizontally,
+    ) {
+        Box(
+            modifier = Modifier
+                .size(MAP_NODE_SIZE)
+                .clip(CircleShape)
+                .clickable(role = Role.Button, onClick = onClick)
+                .semantics { contentDescription = description },
+            contentAlignment = Alignment.Center,
+        ) {
+            Canvas(Modifier.fillMaxSize()) {
+                val center = Offset(size.width / 2f, size.height / 2f)
+                val core = (4.1f + if (selected) 1.2f else 0f).dp.toPx()
+                val halo = if (focused || selected) core * 4f else core * 2.7f
+                drawCircle(
+                    brush = Brush.radialGradient(
+                        listOf(tint.copy(alpha = 0.75f), tint.copy(alpha = 0.22f), Color.Transparent),
+                        center,
+                        halo,
+                    ),
+                    radius = halo,
+                    center = center,
+                )
+                if (focused || selected) {
+                    drawCircle(
+                        color = tint.copy(alpha = 0.85f),
+                        radius = core * 2.15f,
+                        center = center,
+                        style = Stroke(width = 1.3.dp.toPx()),
+                    )
+                }
+                drawCircle(color = tint, radius = core, center = center)
+                drawCircle(color = Color.White, radius = core * 0.36f, center = center)
+            }
+        }
+        if (labelVisible) {
+            Text(
+                text = title,
+                modifier = Modifier
+                    .padding(top = 1.dp)
+                    .clip(RoundedCornerShape(7.dp))
+                    .background(Color(0xC20A1420))
+                    .padding(horizontal = 5.dp, vertical = 2.dp),
+                style = MiuixTheme.textStyles.footnote2.copy(fontSize = 9.sp),
+                color = tint,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+                textAlign = TextAlign.Center,
+            )
+        }
+    }
+}
+
+private fun DrawScope.drawEvidenceEdge(
+    from: PlacedNode,
+    to: PlacedNode,
+    edge: ConversationKnowledgeEdge,
+) {
+    val dx = to.center.x - from.center.x
+    val dy = to.center.y - from.center.y
+    val distance = sqrt(dx * dx + dy * dy).coerceAtLeast(0.01f)
+    val unitX = dx / distance
+    val unitY = dy / distance
+    val inset = MAP_NODE_SIZE.toPx() * 0.46f
+    val start = Offset(from.center.x + unitX * inset, from.center.y + unitY * inset)
+    val end = Offset(to.center.x - unitX * inset, to.center.y - unitY * inset)
+    val extracted = edge.provenance == ConversationKnowledgeEdgeProvenance.EXTRACTED
+    val tint = if (extracted) categoryColor(to.node.category) else Color(0xFFADB7C4)
+    drawLine(
+        color = tint.copy(alpha = if (extracted) 0.68f else 0.48f),
+        start = start,
+        end = end,
+        strokeWidth = if (extracted) 1.5.dp.toPx() else 1.1.dp.toPx(),
+        cap = StrokeCap.Round,
+        pathEffect = if (extracted) null else PathEffect.dashPathEffect(
+            floatArrayOf(5.dp.toPx(), 4.dp.toPx()),
+        ),
+    )
+}
+
+@Composable
+private fun EvidenceDetailCard(
+    node: ConversationKnowledgeNode,
+    sourceLabel: String?,
+    relatedEdges: List<ConversationKnowledgeEdge>,
+    nodesById: Map<String, ConversationKnowledgeNode>,
+    modifier: Modifier = Modifier,
+) {
+    Column(
+        modifier = modifier
+            .clip(RoundedCornerShape(16.dp))
             .background(MiuixTheme.colorScheme.surfaceContainer)
-            .padding(horizontal = 12.dp, vertical = 8.dp),
-        verticalArrangement = Arrangement.spacedBy(3.dp),
+            .padding(horizontal = 12.dp, vertical = 9.dp),
+        verticalArrangement = Arrangement.spacedBy(4.dp),
     ) {
         Text(
             text = "${stringResource(categoryLabel(node.category))} · ${node.title}",
@@ -945,19 +931,18 @@ private fun FocusedGraphNode(
                 overflow = TextOverflow.Ellipsis,
             )
         }
-        Text(
-            text = node.body,
-            style = MiuixTheme.textStyles.footnote2,
-            color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-            maxLines = 2,
-            overflow = TextOverflow.Ellipsis,
-        )
+        SelectionContainer {
+            Text(
+                text = node.body,
+                style = MiuixTheme.textStyles.footnote2,
+                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
         if (node.topics.isNotEmpty()) {
             Text(
-                text = stringResource(
-                    R.string.conversation_graph_topics,
-                    node.topics.take(5).joinToString(" · "),
-                ),
+                text = stringResource(R.string.conversation_graph_topics, node.topics.take(5).joinToString(" · ")),
                 style = MiuixTheme.textStyles.footnote2,
                 color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
                 maxLines = 1,
@@ -966,7 +951,7 @@ private fun FocusedGraphNode(
         }
         relatedEdges.take(3).forEach { edge ->
             val otherId = if (edge.fromId == node.id) edge.toId else edge.fromId
-            val otherTitle = nodesById[otherId]?.title ?: return@forEach
+            val other = nodesById[otherId] ?: return@forEach
             val provenance = stringResource(
                 if (edge.provenance == ConversationKnowledgeEdgeProvenance.EXTRACTED) {
                     R.string.conversation_graph_edge_extracted
@@ -979,7 +964,7 @@ private fun FocusedGraphNode(
                     R.string.conversation_graph_relation_detail,
                     provenance,
                     edge.relation,
-                    edge.evidence.take(3).ifEmpty { listOf(otherTitle) }.joinToString(" · "),
+                    edge.evidence.take(3).ifEmpty { listOf(other.title) }.joinToString(" · "),
                 ),
                 style = MiuixTheme.textStyles.footnote2,
                 color = MiuixTheme.colorScheme.primary,
@@ -991,42 +976,39 @@ private fun FocusedGraphNode(
 }
 
 @Composable
-private fun GraphControlButton(
+private fun MapControlButton(
     symbol: String,
     description: String,
     onClick: () -> Unit,
 ) {
     Box(
         modifier = Modifier
-            .size(48.dp)
+            .size(42.dp)
             .clip(CircleShape)
-            .background(Color(0xE61A2340))
-            .border(1.dp, Color(0xFF5B6E9A), CircleShape)
+            .background(Color(0xD5101E2B))
+            .border(0.8.dp, Color.White.copy(alpha = 0.18f), CircleShape)
             .clickable(role = Role.Button, onClick = onClick)
             .semantics { contentDescription = description },
         contentAlignment = Alignment.Center,
     ) {
-        Text(
-            text = symbol,
-            style = MiuixTheme.textStyles.body1,
-            color = Color.White,
-        )
+        Text(text = symbol, style = MiuixTheme.textStyles.body1, color = Color.White)
     }
 }
 
-private data class PlacedConversationNode(
+private data class PlacedNode(
     val node: ConversationKnowledgeNode,
-    val x: Dp,
-    val y: Dp,
     val center: Offset,
+    val clusterId: String,
+    val clusterTitle: String,
+    val clusterCenter: Offset,
 )
 
 private fun categoryColor(category: ConversationKnowledgeCategory): Color = when (category) {
-    ConversationKnowledgeCategory.MEMORY -> Color(0xFF6EA5FF)
-    ConversationKnowledgeCategory.REQUIREMENT -> Color(0xFFFFC45B)
-    ConversationKnowledgeCategory.CONCLUSION -> Color(0xFF52D2C1)
-    ConversationKnowledgeCategory.EXPERIENCE -> Color(0xFFC49BFF)
-    ConversationKnowledgeCategory.CORRECTION -> Color(0xFFFF8C72)
+    ConversationKnowledgeCategory.MEMORY -> Color(0xFF73B4FF)
+    ConversationKnowledgeCategory.REQUIREMENT -> Color(0xFFFFC86A)
+    ConversationKnowledgeCategory.CONCLUSION -> Color(0xFF57D3C2)
+    ConversationKnowledgeCategory.EXPERIENCE -> Color(0xFFC2A1FF)
+    ConversationKnowledgeCategory.CORRECTION -> Color(0xFFFF907D)
 }
 
 private fun categoryLabel(category: ConversationKnowledgeCategory): Int = when (category) {
@@ -1037,25 +1019,26 @@ private fun categoryLabel(category: ConversationKnowledgeCategory): Int = when (
     ConversationKnowledgeCategory.CORRECTION -> R.string.conversation_graph_category_correction
 }
 
-private fun sourceKindLabel(kind: io.github.mangi.eta.agent.memory.ConversationGraphSourceKind): Int = when (kind) {
-    io.github.mangi.eta.agent.memory.ConversationGraphSourceKind.USER -> R.string.conversation_graph_source_user
-    io.github.mangi.eta.agent.memory.ConversationGraphSourceKind.ASSISTANT ->
-        R.string.conversation_graph_source_assistant
-    io.github.mangi.eta.agent.memory.ConversationGraphSourceKind.EXPERIENCE ->
-        R.string.conversation_graph_source_tool
+private fun sourceKindLabel(kind: ConversationGraphSourceKind): Int = when (kind) {
+    ConversationGraphSourceKind.USER -> R.string.conversation_graph_source_user
+    ConversationGraphSourceKind.ASSISTANT -> R.string.conversation_graph_source_assistant
+    ConversationGraphSourceKind.EXPERIENCE -> R.string.conversation_graph_source_tool
 }
 
 private fun longTermGraphAsConversationGraph(graph: AgentKnowledgeGraph): ConversationKnowledgeGraph {
-    val titlesById = graph.nodes.associate { it.id to it.title }
+    val nodesById = graph.nodes.associateBy(AgentKnowledgeGraphNode::id)
     return ConversationKnowledgeGraph(
         nodes = graph.nodes.mapIndexed { index, node ->
+            val parentTopic = node.parentId?.let(nodesById::get)?.title
+                ?: node.title.takeIf { node.level <= 2 }
             ConversationKnowledgeNode(
                 id = node.id,
                 category = ConversationKnowledgeCategory.MEMORY,
                 title = node.title,
                 body = node.body,
                 messageId = node.id,
-                order = index,
+                order = node.startLine.takeIf { it > 0 } ?: index,
+                topics = listOfNotNull(parentTopic),
             )
         },
         edges = graph.edges.map { edge ->
@@ -1066,7 +1049,7 @@ private fun longTermGraphAsConversationGraph(graph: AgentKnowledgeGraph): Conver
                     io.github.mangi.eta.agent.memory.AgentKnowledgeEdgeKind.HIERARCHY -> "章节层级"
                     io.github.mangi.eta.agent.memory.AgentKnowledgeEdgeKind.REFERENCE -> "显式引用"
                 },
-                evidence = listOfNotNull(titlesById[edge.toId]),
+                evidence = listOfNotNull(nodesById[edge.toId]?.title),
                 provenance = ConversationKnowledgeEdgeProvenance.EXTRACTED,
                 directed = true,
             )
@@ -1077,10 +1060,8 @@ private fun longTermGraphAsConversationGraph(graph: AgentKnowledgeGraph): Conver
     )
 }
 
-private const val MAX_FOCUSED_GRAPH_EDGES = 72
-private const val BACKGROUND_STAR_COUNT = 220
-private const val MIN_ZOOM = 0.6f
-private const val MAX_ZOOM = 3.0f
-private val GRAPH_NODE_WIDTH = 48.dp
-private val GRAPH_NODE_HEIGHT = 48.dp
-private val GRAPH_LABEL_WIDTH = 126.dp
+private const val MAX_ACTIVE_EDGES = 36
+private const val MIN_ZOOM = 0.65f
+private const val MAX_ZOOM = 3.5f
+private val MAP_NODE_SIZE = 40.dp
+private val MAP_LABEL_WIDTH = 110.dp

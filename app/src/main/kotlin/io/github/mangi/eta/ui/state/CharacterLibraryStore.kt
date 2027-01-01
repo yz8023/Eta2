@@ -99,6 +99,12 @@ internal class CharacterLibraryStore(
             onFinally = { isLoadingLibrary = false },
         ) {
             io { CharacterRepository.ensureDefaultCharacter() }
+            if (!io { CharacterRepository.ensureEngineerRoleCard() }) {
+                notice = AppStrings.get(
+                    R.string.character_engineer_role_card_seed_failed,
+                    "Eta 项目工程师角色卡未能加入角色库，请检查应用资源后重试",
+                )
+            }
             characters = io { CharacterRepository.list() }
             if (!personaLoaded) {
                 val loadedPersona = io { CharacterRepository.persona() }

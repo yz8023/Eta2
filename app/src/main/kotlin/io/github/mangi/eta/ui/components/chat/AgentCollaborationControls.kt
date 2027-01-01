@@ -52,6 +52,7 @@ import top.yukonga.miuix.kmp.icon.symbol.Folder
 import top.yukonga.miuix.kmp.icon.symbol.ListView
 import top.yukonga.miuix.kmp.icon.symbol.Notes
 import top.yukonga.miuix.kmp.icon.symbol.Play
+import top.yukonga.miuix.kmp.icon.symbol.Settings
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassPopupItem
 import top.yukonga.miuix.kmp.glass.GlassPopupSizing
@@ -73,7 +74,6 @@ internal fun AgentCollaborationModeChip(
     onModeChange: (AgentCollaborationMode) -> Unit,
     onEditGoal: () -> Unit,
     onCompleteGoal: () -> Unit,
-    onAddOptimizationPrompt: (String) -> Unit,
     modifier: Modifier = Modifier,
 ) {
     var showPopup by remember { mutableStateOf(false) }
@@ -102,6 +102,7 @@ internal fun AgentCollaborationModeChip(
         AgentCollaborationMode.TASK_BOARD -> MiuixIcons.Symbol.ListView
         AgentCollaborationMode.PLAN -> MiuixIcons.Symbol.Notes
         AgentCollaborationMode.GOAL -> MiuixIcons.Symbol.Bookmark
+        AgentCollaborationMode.OPTIMIZE -> MiuixIcons.Symbol.Settings
     }
     val chipContent: @Composable () -> Unit = {
         Box(
@@ -177,9 +178,18 @@ internal fun AgentCollaborationModeChip(
                     .widthIn(max = 280.dp)
                     .padding(horizontal = 14.dp, vertical = 10.dp),
             )
+            Text(
+                text = stringResource(mode.summaryResource()),
+                style = MiuixTheme.textStyles.footnote2.copy(fontSize = 11.sp),
+                color = colors.onSurfaceVariantSummary,
+                modifier = Modifier
+                    .widthIn(max = 280.dp)
+                    .padding(horizontal = 14.dp, vertical = 0.dp),
+                maxLines = 3,
+                overflow = TextOverflow.Ellipsis,
+            )
             CollaborationModeMenuItem(
                 text = stringResource(R.string.chat_collaboration_mode_default_menu),
-                summary = stringResource(R.string.chat_collaboration_mode_default_summary),
                 selected = mode == AgentCollaborationMode.DEFAULT,
                 onClick = {
                     showPopup = false
@@ -188,7 +198,6 @@ internal fun AgentCollaborationModeChip(
             )
             CollaborationModeMenuItem(
                 text = stringResource(R.string.chat_collaboration_mode_team),
-                summary = stringResource(R.string.chat_collaboration_mode_team_summary),
                 selected = mode == AgentCollaborationMode.TEAM,
                 onClick = {
                     showPopup = false
@@ -197,7 +206,6 @@ internal fun AgentCollaborationModeChip(
             )
             CollaborationModeMenuItem(
                 text = stringResource(R.string.chat_collaboration_mode_task_board),
-                summary = stringResource(R.string.chat_collaboration_mode_task_board_summary),
                 selected = mode == AgentCollaborationMode.TASK_BOARD,
                 onClick = {
                     showPopup = false
@@ -206,7 +214,6 @@ internal fun AgentCollaborationModeChip(
             )
             CollaborationModeMenuItem(
                 text = stringResource(R.string.chat_collaboration_mode_plan),
-                summary = stringResource(R.string.chat_collaboration_mode_plan_summary),
                 selected = mode == AgentCollaborationMode.PLAN,
                 onClick = {
                     showPopup = false
@@ -215,26 +222,18 @@ internal fun AgentCollaborationModeChip(
             )
             CollaborationModeMenuItem(
                 text = stringResource(R.string.chat_collaboration_mode_goal),
-                summary = stringResource(R.string.chat_collaboration_mode_goal_summary),
                 selected = mode == AgentCollaborationMode.GOAL,
                 onClick = {
                     showPopup = false
                     onModeChange(AgentCollaborationMode.GOAL)
                 },
             )
-            Text(
-                text = stringResource(R.string.chat_optimization_presets_title),
-                style = MiuixTheme.textStyles.footnote2,
-                color = colors.onSurfaceVariantSummary,
-                modifier = Modifier.padding(start = 14.dp, top = 8.dp, bottom = 2.dp),
-            )
-            OptimizationPresetMenuItem(
-                titleResource = R.string.chat_optimization_comprehensive_title,
-                summaryResource = R.string.chat_optimization_comprehensive_summary,
-                promptResource = R.string.chat_optimization_comprehensive_prompt,
-                onSelect = { prompt ->
+            CollaborationModeMenuItem(
+                text = stringResource(R.string.chat_collaboration_mode_optimize),
+                selected = mode == AgentCollaborationMode.OPTIMIZE,
+                onClick = {
                     showPopup = false
-                    onAddOptimizationPrompt(prompt)
+                    onModeChange(AgentCollaborationMode.OPTIMIZE)
                 },
             )
             if (
@@ -265,41 +264,12 @@ internal fun AgentCollaborationModeChip(
 }
 
 @Composable
-private fun OptimizationPresetMenuItem(
-    titleResource: Int,
-    summaryResource: Int,
-    promptResource: Int,
-    onSelect: (String) -> Unit,
-) {
-    val title = stringResource(titleResource)
-    val summary = stringResource(summaryResource)
-    val prompt = stringResource(promptResource)
-    CollaborationModeMenuItem(
-        text = title,
-        summary = summary,
-        selected = false,
-        onClick = { onSelect(prompt) },
-    )
-}
-
-@Composable
 private fun CollaborationModeMenuItem(
     text: String,
     selected: Boolean,
-    summary: String? = null,
     onClick: () -> Unit,
 ) {
-    Column(modifier = Modifier.fillMaxWidth()) {
-        GlassPopupItem(text = text, selected = selected, onClick = onClick)
-        summary?.let {
-            Text(
-                text = it,
-                style = MiuixTheme.textStyles.footnote2.copy(fontSize = 11.sp),
-                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
-                modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 6.dp),
-            )
-        }
-    }
+    GlassPopupItem(text = text, selected = selected, onClick = onClick)
 }
 
 @Composable
@@ -423,4 +393,14 @@ private fun AgentCollaborationMode.labelResource(): Int = when (this) {
     AgentCollaborationMode.TASK_BOARD -> R.string.chat_collaboration_mode_task_board
     AgentCollaborationMode.PLAN -> R.string.chat_collaboration_mode_plan
     AgentCollaborationMode.GOAL -> R.string.chat_collaboration_mode_goal
+    AgentCollaborationMode.OPTIMIZE -> R.string.chat_collaboration_mode_optimize
+}
+
+private fun AgentCollaborationMode.summaryResource(): Int = when (this) {
+    AgentCollaborationMode.DEFAULT -> R.string.chat_collaboration_mode_default_summary
+    AgentCollaborationMode.TEAM -> R.string.chat_collaboration_mode_team_summary
+    AgentCollaborationMode.TASK_BOARD -> R.string.chat_collaboration_mode_task_board_summary
+    AgentCollaborationMode.PLAN -> R.string.chat_collaboration_mode_plan_summary
+    AgentCollaborationMode.GOAL -> R.string.chat_collaboration_mode_goal_summary
+    AgentCollaborationMode.OPTIMIZE -> R.string.chat_collaboration_mode_optimize_summary
 }

@@ -82,8 +82,19 @@ internal fun AgentAppPickerDialog(
     onGenerateModule: ((AgentFileReference) -> Unit)? = null,
 ) {
     val context = LocalContext.current
+    var modulePopupTarget by remember(show) { mutableStateOf<InstalledAppInfo?>(null) }
+    val modulePopupAnchor = rememberGlassPopupAnchor()
+    val modulePopupAnchorModifier = Modifier.glassPopupAnchor(
+        anchor = modulePopupAnchor,
+        cornerRadius = 12.dp,
+    )
     LaunchedEffect(show) {
-        if (show) InstalledAppCatalog.ensureLoaded(context)
+        if (show) {
+            modulePopupTarget = null
+            InstalledAppCatalog.ensureLoaded(context)
+        } else {
+            modulePopupTarget = null
+        }
     }
     GlassDialog(
         show = show,
@@ -101,7 +112,42 @@ internal fun AgentAppPickerDialog(
                 onDismiss = onDismiss,
                 onSelect = onSelect,
                 onGenerateModule = onGenerateModule,
+                modulePopupTarget = modulePopupTarget,
+                modulePopupAnchorModifier = modulePopupAnchorModifier,
+                onLongPressGenerate = { modulePopupTarget = it },
             )
+            if (onGenerateModule != null && modulePopupTarget != null) {
+                TopLayer {
+                    GlassTransformPopup(
+                        show = true,
+                        onDismissRequest = { modulePopupTarget = null },
+                        anchor = modulePopupAnchor,
+                        backdrop = currentGlassOverlayBackdrop(),
+                        sizing = GlassPopupSizing(maxHeight = 76.dp),
+                        anchorContent = { AppIcon(app = modulePopupTarget!!) },
+                    ) {
+                        GlassPopupItem(
+                            text = stringResource(R.string.app_picker_generate_module),
+                            icon = rememberSymbolVector(MiuixIcons.Symbol.Layers),
+                            onClick = {
+                                val app = modulePopupTarget
+                                modulePopupTarget = null
+                                if (app != null) {
+                                    onGenerateModule(
+                                        AgentFileReference(
+                                            displayName = app.label,
+                                            absolutePath = app.apkPath,
+                                            kind = AgentFileReferenceKind.App,
+                                            packageName = app.packageName,
+                                        ),
+                                    )
+                                    onDismiss()
+                                }
+                            },
+                        )
+                    }
+                }
+            }
         }
     }
 }
@@ -111,6 +157,9 @@ private fun AppPickerBody(
     onDismiss: () -> Unit,
     onSelect: (AgentFileReference) -> Unit,
     onGenerateModule: ((AgentFileReference) -> Unit)?,
+    modulePopupTarget: InstalledAppInfo?,
+    modulePopupAnchorModifier: Modifier,
+    onLongPressGenerate: (InstalledAppInfo) -> Unit,
 ) {
     val context = LocalContext.current
     val screenHeightDp = LocalConfiguration.current.screenHeightDp
@@ -258,8 +307,11 @@ private fun AppPickerBody(
                     AppPickerRow(
                         app = app,
                         onClick = { onSelect(reference); onDismiss() },
-                        onGenerateModule = onGenerateModule?.let { generate ->
-                            { generate(reference); onDismiss() }
+                        onLongPressGenerate = onGenerateModule?.let { { onLongPressGenerate(app) } },
+                        modulePopupAnchorModifier = if (modulePopupTarget?.packageName == app.packageName) {
+                            modulePopupAnchorModifier
+                        } else {
+                            Modifier
                         },
                     )
                 }
@@ -285,25 +337,25 @@ internal fun filterApps(
 private fun AppPickerRow(
     app: InstalledAppInfo,
     onClick: () -> Unit,
-    onGenerateModule: (() -> Unit)?,
+    onLongPressGenerate: (() -> Unit)?,
+    modulePopupAnchorModifier: Modifier = Modifier,
 ) {
-    val popupAnchor = rememberGlassPopupAnchor()
-    var showModulePopup by remember(app.packageName) { mutableStateOf(false) }
     Row(
         modifier = Modifier
             .fillMaxWidth()
-            .glassPopupAnchor(anchor = popupAnchor, cornerRadius = 12.dp)
+            .then(modulePopupAnchorModifier)
             .clip(RoundedCornerShape(12.dp))
             .then(
-                if (onGenerateModule == null) {
+                if (onLongPressGenerate == null) {
                     Modifier.clickable(onClick = onClick)
                 } else {
                     Modifier.combinedClickable(
                         onClick = onClick,
-                        onLongClick = { showModulePopup = true },
+                        onLongClick = onLongPressGenerate,
                     )
                 },
             )
+            .heightIn(min = 52.dp)
             .padding(horizontal = 8.dp, vertical = 2.dp),
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(12.dp),
@@ -324,29 +376,6 @@ private fun AppPickerRow(
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-        }
-    }
-    if (onGenerateModule != null) {
-        TopLayer {
-            GlassTransformPopup(
-                show = showModulePopup,
-                onDismissRequest = { showModulePopup = false },
-                anchor = popupAnchor,
-                backdrop = currentGlassOverlayBackdrop(),
-                sizing = GlassPopupSizing(maxHeight = 76.dp),
-                anchorContent = {
-                    AppIcon(app = app)
-                },
-            ) {
-                GlassPopupItem(
-                    text = stringResource(R.string.app_picker_generate_module),
-                    icon = rememberSymbolVector(MiuixIcons.Symbol.Layers),
-                    onClick = {
-                        showModulePopup = false
-                        onGenerateModule()
-                    },
-                )
-            }
         }
     }
 }

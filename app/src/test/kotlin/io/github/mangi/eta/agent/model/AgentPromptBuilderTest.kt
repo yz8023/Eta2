@@ -114,6 +114,22 @@ class AgentPromptBuilderTest {
     }
 
     @Test
+    fun optimizeModeKeepsTheFourEngineeringChecksAsOneTaskAndDoesNotRestrictTools() {
+        val prompt = AgentPromptBuilder.buildSystemMessages(
+            config = modelConfig("", terminalTools = true, browserTools = false)
+                .copy(collaborationMode = AgentCollaborationMode.OPTIMIZE.wireValue),
+            skillContext = SkillContext.EMPTY,
+            memoryContext = AgentMemoryContext.DISABLED,
+            rootAvailable = true,
+        ).systemContents().joinToString("\n")
+
+        assertTrue(prompt.contains("综合优化模式"))
+        assertTrue(prompt.contains("性能基线/瓶颈"))
+        assertTrue(prompt.contains("隐式不变量"))
+        assertTrue(prompt.contains("不虚报"))
+    }
+
+    @Test
     fun interactiveRunUsesScopedQuestionToolAndContinuesHistoryPagination() {
         val prompt = AgentPromptBuilder.buildSystemMessages(
             config = modelConfig("", terminalTools = true, browserTools = false),

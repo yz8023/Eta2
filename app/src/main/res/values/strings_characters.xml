@@ -14,6 +14,7 @@
   <string name="character_action_save">Save character</string>
   <string name="character_action_import_card">Import character card</string>
   <string name="character_action_restore_default">Restore default character</string>
+  <string name="character_engineer_role_card_seed_failed">The bundled Eta engineer role card could not be added. Check the app assets and reopen the character library.</string>
   <string name="character_action_change_avatar">Change avatar</string>
   <string name="character_action_favorite">Favorite</string>
   <string name="character_action_unfavorite">Remove from favorites</string>

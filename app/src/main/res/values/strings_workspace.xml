@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<resources>
+  <string name="capability_workspace_add_location">Add workspace</string>
+  <string name="capability_workspace_add_location_summary">Save a local absolute directory as a shortcut. Eta stores only its name and path; files are not copied.</string>
+  <string name="capability_workspace_location_name">Display name</string>
+  <string name="capability_workspace_location_path">Absolute directory path</string>
+  <string name="capability_workspace_location_group">Group (optional)</string>
+  <string name="capability_workspace_location_saved">Workspace shortcut saved</string>
+  <string name="capability_workspace_location_save_failed">Could not save this workspace shortcut. Check the name and absolute path.</string>
+  <string name="capability_workspace_remove_location">Remove workspace shortcut</string>
+  <string name="capability_workspace_remove_location_summary">Remove this path from Eta’s list. The directory and its files will remain untouched.</string>
+  <string name="capability_workspace_pdf_page_preview">Page 1 of %1$d</string>
+</resources>

@@ -59,6 +59,7 @@ import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
@@ -76,6 +77,7 @@ import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.layout.boundsInWindow
 import androidx.compose.ui.layout.onGloballyPositioned
 import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalSoftwareKeyboardController
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
@@ -92,6 +94,7 @@ import androidx.compose.ui.unit.sp
 import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.modulebuilder.XposedModuleTaskPrompt
 import io.github.mangi.eta.agent.model.AgentFileReference
+import io.github.mangi.eta.agent.model.AgentFileReferenceKind
 import io.github.mangi.eta.config.AgentAuthorizationMode
 import io.github.mangi.eta.config.AgentCollaborationMode
 import io.github.mangi.eta.config.AgentGoalStatus
@@ -102,12 +105,14 @@ import io.github.mangi.eta.ui.model.AgentContextUsageUi
 import io.github.mangi.eta.ui.model.PendingFileReferenceUi
 import io.github.mangi.eta.ui.model.PendingImageUi
 import io.github.mangi.eta.ui.model.QueuedMessageUi
+import io.github.mangi.eta.ui.state.ComposerTextAttachmentStore
 import io.github.mangi.eta.ui.components.SpeechDictationButton
 import io.github.mangi.eta.ui.components.SpeechInputFeedback
 import io.github.mangi.eta.ui.components.rememberSpeechInput
 import top.yukonga.miuix.kmp.basic.Icon
 import top.yukonga.miuix.kmp.basic.IconButton
 import top.yukonga.miuix.kmp.basic.Text
+import top.yukonga.miuix.kmp.basic.TextButton
 import top.yukonga.miuix.kmp.blur.Backdrop
 import top.yukonga.miuix.kmp.glass.GlassPopupItem
 import top.yukonga.miuix.kmp.glass.GlassPopupSizing
@@ -145,6 +150,9 @@ import io.github.mangi.eta.ui.components.currentGlassOverlayBackdrop
 import io.github.mangi.eta.ui.components.label
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 private val SendButtonVisualSize = 32.dp
 private val StopIconSize = 13.dp
@@ -207,15 +215,18 @@ internal fun AgentChatInputBar(
     onAttachFolder: (String) -> Unit,
     onAttachFilePath: (String) -> Unit,
     onAttachApp: (AgentFileReference) -> Unit,
+    onAttachTextFile: (AgentFileReference) -> Unit = onAttachApp,
     onRemoveFileReference: (String) -> Unit,
     onCancelMessageEdit: () -> Unit,
     glassBackdrop: Backdrop? = null,
     placeholderOverride: String? = null,
     modifier: Modifier = Modifier,
 ) {
+    val context = LocalContext.current
     val keyboard = LocalSoftwareKeyboardController.current
     val hapticFeedback = LocalHapticFeedback.current
     val focusRequester = remember { FocusRequester() }
+    val coroutineScope = rememberCoroutineScope()
     val textFieldState = rememberTextFieldState(initialText = input)
     val speechSettings by remember { SpeechSettingsRepository.settingsFlow() }.collectAsStateWithLifecycle(initialValue = null)
     val recognitionEnabled = speechSettings?.recognitionEnabled == true
@@ -250,6 +261,8 @@ internal fun AgentChatInputBar(
     var showGoalEditor by rememberSaveable { mutableStateOf(false) }
     var showChatOptions by rememberSaveable { mutableStateOf(false) }
     var moduleDraftFocusVersion by remember { mutableIntStateOf(0) }
+    var savingLongTextAsFile by remember { mutableStateOf(false) }
+    var longTextFileError by remember { mutableStateOf(false) }
     val isHoldingSpeech =
         dictationState.active && dictationState.holdToTalk &&
             dictationState.phase != io.github.mangi.eta.agent.voice.ui.EtaSpeechPhase.RECOGNIZING
@@ -505,6 +518,78 @@ internal fun AgentChatInputBar(
                     modifier = Modifier.padding(bottom = 6.dp),
                 )
 
+                AnimatedVisibility(
+                    visible = textFieldState.text.length >= ComposerTextAttachmentStore.OFFER_THRESHOLD_CHARS &&
+                        !isEditingMessage,
+                    enter = fadeIn(tween(120)) + expandVertically(),
+                    exit = fadeOut(tween(100)) + shrinkVertically(tween(120)),
+                ) {
+                    Column(modifier = Modifier.fillMaxWidth()) {
+                        Row(
+                            modifier = Modifier
+                                .fillMaxWidth()
+                                .padding(start = 6.dp, end = 2.dp, bottom = 4.dp),
+                            verticalAlignment = Alignment.CenterVertically,
+                        ) {
+                            Text(
+                                text = stringResource(
+                                    R.string.chat_long_text_file_offer,
+                                    textFieldState.text.length,
+                                ),
+                                modifier = Modifier.weight(1f),
+                                style = MiuixTheme.textStyles.footnote2,
+                                color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                                maxLines = 1,
+                                overflow = TextOverflow.Ellipsis,
+                            )
+                            TextButton(
+                                text = stringResource(
+                                    if (savingLongTextAsFile) R.string.chat_long_text_file_saving
+                                    else R.string.chat_long_text_file_action,
+                                ),
+                                enabled = !savingLongTextAsFile && !isStreaming && !isCompacting,
+                                onClick = {
+                                    val draft = textFieldState.text.toString()
+                                    coroutineScope.launch {
+                                        savingLongTextAsFile = true
+                                        longTextFileError = false
+                                        try {
+                                            val file = withContext(Dispatchers.IO) {
+                                                ComposerTextAttachmentStore.save(context.filesDir, draft)
+                                            }
+                                            onAttachTextFile(
+                                                AgentFileReference(
+                                                    displayName = file.name,
+                                                    absolutePath = file.absolutePath,
+                                                    kind = AgentFileReferenceKind.File,
+                                                ),
+                                            )
+                                            textFieldState.setTextAndPlaceCursorAtEnd(
+                                                context.getString(R.string.chat_long_text_file_prompt),
+                                            )
+                                            moduleDraftFocusVersion += 1
+                                        } catch (cancelled: kotlinx.coroutines.CancellationException) {
+                                            throw cancelled
+                                        } catch (_: Exception) {
+                                            longTextFileError = true
+                                        } finally {
+                                            savingLongTextAsFile = false
+                                        }
+                                    }
+                                },
+                            )
+                        }
+                        if (longTextFileError) {
+                            Text(
+                                text = stringResource(R.string.chat_long_text_file_failed),
+                                modifier = Modifier.padding(start = 6.dp, bottom = 4.dp),
+                                style = MiuixTheme.textStyles.footnote2,
+                                color = MiuixTheme.colorScheme.error,
+                            )
+                        }
+                    }
+                }
+
                 Box(
                     modifier = Modifier
                         .fillMaxWidth()
@@ -624,13 +709,6 @@ internal fun AgentChatInputBar(
                             onModeChange = onCollaborationModeChange,
                             onEditGoal = { showGoalEditor = true },
                             onCompleteGoal = onGoalComplete,
-                            onAddOptimizationPrompt = { prompt ->
-                                val currentDraft = textFieldState.text.toString().trimEnd()
-                                textFieldState.setTextAndPlaceCursorAtEnd(
-                                    if (currentDraft.isEmpty()) prompt else "$currentDraft\n\n$prompt",
-                                )
-                                moduleDraftFocusVersion += 1
-                            },
                         )
                     }
                     Spacer(modifier = Modifier.weight(1f))

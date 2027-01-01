@@ -6,7 +6,8 @@ enum class AgentCollaborationMode(val wireValue: String) {
     TEAM("team"),
     TASK_BOARD("task_board"),
     PLAN("plan"),
-    GOAL("goal");
+    GOAL("goal"),
+    OPTIMIZE("optimize");
 
     companion object {
         fun fromWireValue(value: String?): AgentCollaborationMode =

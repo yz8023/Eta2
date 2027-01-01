@@ -71,6 +71,19 @@ class CharacterRepositoryTest {
     }
 
     @Test
+    fun engineerRoleCardIsBundledAndAddedToExistingLibraryOnlyOnce() = runBlocking {
+        CharacterRepository.create(CharacterCardCodec.create("我的角色"))
+
+        assertTrue(CharacterRepository.ensureEngineerRoleCard())
+        assertEquals(
+            listOf("Eta 项目工程师", "我的角色").sorted(),
+            CharacterRepository.list().map { it.card.name }.sorted(),
+        )
+        assertTrue(CharacterRepository.ensureEngineerRoleCard())
+        assertEquals(2, CharacterRepository.list().size)
+    }
+
+    @Test
     @GraphicsMode(GraphicsMode.Mode.NATIVE)
     fun invalidAvatarDoesNotPartiallySaveEditedCard() = runBlocking {
         val profile = CharacterRepository.create(CharacterCardCodec.create("原角色"))

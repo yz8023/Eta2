@@ -14,6 +14,7 @@
   <string name="character_action_save">保存角色</string>
   <string name="character_action_import_card">导入角色卡</string>
   <string name="character_action_restore_default">恢复默认角色</string>
+  <string name="character_engineer_role_card_seed_failed">内置 Eta 工程师角色卡未能加入角色库。请检查应用资源后重新打开角色库。</string>
   <string name="character_action_change_avatar">更换头像</string>
   <string name="character_action_favorite">收藏</string>
   <string name="character_action_unfavorite">取消收藏</string>

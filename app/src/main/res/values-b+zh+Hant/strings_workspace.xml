@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<resources>
+  <string name="capability_workspace_add_location">新增工作區</string>
+  <string name="capability_workspace_add_location_summary">儲存本機絕對目錄作為快速入口。Eta 只儲存名稱和路徑，不會複製目錄內容。</string>
+  <string name="capability_workspace_location_name">顯示名稱</string>
+  <string name="capability_workspace_location_path">絕對目錄路徑</string>
+  <string name="capability_workspace_location_group">分組（選填）</string>
+  <string name="capability_workspace_location_saved">工作區快速入口已儲存</string>
+  <string name="capability_workspace_location_save_failed">無法儲存工作區入口，請檢查名稱與絕對路徑。</string>
+  <string name="capability_workspace_remove_location">移除工作區快速入口</string>
+  <string name="capability_workspace_remove_location_summary">只會從 Eta 清單移除此路徑，不會修改目錄或檔案。</string>
+  <string name="capability_workspace_pdf_page_preview">第 1 頁，共 %1$d 頁</string>
+</resources>

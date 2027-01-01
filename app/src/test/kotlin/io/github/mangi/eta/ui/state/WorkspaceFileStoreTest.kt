@@ -1,6 +1,7 @@
 package io.github.mangi.eta.ui.state
 
 import android.app.Application
+import android.graphics.Bitmap
 import android.net.Uri
 import androidx.core.content.FileProvider
 import io.github.mangi.eta.agent.terminal.files.FileToolBackend
@@ -13,6 +14,7 @@ import java.io.File
 import kotlinx.coroutines.runBlocking
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertTrue
 import org.junit.Test
 import org.junit.runner.RunWith
@@ -143,6 +145,29 @@ class WorkspaceFileStoreTest {
             assertEquals(file.canonicalFile, opened.canonicalFile)
         } finally {
             file.delete()
+        }
+    }
+
+    @Test
+    fun readableWorkspaceImagesAreShownAsBoundedVisualPreviews() = runBlocking {
+        val context = RuntimeEnvironment.getApplication()
+        val workspace = TerminalPrivateStorage.workspace(context.filesDir).apply { mkdirs() }
+        val imageFile = File(workspace, "preview-${System.nanoTime()}.png")
+        imageFile.outputStream().use { output ->
+            Bitmap.createBitmap(48, 32, Bitmap.Config.ARGB_8888).compress(
+                Bitmap.CompressFormat.PNG,
+                100,
+                output,
+            )
+        }
+
+        try {
+            val preview = WorkspaceFileStore(context).previewFile(imageFile.name)
+
+            assertNotNull(preview.image)
+            assertNull(preview.text)
+        } finally {
+            imageFile.delete()
         }
     }
 }

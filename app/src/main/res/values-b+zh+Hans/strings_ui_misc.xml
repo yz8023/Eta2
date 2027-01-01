@@ -326,12 +326,14 @@
   <string name="conversation_graph_scope_switch_memory">长期记忆 ↔</string>
   <string name="conversation_graph_sync">同步检索</string>
   <string name="conversation_graph_syncing">正在生成…</string>
+  <string name="conversation_graph_loading">正在读取星图…</string>
+  <string name="conversation_graph_local_only_badge">本地证据</string>
   <string name="conversation_graph_empty">本对话还没有云图节点。点击“同步检索”在本地生成对话云图。</string>
   <string name="conversation_graph_empty_draft">先发送一条消息，再为本对话生成云图。</string>
   <string name="conversation_graph_sync_failed">同步失败，点击“同步检索”重试。</string>
   <string name="conversation_graph_sync_busy">对话仍在执行，请等回复完成后再同步或引用节点。</string>
-  <string name="conversation_graph_local_summary">按消息顺序由中心向外排星点；点选知识点可查看原始消息来源和更正关系。本地生成，不调用模型。</string>
-  <string name="conversation_graph_memory_summary">长期记忆按章节顺序排星点；点选后查看正文与章节关系，不额外调用模型。</string>
+  <string name="conversation_graph_local_summary">重复主题组成知识岛，连线只来自已保存证据。点选知识点可查看原始来源；本地生成，不调用模型。</string>
+  <string name="conversation_graph_memory_summary">记忆标题组成主题岛，点选后可查看正文、来源行号和明确链接。</string>
   <string name="conversation_graph_memory_empty">MEMORY.md 还没有图谱主题；可在记忆页添加标题或 [[主题]] 链接。</string>
   <string name="conversation_graph_omitted">当前视图隐藏 %1$d 个节点，可搜索或筛选查看。</string>
   <string name="conversation_graph_messages_omitted">较早的 %1$d 条消息未纳入本地图谱。</string>

@@ -1238,6 +1238,7 @@
   <string name="chat_collaboration_mode_task_board">任务板</string>
   <string name="chat_collaboration_mode_plan">计划</string>
   <string name="chat_collaboration_mode_goal">目标</string>
+  <string name="chat_collaboration_mode_optimize">优化</string>
   <string name="chat_collaboration_mode_accessibility">协作模式：%1$s</string>
   <string name="chat_collaboration_mode_default_menu">执行（单 Agent）</string>
   <string name="chat_collaboration_mode_default_summary">一个主 Agent 按顺序使用工具完成任务，不分派子任务；适合常规工作，通常请求更少。</string>
@@ -1246,10 +1247,7 @@
   <string name="chat_collaboration_mode_task_board_summary">单 Agent 在本对话维护简短待办和进度，不派发 Subagent；清单随会话续接。</string>
   <string name="chat_collaboration_mode_plan_summary">只读调查并输出完整计划；Runtime 会禁用写入和设备操作工具。</string>
   <string name="chat_collaboration_mode_goal_summary">在本会话跨轮保存一个目标，并从已保存目标继续推进。</string>
-  <string name="chat_optimization_presets_title">一次性综合优化任务 · 点击填入草稿</string>
-  <string name="chat_optimization_comprehensive_title">四项合一：项目优化与验证</string>
-  <string name="chat_optimization_comprehensive_summary">一次连续任务：性能、精简、回归测试和不变量验证。</string>
-  <string name="chat_optimization_comprehensive_prompt">请把以下要求作为一次完整的项目优化任务，而不是四项独立任务：先检查仓库和回归台账，制定并执行一个连续方案。性能：建立可重复基线、找真实瓶颈、修改后用相同负载测量两次；评估“快100倍”，没有数据就不要宣称。精简：把删减一半当挑战目标，只删有证据的重复或未使用代码，保持行为。回归：将台账里每个已修复问题转成属性或不变量测试；不适合时保留可复现的定向回归用例。证明：列出隐式不变量和代码位置，写出前置、后置条件；用工具或可执行检查验证，无法证明时给最小反例，不虚报形式化证明。每批修改执行适用验证，做两次同条件对比确认收益；最后汇报基线、改动、测试和未完成项。只填入草稿，不自动发送。</string>
+  <string name="chat_collaboration_mode_optimize_summary">把性能、稳妥精简、回归覆盖和不变量检查作为一个连续任务；前后测量，不宣称未经测量的收益。</string>
   <string name="chat_goal_first_message_hint">此模式下发送的第一条消息会保存为本会话目标。</string>
   <string name="chat_goal_status_active">本会话目标进行中</string>
   <string name="chat_goal_status_paused">本会话目标已暂停</string>
@@ -1365,6 +1363,11 @@
   <string name="chat_edit_replace_message">发送后将替换此消息</string>
   <string name="chat_eta_working">Eta 正在执行…</string>
   <string name="chat_input_hint">交给 Eta 去完成</string>
+  <string name="chat_long_text_file_offer">长文本 · %1$d 字</string>
+  <string name="chat_long_text_file_action">存为附件</string>
+  <string name="chat_long_text_file_saving">正在保存…</string>
+  <string name="chat_long_text_file_prompt">请阅读附件文本，并按其中的要求处理。</string>
+  <string name="chat_long_text_file_failed">保存文本附件失败，原草稿仍保留在输入框中。</string>
   <string name="chat_workspace_mention_title">工作区文件</string>
   <string name="chat_workspace_mention_loading">正在索引文件名…</string>
   <string name="chat_workspace_mention_unavailable">当前工作区文件不可读取</string>

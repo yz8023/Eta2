@@ -1245,6 +1245,7 @@
   <string name="chat_collaboration_mode_task_board">Task board</string>
   <string name="chat_collaboration_mode_plan">Plan</string>
   <string name="chat_collaboration_mode_goal">Goal</string>
+  <string name="chat_collaboration_mode_optimize">Optimize</string>
   <string name="chat_collaboration_mode_accessibility">Collaboration mode: %1$s</string>
   <string name="chat_collaboration_mode_default_menu">Execute · single Agent</string>
   <string name="chat_collaboration_mode_default_summary">One main Agent uses tools in sequence without dispatching subtasks; suitable for routine work and usually fewer requests.</string>
@@ -1253,10 +1254,7 @@
   <string name="chat_collaboration_mode_task_board_summary">One Agent keeps a short checklist and progress in this conversation without Subagents; the list resumes with the chat.</string>
   <string name="chat_collaboration_mode_plan_summary">Read-only research and a complete plan. Runtime blocks write and device-action tools.</string>
   <string name="chat_collaboration_mode_goal_summary">Keep one conversation goal across turns and continue from its saved objective.</string>
-  <string name="chat_optimization_presets_title">One integrated optimization task · adds to draft</string>
-  <string name="chat_optimization_comprehensive_title">Integrated project optimization and verification</string>
-  <string name="chat_optimization_comprehensive_summary">One continuous task for performance, safe reduction, regression tests, and invariants.</string>
-  <string name="chat_optimization_comprehensive_prompt">Treat these requirements as one complete project optimization task, not four separate tasks. Inspect the repository and regression ledger, then make one sequenced plan. Performance: establish a repeatable baseline, find the real bottleneck, and measure twice with the same workload after the change; assess the 100x goal without claiming it unless data supports it. Reduction: treat halving the codebase as a challenge, remove only proven duplicate or unused code, and preserve behavior. Regression: turn every fixed issue in the ledger into a property or invariant test; keep a reproducible focused test where that does not fit. Invariants: list hidden invariants and code locations, state preconditions and postconditions, verify with executable checks, and give a minimal counterexample when proof is not possible. Validate each batch and report baseline, changes, tests, and remaining work. This only fills the draft; it is not sent automatically.</string>
+  <string name="chat_collaboration_mode_optimize_summary">Treat performance, safe simplification, regression coverage, and invariant checks as one continuous task. Measure before and after; do not claim unmeasured gains.</string>
   <string name="chat_goal_first_message_hint">Your first message in this mode becomes the saved goal for this conversation.</string>
   <string name="chat_goal_status_active">Active conversation goal</string>
   <string name="chat_goal_status_paused">Paused conversation goal</string>
@@ -1364,6 +1362,11 @@
   <string name="chat_edit_replace_message">Sending will replace this message</string>
   <string name="chat_eta_working">Eta is working…</string>
   <string name="chat_input_hint">Ask Eta to do something</string>
+  <string name="chat_long_text_file_offer">Long draft · %1$d characters</string>
+  <string name="chat_long_text_file_action">Save as file</string>
+  <string name="chat_long_text_file_saving">Saving…</string>
+  <string name="chat_long_text_file_prompt">Please read the attached text file and follow its request.</string>
+  <string name="chat_long_text_file_failed">Could not save this draft as a file. The draft is still in the input box.</string>
   <string name="chat_workspace_mention_title">Workspace files</string>
   <string name="chat_workspace_mention_loading">Indexing filenames…</string>
   <string name="chat_workspace_mention_unavailable">Workspace files are unavailable</string>

@@ -337,12 +337,14 @@
   <string name="conversation_graph_scope_switch_memory">Long-term memory ↔</string>
   <string name="conversation_graph_sync">Sync search</string>
   <string name="conversation_graph_syncing">Building…</string>
+  <string name="conversation_graph_loading">Loading map…</string>
+  <string name="conversation_graph_local_only_badge">Local evidence</string>
   <string name="conversation_graph_empty">No cloud nodes yet. Tap “Sync search” to build this conversation’s graph locally.</string>
   <string name="conversation_graph_empty_draft">Send a message first to create a conversation graph.</string>
   <string name="conversation_graph_sync_failed">Sync failed. Tap “Sync search” to retry.</string>
   <string name="conversation_graph_sync_busy">The conversation is still running. Sync or use nodes after the reply finishes.</string>
-  <string name="conversation_graph_local_summary">Stars follow message order from the center outward. Select a point to inspect its source message and correction links. Built locally without a model call.</string>
-  <string name="conversation_graph_memory_summary">Long-term memory stars follow section order. Select a point to inspect its text and section links; no extra model call.</string>
+  <string name="conversation_graph_local_summary">Recurring topics form islands; links appear from saved evidence. Select a point to inspect its original source. Built locally without a model call.</string>
+  <string name="conversation_graph_memory_summary">Memory headings form topic islands. Select a point to inspect its text, source lines, and explicit links.</string>
   <string name="conversation_graph_memory_empty">MEMORY.md has no graph topics yet. Add headings or [[topic]] links in Memory.</string>
   <string name="conversation_graph_omitted">%1$d nodes are hidden in this view. Search or filter to find them.</string>
   <string name="conversation_graph_messages_omitted">%1$d older messages are outside the local graph window.</string>

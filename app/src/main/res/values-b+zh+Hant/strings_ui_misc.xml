@@ -326,12 +326,14 @@
   <string name="conversation_graph_scope_switch_memory">長期記憶 ↔</string>
   <string name="conversation_graph_sync">同步檢索</string>
   <string name="conversation_graph_syncing">正在產生…</string>
+  <string name="conversation_graph_loading">正在載入星圖…</string>
+  <string name="conversation_graph_local_only_badge">本機證據</string>
   <string name="conversation_graph_empty">本對話還沒有雲圖節點。點選「同步檢索」在本機產生對話雲圖。</string>
   <string name="conversation_graph_empty_draft">先傳送一則訊息，再為本對話產生雲圖。</string>
   <string name="conversation_graph_sync_failed">同步失敗，點選「同步檢索」重試。</string>
   <string name="conversation_graph_sync_busy">對話仍在執行，請等回覆完成後再同步或引用節點。</string>
-  <string name="conversation_graph_local_summary">依訊息順序由中心向外排列星點；點選知識點可查看原始訊息來源與更正關係。本機生成，不呼叫模型。</string>
-  <string name="conversation_graph_memory_summary">長期記憶依章節順序排列星點；點選後查看正文與章節關係，不額外呼叫模型。</string>
+  <string name="conversation_graph_local_summary">重複主題組成知識島，連線只來自已儲存證據。點選知識點可查看原始來源；本機生成，不呼叫模型。</string>
+  <string name="conversation_graph_memory_summary">記憶標題組成主題島，點選後可查看正文、來源行號與明確連結。</string>
   <string name="conversation_graph_memory_empty">MEMORY.md 還沒有圖譜主題；可在記憶頁新增標題或 [[主題]] 連結。</string>
   <string name="conversation_graph_omitted">目前檢視隱藏 %1$d 個節點，可搜尋或篩選查看。</string>
   <string name="conversation_graph_messages_omitted">較早的 %1$d 則訊息未納入本機圖譜。</string>

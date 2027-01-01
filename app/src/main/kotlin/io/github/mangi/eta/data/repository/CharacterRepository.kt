@@ -16,7 +16,9 @@ import io.github.mangi.eta.agent.roleplay.CharacterCardPng
 import io.github.mangi.eta.agent.roleplay.CharacterProfile
 import io.github.mangi.eta.agent.roleplay.RoleplayBinding
 import io.github.mangi.eta.agent.roleplay.UserPersona
+import io.github.mangi.eta.core.AndroidAgentLogger
 import io.github.mangi.eta.core.AppStrings
+import io.github.mangi.eta.core.safeLogType
 import io.github.mangi.eta.data.db.CharacterEntity
 import io.github.mangi.eta.data.db.EtaDatabase
 import io.github.mangi.eta.data.db.UserPersonaEntity
@@ -25,6 +27,7 @@ import java.io.File
 import java.io.InputStream
 import java.io.OutputStream
 import java.util.UUID
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.channels.BufferOverflow
 import kotlinx.coroutines.flow.MutableSharedFlow
@@ -36,6 +39,10 @@ internal object CharacterRepository {
     const val MAX_FILE_BYTES = CharacterCardPng.MAX_FILE_BYTES
     private const val SEED_PREFS = "eta_roleplay"
     private const val KEY_DEFAULT_CHARACTER_SEEDED = "default_character_seeded"
+    private const val KEY_ENGINEER_ROLE_CARD_SEEDED = "engineer_role_card_seeded"
+    private const val ENGINEER_ROLE_CARD_NAME = "Eta 项目工程师"
+    private const val ENGINEER_ROLE_CARD_ASSET =
+        "role-cards/eta-project-engineer-microwind-v1.json"
     @Volatile private var context: Context? = null
     private val characterUpdatesFlow = MutableSharedFlow<CharacterProfile>(
         extraBufferCapacity = 16,
@@ -125,6 +132,33 @@ internal object CharacterRepository {
             createDefaultCharacterStored()
         }
         prefs.edit().putBoolean(KEY_DEFAULT_CHARACTER_SEEDED, true).apply()
+    }
+
+    /**
+     * Adds the bundled Eta engineering role card to the visible character library once.
+     * This seed is independent of the old default-character seed, so existing libraries get it too.
+     */
+    suspend fun ensureEngineerRoleCard(): Boolean = withContext(Dispatchers.IO) {
+        val app = appContext()
+        val prefs = app.getSharedPreferences(SEED_PREFS, Context.MODE_PRIVATE)
+        if (prefs.getBoolean(KEY_ENGINEER_ROLE_CARD_SEEDED, false)) return@withContext true
+        try {
+            val exists = dao().characters().any { it.toProfile().card.name == ENGINEER_ROLE_CARD_NAME }
+            if (!exists) {
+                val bytes = app.assets.open(ENGINEER_ROLE_CARD_ASSET).use { it.readBytes() }
+                val card = validated(CharacterCardCodec.decodeBytes(bytes))
+                check(card.name == ENGINEER_ROLE_CARD_NAME) { "ENGINEER_ROLE_CARD_NAME_MISMATCH" }
+                createStored(card, avatarBytes = null)
+            }
+            prefs.edit().putBoolean(KEY_ENGINEER_ROLE_CARD_SEEDED, true).commit()
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (failure: Exception) {
+            AndroidAgentLogger.warn(
+                "Bundled engineer role card seed failed: type=${failure.safeLogType()}",
+            )
+            false
+        }
     }
 
     /** 用户主动恢复内置默认角色；与一次性播种互不影响。 */

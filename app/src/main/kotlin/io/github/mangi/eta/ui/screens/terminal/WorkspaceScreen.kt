@@ -14,6 +14,7 @@ import java.nio.file.NoSuchFileException
 import androidx.activity.compose.rememberLauncherForActivityResult
 import androidx.activity.result.contract.ActivityResultContracts
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -27,9 +28,13 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.selection.SelectionContainer
+import androidx.compose.foundation.text.input.TextFieldLineLimits
+import androidx.compose.foundation.text.input.TextFieldState
+import androidx.compose.foundation.text.input.clearText
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -42,6 +47,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalResources
@@ -54,8 +60,11 @@ import io.github.mangi.eta.R
 import io.github.mangi.eta.agent.device.RootAccess
 import io.github.mangi.eta.agent.terminal.files.FileToolException
 import io.github.mangi.eta.ui.components.ListEmptyState
+import io.github.mangi.eta.ui.components.DialogActions
 import io.github.mangi.eta.ui.components.PreferenceGroupItem
 import io.github.mangi.eta.ui.components.ScaffoldPage
+import io.github.mangi.eta.ui.components.TopBarActionButton
+import io.github.mangi.eta.ui.state.WorkspaceDirectoryRegistry
 import io.github.mangi.eta.ui.state.WorkspaceAreaOption
 import io.github.mangi.eta.ui.state.WorkspaceAreaRepository
 import io.github.mangi.eta.ui.state.WorkspaceEntry
@@ -76,11 +85,13 @@ import top.yukonga.miuix.kmp.basic.Text
 import top.yukonga.miuix.kmp.glass.GlassDialog
 import top.yukonga.miuix.kmp.glass.GlassDialogButton
 import top.yukonga.miuix.kmp.glass.GlassDialogButtonRole
+import top.yukonga.miuix.kmp.glass.GlassTextField
 import top.yukonga.miuix.kmp.icon.MiuixIcons
 import top.yukonga.miuix.kmp.icon.symbol.Close1
 import top.yukonga.miuix.kmp.icon.symbol.Copy
 import top.yukonga.miuix.kmp.icon.symbol.File
 import top.yukonga.miuix.kmp.icon.symbol.Folder
+import top.yukonga.miuix.kmp.icon.symbol.Add
 import top.yukonga.miuix.kmp.preference.ArrowPreference
 import top.yukonga.miuix.kmp.symbol.rememberSymbolPainter
 import top.yukonga.miuix.kmp.theme.MiuixTheme
@@ -146,6 +157,11 @@ internal fun WorkspaceScreen(
     var previewFailureText by remember { mutableStateOf<String?>(null) }
     var message by remember { mutableStateOf<WorkspaceMessage?>(null) }
     var publicAccess by remember { mutableStateOf(Environment.isExternalStorageManager()) }
+    var showAddLocationDialog by rememberSaveable { mutableStateOf(false) }
+    var showRemoveLocationDialog by rememberSaveable { mutableStateOf(false) }
+    val locationNameState = remember { TextFieldState() }
+    val locationPathState = remember { TextFieldState() }
+    val locationGroupState = remember { TextFieldState() }
     val accessLauncher = rememberLauncherForActivityResult(ActivityResultContracts.StartActivityForResult()) {
         publicAccess = Environment.isExternalStorageManager()
     }
@@ -284,6 +300,19 @@ internal fun WorkspaceScreen(
     ScaffoldPage(
         title = stringResource(R.string.capability_workspace),
         onBack = onBack,
+        actions = {
+            TopBarActionButton(
+                icon = MiuixIcons.Symbol.Add,
+                contentDescription = stringResource(R.string.capability_workspace_add_location),
+                enabled = !busy,
+                onClick = {
+                    locationNameState.clearText()
+                    locationPathState.clearText()
+                    locationGroupState.clearText()
+                    showAddLocationDialog = true
+                },
+            )
+        },
     ) {
         if (areas.size > 1) {
             item(key = "workspace-areas") {
@@ -303,6 +332,9 @@ internal fun WorkspaceScreen(
                             onClick = {
                                 if (area.id != activeArea?.id) {
                                     selectedAreaId = area.id
+                                    area.customLocationId?.let {
+                                        WorkspaceDirectoryRegistry.markOpened(context, it)
+                                    }
                                     path = ""
                                     selectedFile = null
                                     filePreview = null
@@ -392,6 +424,14 @@ internal fun WorkspaceScreen(
                     summary = publicSummary,
                     onClick = onOpenPublicAccess,
                 )
+                if (activeArea?.customLocationId != null) {
+                    ArrowPreference(
+                        title = stringResource(R.string.capability_workspace_remove_location),
+                        summary = stringResource(R.string.capability_workspace_remove_location_summary),
+                        enabled = !busy,
+                        onClick = { showRemoveLocationDialog = true },
+                    )
+                }
             }
         }
         message?.let { current ->
@@ -510,6 +550,106 @@ internal fun WorkspaceScreen(
             }
         }
     }
+    GlassDialog(
+        show = showAddLocationDialog,
+        backdrop = io.github.mangi.eta.ui.components.currentGlassOverlayBackdrop(),
+        title = stringResource(R.string.capability_workspace_add_location),
+        summary = stringResource(R.string.capability_workspace_add_location_summary),
+        onDismissRequest = { showAddLocationDialog = false },
+    ) {
+        Column(verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            GlassTextField(
+                state = locationNameState,
+                lineLimits = TextFieldLineLimits.SingleLine,
+                label = stringResource(R.string.capability_workspace_location_name),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            GlassTextField(
+                state = locationPathState,
+                lineLimits = TextFieldLineLimits.SingleLine,
+                label = stringResource(R.string.capability_workspace_location_path),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            GlassTextField(
+                state = locationGroupState,
+                lineLimits = TextFieldLineLimits.SingleLine,
+                label = stringResource(R.string.capability_workspace_location_group),
+                modifier = Modifier.fillMaxWidth(),
+            )
+            DialogActions(
+                confirmText = stringResource(R.string.action_save),
+                confirmEnabled = locationNameState.text.isNotBlank() &&
+                    locationPathState.text.toString().trim().startsWith('/'),
+                onCancel = { showAddLocationDialog = false },
+                onConfirm = {
+                    val name = locationNameState.text.toString()
+                    val savedPath = locationPathState.text.toString()
+                    val group = locationGroupState.text.toString()
+                    showAddLocationDialog = false
+                    scope.launch {
+                        busy = true
+                        try {
+                            val saved = withContext(Dispatchers.IO) {
+                                WorkspaceDirectoryRegistry.add(
+                                    context = context,
+                                    name = name,
+                                    path = savedPath,
+                                    group = group,
+                                )
+                            }
+                            areas = withContext(Dispatchers.IO) {
+                                WorkspaceAreaRepository.list(
+                                    context = context,
+                                    conversationId = conversationId,
+                                    activeProjectId = activeProjectId,
+                                    awaitRoot = false,
+                                )
+                            }
+                            selectedAreaId = "saved:${saved.id}"
+                            path = ""
+                            selectedFile = null
+                            filePreview = null
+                            message = WorkspaceMessage(
+                                resources.getString(R.string.capability_workspace_location_saved),
+                                isError = false,
+                            )
+                        } catch (cancelled: CancellationException) {
+                            throw cancelled
+                        } catch (_: Exception) {
+                            message = WorkspaceMessage(
+                                resources.getString(R.string.capability_workspace_location_save_failed),
+                                isError = true,
+                            )
+                        } finally {
+                            busy = false
+                        }
+                    }
+                },
+            )
+        }
+    }
+    GlassDialog(
+        show = showRemoveLocationDialog && activeArea?.customLocationId != null,
+        backdrop = io.github.mangi.eta.ui.components.currentGlassOverlayBackdrop(),
+        title = stringResource(R.string.capability_workspace_remove_location),
+        summary = stringResource(R.string.capability_workspace_remove_location_summary),
+        onDismissRequest = { showRemoveLocationDialog = false },
+    ) {
+        DialogActions(
+            confirmText = stringResource(R.string.action_remove),
+            onCancel = { showRemoveLocationDialog = false },
+            onConfirm = {
+                activeArea?.customLocationId?.let { WorkspaceDirectoryRegistry.remove(context, it) }
+                areas = areas.filterNot { it.id == activeArea?.id }
+                selectedAreaId = areas.firstOrNull { it.id == "eta-workspace" }?.id.orEmpty()
+                path = ""
+                entries = null
+                selectedFile = null
+                filePreview = null
+                showRemoveLocationDialog = false
+            },
+        )
+    }
     selectedFile?.let { entry ->
         WorkspaceFilePreviewDialog(
             entry = entry,
@@ -541,6 +681,7 @@ private fun WorkspaceAreaChip(
 ) {
     val colors = MiuixTheme.colorScheme
     val dark = colors.surface.luminance() < 0.5f
+    val title = if (area.group.isBlank()) area.title else "${area.group} · ${area.title}"
     Box(
         modifier = Modifier
             .heightIn(min = 44.dp)
@@ -560,7 +701,7 @@ private fun WorkspaceAreaChip(
         contentAlignment = Alignment.Center,
     ) {
         Text(
-            text = area.title,
+            text = title,
             style = MiuixTheme.textStyles.footnote1,
             color = if (selected) colors.primary else colors.onSurfaceVariantSummary,
             maxLines = 1,
@@ -651,6 +792,36 @@ private fun WorkspaceFilePreviewDialog(
                     contentAlignment = Alignment.Center,
                 ) {
                     InfiniteProgressIndicator(size = 24.dp)
+                }
+                preview?.image != null -> {
+                    Image(
+                        bitmap = preview.image,
+                        contentDescription = entry.name,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 300.dp)
+                            .clip(RoundedCornerShape(12.dp)),
+                    )
+                }
+                preview?.pdfPage != null -> {
+                    Text(
+                        text = stringResource(
+                            R.string.capability_workspace_pdf_page_preview,
+                            preview.pdfPageCount ?: 1,
+                        ),
+                        style = MiuixTheme.textStyles.footnote2,
+                        color = MiuixTheme.colorScheme.onSurfaceVariantSummary,
+                    )
+                    Image(
+                        bitmap = preview.pdfPage,
+                        contentDescription = entry.name,
+                        contentScale = ContentScale.Fit,
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .heightIn(max = 300.dp)
+                            .clip(RoundedCornerShape(12.dp)),
+                    )
                 }
                 preview?.text != null -> {
                     if (preview.truncated) {

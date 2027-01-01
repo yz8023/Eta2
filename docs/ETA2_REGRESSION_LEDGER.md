@@ -88,10 +88,12 @@ resume behavior; copied prompt text alone is not a Plan mode.
   existing Subagent tool only when enabled and when independent subtasks help;
   that may add model calls and tokens. Task Board remains a single-Agent
   checklist. None of these modes grants or removes operation authorization.
-- The four engineering optimization criteria are one integrated draft task,
+- The four engineering optimization criteria are one integrated Optimize mode,
   not four menu items or four separate requests. It combines measured
   performance work, evidence-based code reduction, regression/property tests,
-  and invariant checks; selecting it never auto-sends the draft.
+  and invariant checks. Selecting it adds one concise system directive without
+  changing the draft or sending a message; it remains active until another mode
+  is selected.
 - REA and ARTEX keep their distinct actions but use the same runtime-card
   layout, status treatment, spacing, and button sizing.
 - Do not copy the upstream `already_on_main` routing exception into Eta2:
@@ -118,11 +120,11 @@ resume behavior; copied prompt text alone is not a Plan mode.
   paused instead of making the entry appear unresponsive.
 - The chat knowledge star map is a per-conversation or long-term-memory view.
   Conversation snapshots are created locally only on Sync and stored in Room.
-  Show all saved nodes within the graph cap, place earlier records toward the
-  core and later records outward, and hide relation lines until a point is
-  selected. Keep the category, evidence, and extracted/inferred provenance
-  visible in the selected-point detail. Never invent central links or make a
-  model request to draw the map. Selected excerpts affect the next send once.
+  The current map is rebuilt as topic islands: recurring topics form clusters,
+  saved edges are the only relationships, and extracted/inferred provenance
+  remains distinct. Keep category, source evidence and corrections visible.
+  Never invent decorative links or make a model request to place nodes.
+  Selected excerpts affect the next send once.
 - One-click app slimming uses libxposed API `102.0.0`; the builder skill must not
   reintroduce API 82 examples. DexKit 2.3.1 is included by default with a
   verified-version fallback. Build, static artifact checks, and target-app
@@ -139,6 +141,8 @@ resume behavior; copied prompt text alone is not a Plan mode.
   it must not force another full package/label scan. Package change broadcasts
   refresh the catalog in the background. `QUERY_ALL_PACKAGES` remains declared,
   there is no arbitrary result cap, and any visibility limitation is shown.
+  Rows remain compact; do not put a full-screen `TopLayer` in each lazy row.
+  Long-press actions use one shared overlay, not one overlay per app.
 - Diagnostic logs and Logcat results pass through `SensitiveTextRedactor`.
   Ordinary provider request content remains unchanged unless a separately
   designed privacy setting explicitly enables request transformation. Redacted
@@ -1455,8 +1459,8 @@ GitHub Actions' clean runner for the authoritative build and verification.
 - Keep collaboration meanings visible: Execute is one Agent working in
   sequence; Multi-Agent delegates eligible independent subtasks to Subagents
   only when enabled and can add model calls/tokens; Task Board stays single
-  Agent. All four engineering optimization criteria remain one draft item and
-  are not auto-sent.
+  Agent. Optimize is one integrated mode and never injects a long preset into
+  the user's draft.
 - REA and ARTEX retain distinct runtime actions while sharing the same card
   header, status treatment, spacing, and button sizing.
 
@@ -1496,10 +1500,15 @@ GitHub Actions' clean runner for the authoritative build and verification.
   previously-granted Root retry; Root-only areas can be added after the
   asynchronous retry completes. Do not hold the first Workspace render behind
   the three-second Root probe window.
-- Preview cache is keyed by resolved path and file revision, capped at eight
+- Preview cache is keyed by resolved path and file revision, capped at four
   entries, and stores at most the existing 128 KiB text preview per file.
   External open and export must stream with bounded buffers, honor coroutine
-  cancellation, and verify that the source revision did not change.
+  cancellation, and verify that the source revision did not change. Image/PDF
+  previews are bounded to 24 MiB source files and 960 px decoded dimensions;
+  Root-only previews stage through the existing expiring open cache.
+- User-registered Workspace roots store only a bounded name, group, path and
+  recent-open time. Registration never copies or recursively scans a root.
+  Removing a shortcut never deletes its files.
 - Automatic compaction counts raw user turns since the last successful
   compaction; archived summary turn counts must not retrigger it on every new
   turn. Main chats with missing model metadata use a 16,000-token conservative
@@ -1519,6 +1528,12 @@ GitHub Actions' clean runner for the authoritative build and verification.
   correction wording may add an inferred “later correction” edge when a rare
   topic overlaps; display it as inferred. Graph sync remains local and must not
   add a model request, embedding call, or background memory injection.
+- The engineer role card JSON is bundled and seeded into the visible role
+  library once, including existing libraries. Never overwrite a same-name user
+  card or recreate the built-in after the user deletes it.
+- Long composer drafts can be explicitly saved as a UTF-8 attachment in the
+  shared Workspace. Preserve the draft on save failure; on success attach the
+  file and leave a short editable request. Never auto-send.
 - DSH Go comparison and transfer boundaries are in
   [DSH_GO_TRANSFER_PLAN_2027-01-01.md](DSH_GO_TRANSFER_PLAN_2027-01-01.md).
   Reuse the staged Workspace/preview and host-abstraction ideas; do not bundle

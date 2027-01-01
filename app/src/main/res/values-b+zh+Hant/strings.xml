@@ -1231,6 +1231,7 @@
   <string name="chat_collaboration_mode_task_board">任務板</string>
   <string name="chat_collaboration_mode_plan">計畫</string>
   <string name="chat_collaboration_mode_goal">目標</string>
+  <string name="chat_collaboration_mode_optimize">最佳化</string>
   <string name="chat_collaboration_mode_accessibility">協作模式：%1$s</string>
   <string name="chat_collaboration_mode_default_menu">執行（單一 Agent）</string>
   <string name="chat_collaboration_mode_default_summary">由一個主 Agent 按順序使用工具完成任務，不派發子任務；適合一般工作，通常請求較少。</string>
@@ -1239,10 +1240,7 @@
   <string name="chat_collaboration_mode_task_board_summary">單一 Agent 在本對話維護簡短待辦和進度，不派發 Subagent；清單會隨對話續接。</string>
   <string name="chat_collaboration_mode_plan_summary">唯讀調查並輸出完整計畫；Runtime 會停用寫入及裝置操作工具。</string>
   <string name="chat_collaboration_mode_goal_summary">在本對話跨輪保存一個目標，並從已保存目標繼續推進。</string>
-  <string name="chat_optimization_presets_title">一次性綜合最佳化任務 · 點擊填入草稿</string>
-  <string name="chat_optimization_comprehensive_title">四項合一：專案最佳化與驗證</string>
-  <string name="chat_optimization_comprehensive_summary">一次連續任務：效能、精簡、回歸測試與不變量驗證。</string>
-  <string name="chat_optimization_comprehensive_prompt">請把以下要求作為一次完整的專案最佳化任務，而不是四項獨立任務：先檢查儲存庫與回歸台帳，制定並執行一個連續方案。效能：建立可重複基線、找出真實瓶頸、修改後用相同負載測量兩次；評估「快100倍」，沒有數據就不要宣稱。精簡：把刪減一半當挑戰目標，只刪有證據的重複或未使用程式碼，保持行為。回歸：將台帳裡每個已修復問題轉成屬性或不變量測試；不適合時保留可重現的指定回歸案例。證明：列出隱含不變量和程式碼位置，寫出前置、後置條件；用工具或可執行檢查驗證，無法證明時給最小反例，不虛報形式化證明。每批修改執行適用驗證，做兩次同條件比較確認收益；最後回報基線、改動、測試和未完成項。只填入草稿，不自動傳送。</string>
+  <string name="chat_collaboration_mode_optimize_summary">將效能、安全精簡、回歸覆蓋與不變量檢查視為一項連續任務；修改前後都測量，不宣稱未經測量的收益。</string>
   <string name="chat_goal_first_message_hint">此模式下送出的第一則訊息會保存為本對話目標。</string>
   <string name="chat_goal_status_active">本對話目標進行中</string>
   <string name="chat_goal_status_paused">本對話目標已暫停</string>
@@ -1358,6 +1356,11 @@
   <string name="chat_edit_replace_message">傳送後將取代此訊息</string>
   <string name="chat_eta_working">Eta 正在執行…</string>
   <string name="chat_input_hint">交給 Eta 完成</string>
+  <string name="chat_long_text_file_offer">長文本 · %1$d 字</string>
+  <string name="chat_long_text_file_action">存為附件</string>
+  <string name="chat_long_text_file_saving">正在儲存…</string>
+  <string name="chat_long_text_file_prompt">請閱讀附件文字，並依其中要求處理。</string>
+  <string name="chat_long_text_file_failed">儲存文字附件失敗，原草稿仍保留在輸入欄。</string>
   <string name="chat_workspace_mention_title">工作區檔案</string>
   <string name="chat_workspace_mention_loading">正在索引檔名…</string>
   <string name="chat_workspace_mention_unavailable">目前工作區檔案無法讀取</string>

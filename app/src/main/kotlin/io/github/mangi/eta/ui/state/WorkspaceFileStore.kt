@@ -1,7 +1,13 @@
 package io.github.mangi.eta.ui.state
 
 import android.content.Context
+import android.graphics.Bitmap
+import android.graphics.BitmapFactory
+import android.graphics.pdf.PdfRenderer
 import android.net.Uri
+import android.os.ParcelFileDescriptor
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
 import io.github.mangi.eta.agent.device.AgentFileReferenceGateway
 import io.github.mangi.eta.agent.device.RootAccess
 import io.github.mangi.eta.agent.terminal.files.FileToolBackend
@@ -23,6 +29,7 @@ import java.nio.file.Path
 import java.nio.file.SimpleFileVisitor
 import java.nio.file.attribute.BasicFileAttributes
 import java.util.LinkedHashMap
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
@@ -35,6 +42,9 @@ internal data class WorkspaceFilePreview(
     val text: String?,
     val sizeBytes: Long,
     val truncated: Boolean,
+    val image: ImageBitmap? = null,
+    val pdfPage: ImageBitmap? = null,
+    val pdfPageCount: Int? = null,
 )
 
 internal class WorkspaceFileStore(
@@ -331,16 +341,87 @@ internal class WorkspaceFileStore(
             }
         }
         val bytes = output.toByteArray()
+        val visualPreview = decodeVisualPreview(path, source, stat.sizeBytes)
         val preview = WorkspaceFilePreview(
             text = decodeTextPreview(bytes, truncated = stat.sizeBytes > bytes.size),
             sizeBytes = stat.sizeBytes,
             truncated = stat.sizeBytes > bytes.size,
+            image = visualPreview.image,
+            pdfPage = visualPreview.pdfPage,
+            pdfPageCount = visualPreview.pdfPageCount,
         )
         check(backend.stat(source).revision == stat.revision) { "WORKSPACE_FILE_CHANGED" }
         synchronized(previewCache) {
             previewCache[source] = CachedWorkspacePreview(stat.revision, preview)
         }
         preview
+    }
+
+    private suspend fun decodeVisualPreview(
+        requestPath: String,
+        source: String,
+        sizeBytes: Long,
+    ): VisualPreview {
+        val extension = File(source).extension.lowercase()
+        if (extension !in IMAGE_EXTENSIONS && extension != "pdf") return VisualPreview()
+        if (sizeBytes !in 1..VISUAL_PREVIEW_MAX_FILE_BYTES) return VisualPreview()
+        val sourceFile = File(source)
+        val readable = if (sourceFile.isFile && sourceFile.canRead()) {
+            sourceFile
+        } else {
+            try {
+                fileForExternalOpen(requestPath)
+            } catch (cancelled: CancellationException) {
+                throw cancelled
+            } catch (_: Exception) {
+                null
+            }
+        } ?: return VisualPreview()
+        return if (extension == "pdf") decodePdfPreview(readable) else decodeImagePreview(readable)
+    }
+
+    private fun decodeImagePreview(file: File): VisualPreview = runCatching {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(file.absolutePath, bounds)
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return VisualPreview()
+        val sample = calculatePreviewSample(bounds.outWidth, bounds.outHeight)
+        val bitmap = BitmapFactory.decodeFile(
+            file.absolutePath,
+            BitmapFactory.Options().apply {
+                inSampleSize = sample
+                inPreferredConfig = Bitmap.Config.ARGB_8888
+            },
+        ) ?: return VisualPreview()
+        VisualPreview(image = bitmap.asImageBitmap())
+    }.getOrDefault(VisualPreview())
+
+    private fun decodePdfPreview(file: File): VisualPreview = runCatching {
+        PdfRenderer(
+            ParcelFileDescriptor.open(file, ParcelFileDescriptor.MODE_READ_ONLY),
+        ).use { renderer ->
+            if (renderer.pageCount <= 0) return VisualPreview()
+            renderer.openPage(0).use { page ->
+                val sample = calculatePreviewSample(page.width, page.height)
+                val bitmap = Bitmap.createBitmap(
+                    (page.width / sample).coerceAtLeast(1),
+                    (page.height / sample).coerceAtLeast(1),
+                    Bitmap.Config.ARGB_8888,
+                )
+                page.render(bitmap, null, null, PdfRenderer.Page.RENDER_MODE_FOR_DISPLAY)
+                VisualPreview(
+                    pdfPage = bitmap.asImageBitmap(),
+                    pdfPageCount = renderer.pageCount,
+                )
+            }
+        }
+    }.getOrDefault(VisualPreview())
+
+    private fun calculatePreviewSample(width: Int, height: Int): Int {
+        var sample = 1
+        while (maxOf(width / sample, height / sample) > VISUAL_PREVIEW_MAX_DIMENSION) {
+            sample *= 2
+        }
+        return sample
     }
 
     /**
@@ -464,6 +545,12 @@ internal class WorkspaceFileStore(
         val preview: WorkspaceFilePreview,
     )
 
+    private data class VisualPreview(
+        val image: ImageBitmap? = null,
+        val pdfPage: ImageBitmap? = null,
+        val pdfPageCount: Int? = null,
+    )
+
     private fun isInsideDeclaredFileProviderPath(file: File): Boolean {
         val candidate = runCatching { file.canonicalFile.toPath() }.getOrNull() ?: return false
         val declaredRoots = listOf(
@@ -495,7 +582,10 @@ internal class WorkspaceFileStore(
         const val PREVIEW_MAX_BYTES = 128 * 1024
         const val PREVIEW_CHUNK_BYTES = 128 * 1024
         const val COPY_CHUNK_BYTES = 256 * 1024
-        const val PREVIEW_CACHE_ENTRIES = 8
+        const val PREVIEW_CACHE_ENTRIES = 4
+        const val VISUAL_PREVIEW_MAX_FILE_BYTES = 24L * 1024 * 1024
+        const val VISUAL_PREVIEW_MAX_DIMENSION = 960
+        val IMAGE_EXTENSIONS = setOf("png", "jpg", "jpeg", "webp", "gif", "bmp")
         const val EXTERNAL_OPEN_CACHE_DIRECTORY = "workspace_open"
         const val EXTERNAL_OPEN_CACHE_TTL_MS = 2L * 24 * 60 * 60 * 1000
         const val CACHE_SPACE_RESERVE_BYTES = 4L * 1024 * 1024

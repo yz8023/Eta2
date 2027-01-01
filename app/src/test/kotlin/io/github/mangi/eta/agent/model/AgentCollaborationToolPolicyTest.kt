@@ -34,7 +34,7 @@ class AgentCollaborationToolPolicyTest {
     }
 
     @Test
-    fun defaultAndGoalModesKeepTheExistingToolDirectory() {
+    fun defaultGoalAndOptimizationModesKeepTheExistingToolDirectory() {
         val tools = listOf(
             AgentToolDefinition.of("read_file"),
             AgentToolDefinition.of("subagent"),
@@ -44,6 +44,7 @@ class AgentCollaborationToolPolicyTest {
         assertEquals(tools, AgentCollaborationToolPolicy.project(AgentCollaborationMode.DEFAULT.wireValue, tools))
         assertEquals(tools, AgentCollaborationToolPolicy.project(AgentCollaborationMode.TEAM.wireValue, tools))
         assertEquals(tools, AgentCollaborationToolPolicy.project(AgentCollaborationMode.GOAL.wireValue, tools))
+        assertEquals(tools, AgentCollaborationToolPolicy.project(AgentCollaborationMode.OPTIMIZE.wireValue, tools))
     }
 
     @Test
