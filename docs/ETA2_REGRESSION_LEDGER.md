@@ -84,6 +84,20 @@ resume behavior; copied prompt text alone is not a Plan mode.
 - Plan mode is read-only at both request construction and runtime tool execution.
   Goal mode is per-conversation and persists through database migration/reload;
   neither mode changes operation authorization.
+- Execute means one Agent using tools in sequence. Multi-Agent reuses the
+  existing Subagent tool only when enabled and when independent subtasks help;
+  that may add model calls and tokens. Task Board remains a single-Agent
+  checklist. None of these modes grants or removes operation authorization.
+- The four engineering optimization criteria are one integrated draft task,
+  not four menu items or four separate requests. It combines measured
+  performance work, evidence-based code reduction, regression/property tests,
+  and invariant checks; selecting it never auto-sends the draft.
+- REA and ARTEX keep their distinct actions but use the same runtime-card
+  layout, status treatment, spacing, and button sizing.
+- Do not copy the upstream `already_on_main` routing exception into Eta2:
+  eligible app launches stay isolated on the background virtual display, and
+  unavailable virtual display execution fails instead of taking over the
+  physical foreground.
 - Batch export keeps each selected conversation separate in a ZIP. The save
   location is user-selected through SAF, and repeated IDs/names do not overwrite.
 - Knowledge graph construction is local and bounded. It reads `MEMORY.md`

@@ -178,7 +178,8 @@ internal fun AgentCollaborationModeChip(
                     .padding(horizontal = 14.dp, vertical = 10.dp),
             )
             CollaborationModeMenuItem(
-                text = stringResource(R.string.chat_collaboration_mode_default),
+                text = stringResource(R.string.chat_collaboration_mode_default_menu),
+                summary = stringResource(R.string.chat_collaboration_mode_default_summary),
                 selected = mode == AgentCollaborationMode.DEFAULT,
                 onClick = {
                     showPopup = false
@@ -228,36 +229,9 @@ internal fun AgentCollaborationModeChip(
                 modifier = Modifier.padding(start = 14.dp, top = 8.dp, bottom = 2.dp),
             )
             OptimizationPresetMenuItem(
-                titleResource = R.string.chat_optimization_speed_title,
-                summaryResource = R.string.chat_optimization_speed_summary,
-                promptResource = R.string.chat_optimization_speed_prompt,
-                onSelect = { prompt ->
-                    showPopup = false
-                    onAddOptimizationPrompt(prompt)
-                },
-            )
-            OptimizationPresetMenuItem(
-                titleResource = R.string.chat_optimization_code_size_title,
-                summaryResource = R.string.chat_optimization_code_size_summary,
-                promptResource = R.string.chat_optimization_code_size_prompt,
-                onSelect = { prompt ->
-                    showPopup = false
-                    onAddOptimizationPrompt(prompt)
-                },
-            )
-            OptimizationPresetMenuItem(
-                titleResource = R.string.chat_optimization_property_tests_title,
-                summaryResource = R.string.chat_optimization_property_tests_summary,
-                promptResource = R.string.chat_optimization_property_tests_prompt,
-                onSelect = { prompt ->
-                    showPopup = false
-                    onAddOptimizationPrompt(prompt)
-                },
-            )
-            OptimizationPresetMenuItem(
-                titleResource = R.string.chat_optimization_invariants_title,
-                summaryResource = R.string.chat_optimization_invariants_summary,
-                promptResource = R.string.chat_optimization_invariants_prompt,
+                titleResource = R.string.chat_optimization_comprehensive_title,
+                summaryResource = R.string.chat_optimization_comprehensive_summary,
+                promptResource = R.string.chat_optimization_comprehensive_prompt,
                 onSelect = { prompt ->
                     showPopup = false
                     onAddOptimizationPrompt(prompt)

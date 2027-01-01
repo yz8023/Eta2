@@ -8,11 +8,16 @@ import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.text.KeyboardOptions
@@ -488,54 +493,31 @@ internal fun McpServersScreen(
             var reaEnabled by remember { mutableStateOf(Prefs.isEnabled(Prefs.Keys.AGENT_REA_ENABLED)) }
             var preparing by remember { mutableStateOf(false) }
             SmallTitle(stringResource(R.string.mcp_group_rea))
-            Card(
-                modifier = Modifier
-                    .padding(horizontal = 12.dp)
-                    .padding(bottom = 12.dp),
-            ) {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.padding(12.dp),
-                ) {
-                    Row(verticalAlignment = Alignment.CenterVertically) {
-                        Column(modifier = Modifier.weight(1f)) {
-                            Text(
-                                text = stringResource(R.string.mcp_rea_title),
-                                style = MiuixTheme.textStyles.body1,
-                                fontWeight = FontWeight.Medium,
-                            )
-                            Text(
-                                text = stringResource(R.string.mcp_rea_switch_summary),
-                                style = MiuixTheme.textStyles.body2,
-                                color = MiuixTheme.colorScheme.onSurfaceVariantActions,
-                            )
-                            Text(
-                                text = reaStatusText(reaStatus),
-                                style = MiuixTheme.textStyles.body2,
-                                color = if (reaStatus.linuxReady && reaStatus.runtimeVersion != null && reaStatus.nodeReady) {
-                                    MiuixTheme.colorScheme.primary
-                                } else {
-                                    MiuixTheme.colorScheme.onSurfaceVariantActions
-                                },
-                            )
-                        }
-                        Switch(
-                            checked = reaEnabled,
-                            onCheckedChange = { enabled ->
-                                reaEnabled = enabled
-                                Prefs.localAgentPreferences()
-                                    ?.edit()
-                                    ?.putBoolean(Prefs.Keys.AGENT_REA_ENABLED, enabled)
-                                    ?.apply()
-                            },
-                        )
-                    }
+            RuntimeIntegrationCard(
+                title = stringResource(R.string.mcp_rea_title),
+                summary = stringResource(R.string.mcp_rea_switch_summary),
+                status = reaStatusText(reaStatus),
+                ready = reaStatus.linuxReady && reaStatus.runtimeVersion != null && reaStatus.nodeReady,
+                headerAction = {
+                    Switch(
+                        checked = reaEnabled,
+                        onCheckedChange = { enabled ->
+                            reaEnabled = enabled
+                            Prefs.localAgentPreferences()
+                                ?.edit()
+                                ?.putBoolean(Prefs.Keys.AGENT_REA_ENABLED, enabled)
+                                ?.apply()
+                        },
+                    )
+                },
+                actions = {
                     TextButton(
                         text = if (preparing) {
                             stringResource(R.string.mcp_rea_preparing)
                         } else {
                             stringResource(R.string.mcp_rea_action_prepare)
                         },
+                        enabled = !preparing,
                         onClick = {
                             if (preparing) return@TextButton
                             scope.launch {
@@ -557,9 +539,13 @@ internal fun McpServersScreen(
                                 preparing = false
                             }
                         },
+                        modifier = Modifier.fillMaxWidth(),
+                        minWidth = 0.dp,
+                        minHeight = 36.dp,
+                        insideMargin = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                     )
-                }
-            }
+                },
+            )
         }
         item(key = "artex") {
             var artexStatus by remember { mutableStateOf(ArtexRuntimeManager.status(context)) }
@@ -574,34 +560,16 @@ internal fun McpServersScreen(
                 }
             }
             SmallTitle(stringResource(R.string.mcp_group_artex))
-            Card(
-                modifier = Modifier
-                    .padding(horizontal = 12.dp)
-                    .padding(bottom = 12.dp),
-            ) {
-                Column(
-                    verticalArrangement = Arrangement.spacedBy(8.dp),
-                    modifier = Modifier.padding(12.dp),
-                ) {
-                    Text(
-                        text = stringResource(R.string.mcp_artex_title),
-                        style = MiuixTheme.textStyles.body1,
-                        fontWeight = FontWeight.Medium,
-                    )
-                    Text(
-                        text = stringResource(R.string.mcp_artex_summary),
-                        style = MiuixTheme.textStyles.body2,
-                        color = MiuixTheme.colorScheme.onSurfaceVariantActions,
-                    )
-                    Text(
-                        text = artexStatusText(artexStatus),
-                        style = MiuixTheme.textStyles.body2,
-                        color = if (artexStatus.running) {
-                            MiuixTheme.colorScheme.primary
-                        } else {
-                            MiuixTheme.colorScheme.onSurfaceVariantActions
-                        },
-                    )
+            val artexReady = artexStatus.linuxReady &&
+                artexStatus.supported &&
+                artexStatus.runtimeVersion != null &&
+                artexStatus.postgresInstalled
+            RuntimeIntegrationCard(
+                title = stringResource(R.string.mcp_artex_title),
+                summary = stringResource(R.string.mcp_artex_summary),
+                status = artexStatusText(artexStatus),
+                ready = artexReady,
+                actions = {
                     Row(
                         horizontalArrangement = Arrangement.spacedBy(8.dp),
                         modifier = Modifier.fillMaxWidth(),
@@ -612,6 +580,7 @@ internal fun McpServersScreen(
                             } else {
                                 stringResource(R.string.mcp_artex_install_update)
                             },
+                            enabled = !artexBusy,
                             modifier = Modifier.weight(1f),
                             onClick = {
                                 if (artexBusy) return@TextButton
@@ -642,6 +611,9 @@ internal fun McpServersScreen(
                                     }
                                 }
                             },
+                            minWidth = 0.dp,
+                            minHeight = 36.dp,
+                            insideMargin = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                         )
                         TextButton(
                             text = if (artexStatus.running) {
@@ -649,6 +621,7 @@ internal fun McpServersScreen(
                             } else {
                                 stringResource(R.string.mcp_artex_start)
                             },
+                            enabled = !artexBusy && artexReady,
                             modifier = Modifier.weight(1f),
                             onClick = {
                                 if (artexBusy) return@TextButton
@@ -678,11 +651,15 @@ internal fun McpServersScreen(
                                     }
                                 }
                             },
+                            minWidth = 0.dp,
+                            minHeight = 36.dp,
+                            insideMargin = PaddingValues(horizontal = 10.dp, vertical = 6.dp),
                         )
                     }
                     TextButton(
                         text = stringResource(R.string.mcp_artex_open),
                         enabled = artexStatus.running,
+                        modifier = Modifier.fillMaxWidth(),
                         onClick = {
                             val url = ArtexRuntimeManager.panelUrl(context) ?: return@TextButton
                             runCatching {
@@ -695,9 +672,12 @@ internal fun McpServersScreen(
                                 ).show()
                             }
                         },
+                        minWidth = 0.dp,
+                        minHeight = 36.dp,
+                        insideMargin = PaddingValues(horizontal = 12.dp, vertical = 6.dp),
                     )
-                }
-            }
+                },
+            )
         }
         item(key = "servers") {
             Row(
@@ -839,6 +819,86 @@ private fun reaStatusText(status: ReaRuntimeManager.Status): String {
         "$base · ${stringResource(R.string.mcp_rea_status_running)}"
     } else {
         base
+    }
+}
+
+@Composable
+private fun RuntimeIntegrationCard(
+    title: String,
+    summary: String,
+    status: String,
+    ready: Boolean,
+    headerAction: (@Composable () -> Unit)? = null,
+    actions: @Composable () -> Unit,
+) {
+    val colors = MiuixTheme.colorScheme
+    val statusColor = if (ready) colors.primary else colors.onSurfaceVariantSummary
+    Card(
+        modifier = Modifier
+            .padding(horizontal = 12.dp)
+            .padding(bottom = 12.dp),
+    ) {
+        Column(
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(14.dp),
+            verticalArrangement = Arrangement.spacedBy(10.dp),
+        ) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(3.dp),
+                ) {
+                    Text(
+                        text = title,
+                        style = MiuixTheme.textStyles.body1,
+                        fontWeight = FontWeight.Medium,
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                    Text(
+                        text = summary,
+                        style = MiuixTheme.textStyles.body2,
+                        color = colors.onSurfaceVariantActions,
+                        maxLines = 2,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
+                headerAction?.let {
+                    Spacer(Modifier.width(8.dp))
+                    it()
+                }
+            }
+            Row(
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .clip(RoundedCornerShape(10.dp))
+                    .background(statusColor.copy(alpha = if (ready) 0.10f else 0.06f))
+                    .padding(horizontal = 10.dp, vertical = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Box(
+                    modifier = Modifier
+                        .size(7.dp)
+                        .clip(CircleShape)
+                        .background(statusColor),
+                )
+                Text(
+                    text = status,
+                    modifier = Modifier
+                        .weight(1f)
+                        .padding(start = 8.dp),
+                    style = MiuixTheme.textStyles.body2,
+                    color = statusColor,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
+                )
+            }
+            actions()
+        }
     }
 }
 
