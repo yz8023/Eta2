@@ -35,6 +35,7 @@ internal class AgentContextSession(
         }
     private var inputTokens: Int? = null
     private var compacted = false
+    private var autoCompactionAttempted = false
     private var consumedSupplementCount = 0
     private var consumedUserTurns = (systemCount until messages.size).sumOf { index ->
         when (val message = messages[index]) {
@@ -100,7 +101,7 @@ internal class AgentContextSession(
         val tokenTriggered = contextWindow != null && before != null &&
             before >= contextWindow * TRIGGER_RATIO
         if (!force && (
-                final ||
+                (final && autoCompactionAttempted) ||
                     !config.autoCompactionEnabled ||
                     (!roundTriggered && !tokenTriggered) ||
                     !hasCompactableHistory()
@@ -123,6 +124,7 @@ internal class AgentContextSession(
             }
             return
         }
+        if (!force) autoCompactionAttempted = true
         val operation = java.util.UUID.randomUUID().toString()
         onEvent(AgentEvent.ContextCompaction(operation, AgentEvent.ContextCompaction.PHASE_STARTED, before))
         try {
