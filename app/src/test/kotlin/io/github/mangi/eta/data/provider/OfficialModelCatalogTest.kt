@@ -78,7 +78,7 @@ class OfficialModelCatalogTest {
         assertTrue(models(BuiltinProviders.ANTHROPIC_ID).getValue("claude-opus-5-6").supportsTools)
         assertTrue(models(BuiltinProviders.BAILIAN_ID).getValue("qwen3.8-flash").supportsVision)
         assertTrue(models(BuiltinProviders.BAILIAN_ID).getValue("qwen4-max").supportsVision)
-        assertTrue(models(BuiltinProviders.MOONSHOT_ID).containsKey("kimi-k3.2-flash"))
+        assertTrue(models(BuiltinProviders.KIMI_ID).containsKey("kimi-k3.2-flash"))
         assertTrue(models(BuiltinProviders.VOLCENGINE_ID).containsKey("doubao-seed-2-2-turbo-261215"))
         assertTrue(models(BuiltinProviders.MINIMAX_ID).containsKey("MiniMax-M4"))
         assertTrue(models(BuiltinProviders.HUNYUAN_ID).containsKey("deepseek/deepseek-v4.1-flash-1214"))
