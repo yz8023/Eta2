@@ -11,7 +11,7 @@ import io.github.mangi.eta.data.model.ProviderSetting
 import io.github.mangi.eta.data.model.ProviderSourceTypes
 
 internal object OfficialModelCatalog {
-    internal const val CURRENT_REVISION = 7
+    internal const val CURRENT_REVISION = 8
 
     private val vertexPresetModelIds = setOf(
         "gemini-helium",
@@ -37,10 +37,59 @@ internal object OfficialModelCatalog {
         5 to mapOf(ProviderSourceTypes.GEMINI to setOf("gemini-4-carbon")),
         6 to mapOf(ProviderSourceTypes.GEMINI to setOf("gemini-4-neon", "gemini-4-hydrogen")),
         7 to mapOf(ProviderSourceTypes.GEMINI to setOf("gemini-helium")),
+        8 to mapOf(
+            ProviderSourceTypes.OPENAI to setOf("gpt-6.3-astra", "gpt-6.2-sol", "gpt-6.1-terra"),
+            ProviderSourceTypes.ANTHROPIC to setOf(
+                "claude-fable-5-2",
+                "claude-opus-5-6",
+                "claude-sonnet-5-6",
+            ),
+            ProviderSourceTypes.BAILIAN to setOf("qwen4-max", "deepseek-v4.1-flash-1214"),
+            ProviderSourceTypes.VOLCENGINE to setOf(
+                "doubao-seed-2-2-turbo-261215",
+                "deepseek-v4-1-flash-261214",
+            ),
+            ProviderSourceTypes.MOONSHOT to setOf("kimi-k3.1-pro", "kimi-k3.2-flash"),
+            ProviderSourceTypes.MINIMAX to setOf("MiniMax-M4", "MiniMax-M3.1-Flash", "DeepSeek-Flash"),
+            ProviderSourceTypes.HUNYUAN to setOf("deepseek/deepseek-v4.1-flash-1214"),
+        ),
     )
 
     private val modelsByCatalogId: Map<String, List<Model>> = mapOf(
         ProviderSourceTypes.OPENAI to listOf(
+            officialModel(
+                id = "builtin-openai-gpt-6-3-astra",
+                modelId = "gpt-6.3-astra",
+                displayName = "GPT-6.3 Astra",
+                ownedBy = "openai",
+                inputModalities = listOf(Model.TEXT_MODALITY, Model.IMAGE_MODALITY),
+                toolCall = true,
+                reasoning = true,
+                structuredOutput = true,
+                contextWindow = 1_050_000,
+            ),
+            officialModel(
+                id = "builtin-openai-gpt-6-2-sol",
+                modelId = "gpt-6.2-sol",
+                displayName = "GPT-6.2 Sol",
+                ownedBy = "openai",
+                inputModalities = listOf(Model.TEXT_MODALITY, Model.IMAGE_MODALITY),
+                toolCall = true,
+                reasoning = true,
+                structuredOutput = true,
+                contextWindow = 1_050_000,
+            ),
+            officialModel(
+                id = "builtin-openai-gpt-6-1-terra",
+                modelId = "gpt-6.1-terra",
+                displayName = "GPT-6.1 Terra",
+                ownedBy = "openai",
+                inputModalities = listOf(Model.TEXT_MODALITY, Model.IMAGE_MODALITY),
+                toolCall = true,
+                reasoning = true,
+                structuredOutput = true,
+                contextWindow = 1_050_000,
+            ),
             officialModel(
                 id = "builtin-openai-gpt-6-1-sol",
                 modelId = "gpt-6.1-sol",
@@ -133,6 +182,36 @@ internal object OfficialModelCatalog {
         ).map { it.copy(contextWindowOverride = it.contextWindow) },
         ProviderSourceTypes.ANTHROPIC to listOf(
             officialModel(
+                id = "builtin-anthropic-claude-fable-5-2",
+                modelId = "claude-fable-5-2",
+                displayName = "Claude Fable 5.2",
+                ownedBy = "anthropic",
+                inputModalities = listOf(Model.TEXT_MODALITY, Model.IMAGE_MODALITY),
+                toolCall = true,
+                reasoning = true,
+                contextWindow = 1_000_000,
+            ),
+            officialModel(
+                id = "builtin-anthropic-claude-opus-5-6",
+                modelId = "claude-opus-5-6",
+                displayName = "Claude Opus 5.6",
+                ownedBy = "anthropic",
+                inputModalities = listOf(Model.TEXT_MODALITY, Model.IMAGE_MODALITY),
+                toolCall = true,
+                reasoning = true,
+                contextWindow = 1_000_000,
+            ),
+            officialModel(
+                id = "builtin-anthropic-claude-sonnet-5-6",
+                modelId = "claude-sonnet-5-6",
+                displayName = "Claude Sonnet 5.6",
+                ownedBy = "anthropic",
+                inputModalities = listOf(Model.TEXT_MODALITY, Model.IMAGE_MODALITY),
+                toolCall = true,
+                reasoning = true,
+                contextWindow = 1_000_000,
+            ),
+            officialModel(
                 id = "builtin-anthropic-claude-fable-5-1",
                 modelId = "claude-fable-5-1",
                 displayName = "Claude Fable 5.1",
@@ -184,6 +263,28 @@ internal object OfficialModelCatalog {
             ),
         ),
         ProviderSourceTypes.BAILIAN to listOf(
+            officialModel(
+                id = "builtin-bailian-qwen4-max",
+                modelId = "qwen4-max",
+                displayName = "Qwen4 Max",
+                ownedBy = "qwen",
+                inputModalities = listOf(Model.TEXT_MODALITY, Model.IMAGE_MODALITY, "video"),
+                toolCall = true,
+                reasoning = true,
+                structuredOutput = true,
+                contextWindow = 1_000_000,
+            ),
+            officialModel(
+                id = "builtin-bailian-deepseek-v4-1-flash-1214",
+                modelId = "deepseek-v4.1-flash-1214",
+                displayName = "DeepSeek V4.1 Flash",
+                ownedBy = "deepseek",
+                inputModalities = listOf(Model.TEXT_MODALITY, Model.IMAGE_MODALITY),
+                toolCall = true,
+                reasoning = true,
+                structuredOutput = true,
+                contextWindow = 1_000_000,
+            ),
             officialModel(
                 id = "builtin-bailian-qwen3-8-max",
                 modelId = "qwen3.8-max",
@@ -285,6 +386,28 @@ internal object OfficialModelCatalog {
         ),
         ProviderSourceTypes.MOONSHOT to listOf(
             officialModel(
+                id = "builtin-kimi-k3-1-pro",
+                modelId = "kimi-k3.1-pro",
+                displayName = "Kimi K3.1 Pro",
+                ownedBy = "moonshot",
+                inputModalities = listOf(Model.TEXT_MODALITY, Model.IMAGE_MODALITY, "video"),
+                toolCall = true,
+                reasoning = true,
+                structuredOutput = true,
+                contextWindow = 1_048_576,
+            ),
+            officialModel(
+                id = "builtin-kimi-k3-2-flash",
+                modelId = "kimi-k3.2-flash",
+                displayName = "Kimi K3.2 Flash",
+                ownedBy = "moonshot",
+                inputModalities = listOf(Model.TEXT_MODALITY, Model.IMAGE_MODALITY, "video"),
+                toolCall = true,
+                reasoning = true,
+                structuredOutput = true,
+                contextWindow = 1_048_576,
+            ),
+            officialModel(
                 id = "builtin-kimi-k3",
                 modelId = "kimi-k3",
                 displayName = "Kimi K3",
@@ -376,6 +499,37 @@ internal object OfficialModelCatalog {
         ),
         ProviderSourceTypes.MINIMAX to listOf(
             officialModel(
+                id = "builtin-minimax-m4",
+                modelId = "MiniMax-M4",
+                displayName = "MiniMax M4",
+                ownedBy = "minimax",
+                inputModalities = listOf(Model.TEXT_MODALITY, Model.IMAGE_MODALITY, "video"),
+                toolCall = true,
+                reasoning = true,
+                contextWindow = 1_000_000,
+            ),
+            officialModel(
+                id = "builtin-minimax-m3-1-flash",
+                modelId = "MiniMax-M3.1-Flash",
+                displayName = "MiniMax M3.1 Flash",
+                ownedBy = "minimax",
+                inputModalities = listOf(Model.TEXT_MODALITY, Model.IMAGE_MODALITY, "video"),
+                toolCall = true,
+                reasoning = true,
+                contextWindow = 1_000_000,
+            ),
+            officialModel(
+                id = "builtin-minimax-deepseek-flash",
+                modelId = "DeepSeek-Flash",
+                displayName = "DeepSeek Flash",
+                ownedBy = "deepseek",
+                inputModalities = listOf(Model.TEXT_MODALITY, Model.IMAGE_MODALITY),
+                toolCall = true,
+                reasoning = true,
+                structuredOutput = true,
+                contextWindow = 1_000_000,
+            ),
+            officialModel(
                 id = "builtin-minimax-m3",
                 modelId = "MiniMax-M3",
                 displayName = "MiniMax M3",
@@ -410,6 +564,33 @@ internal object OfficialModelCatalog {
             ),
         ),
         ProviderSourceTypes.VOLCENGINE to listOf(
+            officialModel(
+                id = "builtin-volcengine-doubao-seed-2-2-turbo",
+                modelId = "doubao-seed-2-2-turbo-261215",
+                displayName = "Doubao Seed 2.2 Turbo",
+                ownedBy = "volcengine",
+                inputModalities = listOf(
+                    Model.TEXT_MODALITY,
+                    Model.IMAGE_MODALITY,
+                    "video",
+                    "audio",
+                ),
+                toolCall = true,
+                reasoning = true,
+                structuredOutput = true,
+                contextWindow = 1_000_000,
+            ),
+            officialModel(
+                id = "builtin-volcengine-deepseek-v4-1-flash-261214",
+                modelId = "deepseek-v4-1-flash-261214",
+                displayName = "DeepSeek V4.1 Flash",
+                ownedBy = "deepseek",
+                inputModalities = listOf(Model.TEXT_MODALITY, Model.IMAGE_MODALITY),
+                toolCall = true,
+                reasoning = true,
+                structuredOutput = true,
+                contextWindow = 1_000_000,
+            ),
             officialModel(
                 id = "builtin-volcengine-doubao-seed-evolving",
                 modelId = "doubao-seed-evolving",
@@ -502,6 +683,17 @@ internal object OfficialModelCatalog {
             ),
         ),
         ProviderSourceTypes.HUNYUAN to listOf(
+            officialModel(
+                id = "builtin-hunyuan-deepseek-v4-1-flash-1214",
+                modelId = "deepseek/deepseek-v4.1-flash-1214",
+                displayName = "DeepSeek V4.1 Flash",
+                ownedBy = "deepseek",
+                inputModalities = listOf(Model.TEXT_MODALITY, Model.IMAGE_MODALITY),
+                toolCall = true,
+                reasoning = true,
+                structuredOutput = true,
+                contextWindow = 1_000_000,
+            ),
             officialModel(
                 id = "builtin-hunyuan-hy4",
                 modelId = "hy4",

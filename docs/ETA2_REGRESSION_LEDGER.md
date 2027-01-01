@@ -98,6 +98,14 @@ resume behavior; copied prompt text alone is not a Plan mode.
   eligible app launches stay isolated on the background virtual display, and
   unavailable virtual display execution fails instead of taking over the
   physical foreground.
+- Scroll success may be verified by a real scroll event, substantial anchor
+  motion, or substantial visible semantic-content turnover. A tiny opposite
+  event caused by header/bounce jitter cannot override large correctly-directed
+  anchor movement; ambiguous outcomes remain unverified rather than blindly
+  retried.
+- Official model-catalog upgrades are additive by revision: offer only newly
+  added preset IDs to an existing install, preserve older presets and never
+  overwrite the user's provider/model settings.
 - Batch export keeps each selected conversation separate in a ZIP. The save
   location is user-selected through SAF, and repeated IDs/names do not overwrite.
 - Knowledge graph construction is local and bounded. It reads `MEMORY.md`

@@ -873,11 +873,15 @@ class AgentAccessibilityService : AccessibilityService() {
             }.orEmpty()
             val eventDelta = signal?.axisDelta(direction.axis)?.takeIf { delta -> delta != 0 }
             val anchorDelta = AccessibilityScrollHeuristics.inferScrollAnchorDelta(beforeAnchors, afterAnchors, direction)
-            val delta = eventDelta ?: anchorDelta
-            val movementSource = when {
-                eventDelta != null -> ScrollMovementSource.EVENT
-                anchorDelta != null -> ScrollMovementSource.ANCHOR_MOTION
-                else -> null
+            val (delta, movementSource) = ScrollEvidenceContract.resolveMovement(
+                direction = direction,
+                eventDelta = eventDelta,
+                anchorDelta = anchorDelta,
+            )
+            val contentChanged = if (delta == null) {
+                AccessibilityScrollHeuristics.hasSubstantialContentTurnover(beforeAnchors, afterAnchors)
+            } else {
+                false
             }
             val boundary = runAccessibilityQuery {
                 target.refresh() && AccessibilityScrollHeuristics.isAtScrollBoundary(target, direction, signal)
@@ -887,6 +891,7 @@ class AgentAccessibilityService : AccessibilityService() {
                 delta = delta,
                 movementSource = movementSource,
                 atBoundary = boundary,
+                contentChanged = contentChanged,
             )
             if (evidence == ScrollEvidence.DIRECTION_MISMATCH) {
                 return ScrollActionResult.failure(
@@ -903,7 +908,8 @@ class AgentAccessibilityService : AccessibilityService() {
             val elapsedMs = SystemClock.elapsedRealtime() - startedAt
             if (
                 evidence == ScrollEvidence.MOVED_BY_EVENT ||
-                evidence == ScrollEvidence.MOVED_BY_ANCHOR_MOTION
+                evidence == ScrollEvidence.MOVED_BY_ANCHOR_MOTION ||
+                evidence == ScrollEvidence.MOVED_BY_CONTENT_CHANGE
             ) {
                 return ScrollActionResult(
                     ok = true,
@@ -913,10 +919,11 @@ class AgentAccessibilityService : AccessibilityService() {
                     method = methodName,
                     deltaX = delta.takeIf { direction.axis == ScrollAxis.HORIZONTAL },
                     deltaY = delta.takeIf { direction.axis == ScrollAxis.VERTICAL },
-                    verifiedBy = if (evidence == ScrollEvidence.MOVED_BY_EVENT) {
-                        "scroll_event"
-                    } else {
-                        "anchor_motion"
+                    verifiedBy = when (evidence) {
+                        ScrollEvidence.MOVED_BY_EVENT -> "scroll_event"
+                        ScrollEvidence.MOVED_BY_ANCHOR_MOTION -> "anchor_motion"
+                        ScrollEvidence.MOVED_BY_CONTENT_CHANGE -> "content_change"
+                        else -> "unknown"
                     },
                     elapsedMs = elapsedMs,
                     targetIndex = targetIndex,

@@ -50,6 +50,9 @@ class ReasoningCapabilityResolverTest {
     fun gpt6CatalogUsesOnlySupportedEffortLevels() {
         val astra = resolve(ProviderSourceTypes.OPENAI, "gpt-6-astra")
         val sol = resolve(ProviderSourceTypes.OPENAI, "gpt-6-sol")
+        val astra63 = resolve(ProviderSourceTypes.OPENAI, "gpt-6.3-astra")
+        val sol62 = resolve(ProviderSourceTypes.OPENAI, "gpt-6.2-sol")
+        val terra61 = resolve(ProviderSourceTypes.OPENAI, "gpt-6.1-terra")
         val sol61 = resolve(ProviderSourceTypes.OPENAI, "gpt-6.1-sol")
         val luna = resolve(ProviderSourceTypes.OPENAI, "gpt-6-luna")
         val named = listOf(
@@ -61,10 +64,14 @@ class ReasoningCapabilityResolverTest {
         )
 
         assertEquals(listOf(ReasoningEffort.DEFAULT) + named, astra.selectableEfforts)
+        assertEquals(astra.selectableEfforts, astra63.selectableEfforts)
         assertEquals(listOf(ReasoningEffort.OFF, ReasoningEffort.DEFAULT) + named, sol.selectableEfforts)
         assertEquals(sol.selectableEfforts, luna.selectableEfforts)
+        assertEquals(sol61.selectableEfforts, sol62.selectableEfforts)
+        assertEquals(sol.selectableEfforts, terra61.selectableEfforts)
         assertEquals(astra.selectableEfforts, sol61.selectableEfforts)
         assertEquals(ReasoningEffort.MEDIUM, sol61.defaultEffort)
+        assertEquals(ReasoningEffort.MEDIUM, sol62.defaultEffort)
         assertEquals(ReasoningEffort.MEDIUM, sol.defaultEffort)
         assertEquals(ReasoningEffort.MEDIUM, luna.defaultEffort)
     }
@@ -93,7 +100,14 @@ class ReasoningCapabilityResolverTest {
 
     @Test
     fun latestClaudeModelsRequireThinking() {
-        for (model in listOf("claude-fable-5", "claude-fable-5-1", "claude-opus-5-5")) {
+        for (model in listOf(
+            "claude-fable-5",
+            "claude-fable-5-1",
+            "claude-fable-5-2",
+            "claude-opus-5-5",
+            "claude-opus-5-6",
+            "claude-sonnet-5-6",
+        )) {
             val capabilities = resolve(ProviderSourceTypes.ANTHROPIC, model)
             assertEquals(
                 listOf(
@@ -188,6 +202,64 @@ class ReasoningCapabilityResolverTest {
         assertEquals(
             listOf(ReasoningEffort.DEFAULT),
             resolve(ProviderSourceTypes.MINIMAX, "MiniMax-M3").selectableEfforts,
+        )
+        assertEquals(
+            listOf(
+                ReasoningEffort.DEFAULT,
+                ReasoningEffort.LOW,
+                ReasoningEffort.MEDIUM,
+                ReasoningEffort.HIGH,
+                ReasoningEffort.XHIGH,
+                ReasoningEffort.MAX,
+            ),
+            resolve(ProviderSourceTypes.MINIMAX, "MiniMax-M4").selectableEfforts,
+        )
+        assertEquals(
+            resolve(ProviderSourceTypes.MINIMAX, "MiniMax-M4").selectableEfforts,
+            resolve(ProviderSourceTypes.MINIMAX, "MiniMax-M3.1-Flash").selectableEfforts,
+        )
+        assertEquals(
+            resolve(ProviderSourceTypes.MINIMAX, "MiniMax-M4").selectableEfforts,
+            resolve(ProviderSourceTypes.MOONSHOT, "kimi-k3.2-flash").selectableEfforts,
+        )
+        assertEquals(
+            listOf(
+                ReasoningEffort.OFF,
+                ReasoningEffort.DEFAULT,
+                ReasoningEffort.LOW,
+                ReasoningEffort.HIGH,
+                ReasoningEffort.XHIGH,
+            ),
+            resolve(ProviderSourceTypes.BAILIAN, "qwen4-max").selectableEfforts,
+        )
+        assertEquals(
+            listOf(
+                ReasoningEffort.OFF,
+                ReasoningEffort.DEFAULT,
+                ReasoningEffort.LOW,
+                ReasoningEffort.HIGH,
+                ReasoningEffort.MAX,
+            ),
+            resolve(ProviderSourceTypes.BAILIAN, "deepseek-v4.1-flash-1214").selectableEfforts,
+        )
+        assertEquals(
+            listOf(
+                ReasoningEffort.OFF,
+                ReasoningEffort.DEFAULT,
+                ReasoningEffort.MINIMAL,
+                ReasoningEffort.LOW,
+                ReasoningEffort.MEDIUM,
+                ReasoningEffort.HIGH,
+            ),
+            resolve(ProviderSourceTypes.VOLCENGINE, "deepseek-v4-1-flash-261214").selectableEfforts,
+        )
+        assertEquals(
+            listOf(ReasoningEffort.OFF, ReasoningEffort.DEFAULT),
+            resolve(ProviderSourceTypes.MINIMAX, "DeepSeek-Flash").selectableEfforts,
+        )
+        assertEquals(
+            listOf(ReasoningEffort.OFF, ReasoningEffort.DEFAULT),
+            resolve(ProviderSourceTypes.HUNYUAN, "deepseek/deepseek-v4.1-flash-1214").selectableEfforts,
         )
         assertEquals(
             listOf(ReasoningEffort.DEFAULT),
