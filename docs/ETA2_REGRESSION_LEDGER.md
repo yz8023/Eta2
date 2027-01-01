@@ -1502,11 +1502,16 @@ GitHub Actions' clean runner for the authoritative build and verification.
   cancellation, and verify that the source revision did not change.
 - Automatic compaction counts raw user turns since the last successful
   compaction; archived summary turn counts must not retrigger it on every new
-  turn. If model context metadata is missing, use a 16,000-token conservative
-  estimate and the normal 75% threshold (about 12,000 estimated tokens), while
-  still honoring the configured turn limit. Do not auto-compact a history that
-  has no complete safe split; preserve the user's request and let the provider
-  or overflow recovery report the real limit.
+  turn. Main chats with missing model metadata use a 16,000-token conservative
+  window and the normal 75% threshold (about 12,000 estimated tokens) on
+  reducible message history; fixed system prompts and tool schemas do not trigger
+  a summary they cannot shrink. Unknown-window Subagents keep the configured
+  turn fallback and overflow recovery to avoid extra summary calls on short
+  delegated work. Do not auto-compact a history that has no complete safe split
+  or under 2,000 reducible tokens. Auto-summary failure must preserve history
+  and let the chat proceed; actual provider overflow still follows overflow
+  recovery. End-of-run checkpointing must not trigger a second summary after a
+  successful pre-request compaction.
 - Compaction progress events for one operation keep one operation ID and move
   through preparing, summarizing, and saving before a terminal success/failure.
   The UI shows stage and elapsed time, not a made-up percentage.

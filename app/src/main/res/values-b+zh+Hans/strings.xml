@@ -1328,7 +1328,7 @@
   <string name="model_picker_active_run_hint">本轮使用 %1$s · %2$s；此处选择的新模型从下一条消息生效。</string>
   <string name="model_picker_active_run_unknown_hint">本轮继续使用开始时的模型；此处选择的新模型从下一条消息生效。</string>
   <string name="context_no_previous_usage">暂无上轮用量</string>
-  <string name="context_no_model_limit">模型上下文窗口未知，自动压缩会按约 1.2 万 Token 的保守估算及备用轮数触发；填写模型窗口可获得更合适的触发时机。</string>
+  <string name="context_no_model_limit">模型窗口未知时，自动压缩按可压缩的消息历史估算（约 1.2 万 Token），并保留轮数触发；固定系统提示和工具定义不计入此估算。</string>
   <string name="context_usage_after_response">完成首次回复后显示实测用量</string>
   <string name="context_usage_previous_response">%1$s\n上轮实测</string>
   <string name="context_compaction">上下文压缩</string>
@@ -1904,7 +1904,7 @@
   <string name="scheduled_notification_gui_ready_title">定时任务就绪：%1$s</string>
   <string name="scheduled_action_run_now">立即试跑</string>
   <string name="scheduled_action_stop">停止运行</string>
-  <string name="settings_auto_compaction_summary">已知窗口时在约75%自动压缩；窗口未知时按约1.2万 Token 的保守估算和备用轮数触发。</string>
+  <string name="settings_auto_compaction_summary">已知窗口时在约75%压缩；窗口未知时按可压缩消息历史约1.2万 Token 估算，固定系统提示和工具定义不计入，轮数设置仍生效。</string>
   <string name="settings_startup_conversation">启动时进入</string>
   <string name="settings_startup_conversation_new">新建对话</string>
   <string name="settings_startup_conversation_resume">上次对话</string>

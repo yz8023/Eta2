@@ -327,6 +327,7 @@ internal class SubagentExecutor(
                 toolFilter = parentToolFilter,
                 maxRounds = settings.effectiveMaxSteps,
                 repeatToolBreakerEnabled = true,
+                useUnknownContextFallback = false,
                 onEvent = { childEvent ->
                     val force = tracker.onChildEvent(childEvent)
                     publishSnapshot(force = force)

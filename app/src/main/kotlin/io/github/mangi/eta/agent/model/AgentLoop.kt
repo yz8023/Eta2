@@ -62,6 +62,7 @@ internal class AgentLoop(
     private val maxRounds: Int? = null,
     private val repeatToolBreakerEnabled: Boolean = false,
     subagentsDigestProvider: (() -> String)? = null,
+    private val useUnknownContextFallback: Boolean = true,
 ) {
     data class Result(
         val content: String,
@@ -98,6 +99,7 @@ internal class AgentLoop(
         messageProjector = { source -> roleplayContext?.projectMessages(source) ?: source },
         enableCacheReuse = true,
         subagentsDigestProvider = subagentsDigestProvider,
+        useUnknownContextFallback = useUnknownContextFallback,
     )
     private var supplementIndex = initialSupplementIndex
 
@@ -182,12 +184,18 @@ internal class AgentLoop(
             availableToolNames = roundTools.mapTo(mutableSetOf()) { it.name }
             publishTranscript()
             if (purpose.allowsTools) {
-                if (config.autoCompactionEnabled) {
+                if (
+                    config.autoCompactionEnabled &&
+                    (config.knownContextWindow != null || useUnknownContextFallback)
+                ) {
                     val estimatedRequestMessages = AssistantScreenContextProjection.project(
                         roleplayContext?.projectMessages(messages) ?: messages.toList(),
                     )
                     context.observeEstimatedInputTokens(
-                        AgentInputTokenEstimator.estimate(estimatedRequestMessages, roundTools),
+                        AgentInputTokenEstimator.estimate(
+                            estimatedRequestMessages.filterNot { it is AgentMessage.System },
+                            emptyList(),
+                        ),
                     )
                 }
                 context.compact()

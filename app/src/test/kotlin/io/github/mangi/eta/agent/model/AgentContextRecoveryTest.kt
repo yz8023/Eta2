@@ -68,6 +68,46 @@ class AgentContextRecoveryTest {
     }
 
     @Test
+    fun unhelpfulAutomaticSummaryKeepsHistoryAndContinuesTheChatRequest() {
+        val original = "旧历史".repeat(900)
+        val events = mutableListOf<AgentEvent>()
+        var compactions = 0
+        var chats = 0
+        val result = AgentModelClient.complete(
+            config.copy(contextWindow = 3_000),
+            "继续",
+            AgentModelClient.ToolExecutor { error("不应执行工具") },
+            history = listOf(
+                AgentModelClient.ConversationMessage("user", "之前的任务"),
+                AgentModelClient.ConversationMessage("assistant", original),
+            ),
+            onEvent = events::add,
+            provider = provider { request, _ ->
+                when (request.purpose) {
+                    ProviderRequestPurpose.COMPACTION -> {
+                        compactions++
+                        response(original)
+                    }
+                    ProviderRequestPurpose.CHAT -> {
+                        chats++
+                        assertTrue(request.messages.toString().contains(original))
+                        response("完成")
+                    }
+                    else -> error("unexpected purpose=${request.purpose}")
+                }
+            },
+        )
+
+        assertEquals("完成", result.content)
+        assertEquals(1, compactions)
+        assertEquals(1, chats)
+        assertTrue(
+            events.filterIsInstance<AgentEvent.ContextCompaction>()
+                .any { it.reasonCode == "CONTEXT_NO_REDUCTION" },
+        )
+    }
+
+    @Test
     fun automaticCompactionUsesProviderUsageAtTheConfigured75PercentThreshold() {
         for (input in listOf(null, 300_000, 674_999, 675_000)) {
             var summaries = 0

@@ -25,11 +25,14 @@ internal class AgentContextSession(
     private val subagentsDigestProvider: (() -> String)? = null,
     private val summaryRetry: io.github.mangi.eta.agent.model.provider.AgentModelRetry =
         AgentContextSummarizer.defaultRetry(),
+    private val useUnknownContextFallback: Boolean = true,
 ) {
     // A manually added model may omit its context limit. Keep auto compaction active with a
     // conservative estimate; a user-specified/catalogued limit always takes precedence.
     private val contextWindow = config.knownContextWindow
-        ?: UNKNOWN_CONTEXT_WINDOW_TOKENS.takeIf { config.autoCompactionEnabled }
+        ?: UNKNOWN_CONTEXT_WINDOW_TOKENS.takeIf {
+            config.autoCompactionEnabled && useUnknownContextFallback
+        }
     private var inputTokens: Int? = null
     private var compacted = false
     private var consumedSupplementCount = 0
@@ -97,7 +100,8 @@ internal class AgentContextSession(
         val tokenTriggered = contextWindow != null && before != null &&
             before >= contextWindow * TRIGGER_RATIO
         if (!force && (
-                !config.autoCompactionEnabled ||
+                final ||
+                    !config.autoCompactionEnabled ||
                     (!roundTriggered && !tokenTriggered) ||
                     !hasCompactableHistory()
                 )
@@ -193,9 +197,11 @@ internal class AgentContextSession(
                     errorDetail = modelFailure?.message.orEmpty(),
                 ),
             )
-            if (!final) throw failure
-            // 已完成的回答仍成功交付；完整快照随终态 outbox 保存，不依赖先前检查点写入成功。
-            committedSnapshot = createSnapshot(messages)
+            when {
+                final -> committedSnapshot = createSnapshot(messages)
+                !force -> return
+                else -> throw failure
+            }
         }
     }
 
@@ -207,11 +213,15 @@ internal class AgentContextSession(
 
     private fun hasCompactableHistory(): Boolean {
         val history = messages.drop(systemCount)
-        return (1..history.size).any { end -> AgentContextCompactor.canSplit(history, end) }
+        if (!(1..history.size).any { end -> AgentContextCompactor.canSplit(history, end) }) return false
+        val reducibleMessages = history.filterNot { it is AgentMessage.System }
+        return AgentInputTokenEstimator.estimate(reducibleMessages, emptyList()) >=
+            MIN_AUTO_COMPACTION_HISTORY_TOKENS
     }
 
     private companion object {
         const val UNKNOWN_CONTEXT_WINDOW_TOKENS = 16_000
+        const val MIN_AUTO_COMPACTION_HISTORY_TOKENS = 2_000
         const val TRIGGER_RATIO = 0.75
     }
 }

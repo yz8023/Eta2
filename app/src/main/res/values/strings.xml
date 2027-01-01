@@ -1335,7 +1335,7 @@
   <string name="model_picker_active_run_hint">This run uses %1$s · %2$s. A selection here applies to the next message.</string>
   <string name="model_picker_active_run_unknown_hint">This run keeps its original model. A selection here applies to the next message.</string>
   <string name="context_no_previous_usage">No usage data yet</string>
-  <string name="context_no_model_limit">The context window is unknown. Automatic compaction uses a conservative estimate of about 12K tokens plus the configured turn limit; set the model window for a better trigger point.</string>
+  <string name="context_no_model_limit">The model window is unknown. Automatic compaction estimates reducible message history (about 12K tokens) and also honors the configured turn limit; fixed system and tool definitions are excluded.</string>
   <string name="context_usage_after_response">Measured after the first response</string>
   <string name="context_usage_previous_response">%1$s\nMeasured last turn</string>
   <string name="context_usage_description">Context usage: %1$s</string>
@@ -1913,7 +1913,7 @@
   <string name="scheduled_notification_gui_ready_title">Ready to run: %1$s</string>
   <string name="scheduled_action_run_now">Run now</string>
   <string name="scheduled_action_stop">Stop</string>
-  <string name="settings_auto_compaction_summary">Compact around 75% of a known context window. If it is unknown, use a conservative estimate of about 12K tokens plus the configured turn limit.</string>
+  <string name="settings_auto_compaction_summary">Compact around 75% of a known window. If unknown, estimate reducible message history at about 12K tokens; fixed system and tool definitions are excluded, and the configured turn limit still applies.</string>
   <string name="settings_startup_conversation">On app launch</string>
   <string name="settings_startup_conversation_new">New conversation</string>
   <string name="settings_startup_conversation_resume">Last conversation</string>

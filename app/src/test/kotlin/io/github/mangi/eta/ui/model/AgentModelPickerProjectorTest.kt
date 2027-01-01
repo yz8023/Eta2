@@ -216,7 +216,7 @@ class AgentModelPickerProjectorTest {
             formatContextUsage(AgentContextUsageUi(contextTokens = null, contextWindow = 100_000)),
         )
         assertEquals(
-            "Context window unknown, so automatic compaction is off",
+            "Unknown context window; auto compaction uses a conservative estimate",
             formatContextUsage(AgentContextUsageUi(contextTokens = 12_000, contextWindow = null)),
         )
     }
