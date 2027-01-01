@@ -1460,3 +1460,27 @@ GitHub Actions' clean runner for the authoritative build and verification.
 - REA and ARTEX retain distinct runtime actions while sharing the same card
   header, status treatment, spacing, and button sizing.
 
+## v4.1.38-eta2: selective upstream sync and release evidence
+
+- Tag `v4.1.38-eta2` resolves to commit
+  `f29a13bb2a6e421734b85a59bf9cf75f56893465`, version code `2027010102`.
+- Preflight run
+  [53075702569](https://github.com/yz8023/Eta2/actions/runs/53075702569)
+  and formal Release run
+  [53076669392](https://github.com/yz8023/Eta2/actions/runs/53076669392)
+  both passed lint/tests and signed Debug/Release APK checks. The formal run
+  also published the GitHub Release.
+- Published Release:
+  https://github.com/yz8023/Eta2/releases/tag/v4.1.38-eta2
+- Assets: `Eta2-v4.1.38-eta2.apk` (13,188,092 bytes), SHA-256
+  `c05cf01720ad3861979f1f41ea0bc4ab65b841382bf5cfe13997ed118e7dff4c`;
+  `Eta2-v4.1.38-eta2-release.zip` (12,503,312 bytes), SHA-256
+  `3c68ef97552c1267133d5d2bb3b229d157355f3a344234fcaded3ab2300720ab`.
+  Downloaded both assets after publication; hashes matched GitHub metadata,
+  ZIP integrity passed, and the embedded APK checksum matched.
+- Selective upstream sync: add revision 8 official model IDs and reasoning
+  metadata without replacing earlier presets; add scroll evidence for
+  substantial visible content turnover and small opposite-axis event jitter.
+  These have migration, capability, and boundary regression tests. Catalog
+  metadata is not a live test of every provider account or endpoint.
+
