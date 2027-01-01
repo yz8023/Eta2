@@ -1418,3 +1418,37 @@ GitHub Actions' clean runner for the authoritative build and verification.
   APK. The CI build verified the release signature and that the APK version
   name matches the `v4.1.31-eta2` tag.
 
+## v4.1.37-eta2: release evidence and collaboration UI contract
+
+- Tag `v4.1.37-eta2` resolves to commit
+  `83cfcf31e7765fff7f643bcb403ef053c1d1ca7b`, version code `2027010101`.
+- Preflight Actions run
+  [53065844661](https://github.com/yz8023/Eta2/actions/runs/53065844661)
+  passed lint/tests and signed Debug/Release build. Formal tag run
+  [53067112148](https://github.com/yz8023/Eta2/actions/runs/53067112148)
+  passed lint/tests, build/signature/package checks, and Release publication.
+- Published Release:
+  https://github.com/yz8023/Eta2/releases/tag/v4.1.37-eta2
+- Assets: `Eta2-v4.1.37-eta2.apk` (13,187,404 bytes), SHA-256
+  `da418c4c847ddf52a981a83e37bf929e499160974e5a643ccf061e0627499014`;
+  `Eta2-v4.1.37-eta2-release.zip` (12,501,322 bytes), SHA-256
+  `92a22998dbb45205ed87b5230c49576f298c5392dd39abc89540eb458720619e`.
+  Downloaded both assets after publication; hashes matched GitHub metadata,
+  ZIP integrity passed, and the embedded APK checksum matched.
+- The earlier `v4.1.35-eta2` and `v4.1.36-eta2` tags had failed verification
+  workflows and no published Releases. Do not present them as installable
+  versions; `v4.1.37-eta2` is the successful release.
+- CI exposed real Kotlin errors in the optional NDK installer and stale test
+  fixtures. The missing return, shell-dollar interpolation, and UI progress
+  variable were fixed before the passing preflight. Context tests now assert
+  the 75% threshold and the local estimate fallback; invalid image fixtures,
+  deprecated `createTempDir`, old package-helper expectations, and stale
+  memory-prompt wording were corrected rather than weakening runtime checks.
+- Keep collaboration meanings visible: Execute is one Agent working in
+  sequence; Multi-Agent delegates eligible independent subtasks to Subagents
+  only when enabled and can add model calls/tokens; Task Board stays single
+  Agent. All four engineering optimization criteria remain one draft item and
+  are not auto-sent.
+- REA and ARTEX retain distinct runtime actions while sharing the same card
+  header, status treatment, spacing, and button sizing.
+
