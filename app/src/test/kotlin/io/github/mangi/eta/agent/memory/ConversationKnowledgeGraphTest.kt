@@ -56,6 +56,26 @@ class ConversationKnowledgeGraphTest {
     }
 
     @Test
+    fun explicitCorrectionKeepsSourceAndCreatesOnlyAnInferredDirectedEdge() {
+        val graph = ConversationKnowledgeGraphBuilder.build(
+            listOf(
+                source("first", ConversationGraphSourceKind.USER, "Eta2 发布窗口是周五。", 20),
+                source("correction", ConversationGraphSourceKind.USER, "更正：Eta2 发布窗口改到周一。", 21),
+            ),
+        )
+
+        val corrected = graph.nodes.single { it.id == "conversation/correction" }
+        assertEquals(ConversationKnowledgeCategory.CORRECTION, corrected.category)
+        assertEquals(ConversationGraphSourceKind.USER, corrected.sourceKind)
+        assertEquals(21, corrected.order)
+        val edge = graph.edges.single { it.relation == "后续更正" }
+        assertEquals("conversation/first", edge.fromId)
+        assertEquals("conversation/correction", edge.toId)
+        assertEquals(ConversationKnowledgeEdgeProvenance.INFERRED, edge.provenance)
+        assertTrue(edge.directed)
+    }
+
+    @Test
     fun selectedContextContainsOnlyChosenNodesAndIsBounded() {
         val graph = ConversationKnowledgeGraphBuilder.build(
             listOf(

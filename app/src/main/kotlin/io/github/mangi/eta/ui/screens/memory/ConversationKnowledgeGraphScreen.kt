@@ -640,6 +640,17 @@ internal fun ConversationKnowledgeGraphScreen(
                     node = focusedNode,
                     relatedEdges = relatedEdges,
                     nodesById = allNodes.associateBy(ConversationKnowledgeNode::id),
+                    sourceLabel = if (graphScope == ConversationKnowledgeGraphScope.CONVERSATION) {
+                        focusedNode.sourceKind?.let { kind ->
+                            stringResource(
+                                R.string.conversation_graph_source_record,
+                                stringResource(sourceKindLabel(kind)),
+                                focusedNode.order + 1,
+                            )
+                        }
+                    } else {
+                        null
+                    },
                     modifier = Modifier
                         .fillMaxWidth()
                         .padding(horizontal = 12.dp)
@@ -908,6 +919,7 @@ private fun FocusedGraphNode(
     node: ConversationKnowledgeNode,
     relatedEdges: List<ConversationKnowledgeEdge>,
     nodesById: Map<String, ConversationKnowledgeNode>,
+    sourceLabel: String?,
     modifier: Modifier = Modifier,
 ) {
     Column(
@@ -924,6 +936,15 @@ private fun FocusedGraphNode(
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
+        sourceLabel?.let {
+            Text(
+                text = it,
+                style = MiuixTheme.textStyles.footnote2,
+                color = MiuixTheme.colorScheme.primary,
+                maxLines = 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
         Text(
             text = node.body,
             style = MiuixTheme.textStyles.footnote2,
@@ -1005,6 +1026,7 @@ private fun categoryColor(category: ConversationKnowledgeCategory): Color = when
     ConversationKnowledgeCategory.REQUIREMENT -> Color(0xFFFFC45B)
     ConversationKnowledgeCategory.CONCLUSION -> Color(0xFF52D2C1)
     ConversationKnowledgeCategory.EXPERIENCE -> Color(0xFFC49BFF)
+    ConversationKnowledgeCategory.CORRECTION -> Color(0xFFFF8C72)
 }
 
 private fun categoryLabel(category: ConversationKnowledgeCategory): Int = when (category) {
@@ -1012,6 +1034,15 @@ private fun categoryLabel(category: ConversationKnowledgeCategory): Int = when (
     ConversationKnowledgeCategory.REQUIREMENT -> R.string.conversation_graph_category_requirement
     ConversationKnowledgeCategory.CONCLUSION -> R.string.conversation_graph_category_conclusion
     ConversationKnowledgeCategory.EXPERIENCE -> R.string.conversation_graph_category_experience
+    ConversationKnowledgeCategory.CORRECTION -> R.string.conversation_graph_category_correction
+}
+
+private fun sourceKindLabel(kind: io.github.mangi.eta.agent.memory.ConversationGraphSourceKind): Int = when (kind) {
+    io.github.mangi.eta.agent.memory.ConversationGraphSourceKind.USER -> R.string.conversation_graph_source_user
+    io.github.mangi.eta.agent.memory.ConversationGraphSourceKind.ASSISTANT ->
+        R.string.conversation_graph_source_assistant
+    io.github.mangi.eta.agent.memory.ConversationGraphSourceKind.EXPERIENCE ->
+        R.string.conversation_graph_source_tool
 }
 
 private fun longTermGraphAsConversationGraph(graph: AgentKnowledgeGraph): ConversationKnowledgeGraph {

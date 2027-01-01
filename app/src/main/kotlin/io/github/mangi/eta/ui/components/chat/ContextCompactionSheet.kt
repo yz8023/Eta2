@@ -25,6 +25,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.Immutable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -162,6 +163,18 @@ internal fun ContextCompactionMarker(
         resolvedCoveredTurns != null
     val canInspect = succeeded && (resolvedSummary != null || hasMetrics)
     var showSheet by rememberSaveable(message.id) { mutableStateOf(false) }
+    var elapsedSeconds by rememberSaveable(message.id) { mutableIntStateOf(0) }
+    LaunchedEffect(message.id, running) {
+        if (!running) {
+            elapsedSeconds = 0
+            return@LaunchedEffect
+        }
+        elapsedSeconds = 0
+        while (true) {
+            delay(1_000)
+            elapsedSeconds++
+        }
+    }
 
     val pulseAlpha = rememberActivePulse(active = running, label = "compaction_pulse")
     val colors = MiuixTheme.colorScheme
@@ -176,8 +189,10 @@ internal fun ContextCompactionMarker(
     val textColor = if (failed) StatusError else colors.onSurfaceVariantSummary
 
     val pillLabel = when (status) {
-        CompactionStatus.Running -> message.detail?.takeIf(String::isNotBlank)
-            ?: stringResource(R.string.context_compaction)
+        CompactionStatus.Running -> buildList {
+            add(message.detail?.takeIf(String::isNotBlank) ?: stringResource(R.string.context_compaction))
+            add(stringResource(R.string.compaction_elapsed_seconds, elapsedSeconds))
+        }.joinToString(" · ")
         CompactionStatus.Failed -> message.detail?.takeIf(String::isNotBlank)
             ?: stringResource(R.string.ui_misc_compaction_failed)
         CompactionStatus.Succeeded -> buildList {

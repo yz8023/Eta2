@@ -217,7 +217,7 @@ internal fun contextUsageProgress(contextTokens: Int?, contextWindow: Int?): Flo
 internal fun formatContextUsage(
     usage: AgentContextUsageUi,
     noUsageText: String = "No usage data yet",
-    noLimitText: String = "Context window unknown, so automatic compaction is off",
+    noLimitText: String = "Unknown context window; auto compaction uses a conservative estimate",
     locale: Locale = Locale.getDefault(),
     compactTokenCounts: Boolean = true,
 ): String = when {

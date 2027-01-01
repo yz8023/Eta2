@@ -29,9 +29,10 @@ internal object WorkspaceAreaRepository {
         context: Context,
         conversationId: String?,
         activeProjectId: String?,
+        awaitRoot: Boolean = true,
     ): List<WorkspaceAreaOption> = withContext(Dispatchers.IO) {
         val appContext = context.applicationContext
-        RootAccess.awaitOrRetryIfPreviouslyGranted(appContext)
+        if (awaitRoot) RootAccess.awaitOrRetryIfPreviouslyGranted(appContext)
         val executionContext = TerminalExecutionContext.capture(appContext)
         val conversationProjectId = conversationId
             ?.let { EtaDatabase.get(appContext).conversationDao().conversationProjectId(it) }

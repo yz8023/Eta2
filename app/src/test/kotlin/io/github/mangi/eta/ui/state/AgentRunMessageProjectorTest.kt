@@ -637,6 +637,23 @@ class AgentRunMessageProjectorTest {
         assertEquals(false, started.liveTurnUsage?.contextClearedByCompaction)
         assertNull((started.messages.single() as SystemNoticeMessageUi).compactionOutcome)
 
+        var progress = started
+        for (phase in listOf(
+            AgentEvent.ContextCompaction.PHASE_SUMMARIZING,
+            AgentEvent.ContextCompaction.PHASE_SAVING,
+        )) {
+            progress = projector.projectEvent(
+                runId = runId,
+                event = AgentEvent.ContextCompaction("op-1", phase, tokensBefore = 180_000),
+                messages = progress.messages,
+                liveTurnUsage = progress.liveTurnUsage,
+            )
+            val marker = progress.messages.single() as SystemNoticeMessageUi
+            assertEquals("assistant-$runId-compaction-op-1", marker.id)
+            assertTrue(marker.running)
+            assertNull(marker.compactionOutcome)
+        }
+
         val failed = projector.projectEvent(
             runId = runId,
             event = AgentEvent.ContextCompaction(
@@ -646,8 +663,8 @@ class AgentRunMessageProjectorTest {
                 reasonCode = "CONTEXT_SUMMARY_TRUNCATED",
                 errorDetail = "模型生成摘要时输出被截断，原始上下文已保留。",
             ),
-            messages = started.messages,
-            liveTurnUsage = started.liveTurnUsage,
+            messages = progress.messages,
+            liveTurnUsage = progress.liveTurnUsage,
         )
         assertEquals(false, failed.liveTurnUsage?.contextClearedByCompaction)
         val failedNotice = failed.messages.single() as SystemNoticeMessageUi

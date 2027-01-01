@@ -103,6 +103,9 @@ class AgentRuntimeWireTest {
     fun compactionUsageIsOptionalAndOldMeasuredFieldsRemainReadable() {
         for (event in listOf(
             AgentEvent.ContextCompaction("manual", "started"),
+            AgentEvent.ContextCompaction("automatic-preparing", AgentEvent.ContextCompaction.PHASE_STARTED),
+            AgentEvent.ContextCompaction("automatic-summarizing", AgentEvent.ContextCompaction.PHASE_SUMMARIZING),
+            AgentEvent.ContextCompaction("automatic-saving", AgentEvent.ContextCompaction.PHASE_SAVING),
             AgentEvent.ContextCompaction("automatic", "completed", tokensBefore = 765_000),
             AgentEvent.ContextCompaction("legacy", "completed", tokensBefore = 9_000, tokensAfter = 2_000),
             AgentEvent.ContextCompaction(

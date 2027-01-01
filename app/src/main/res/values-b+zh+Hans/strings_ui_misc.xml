@@ -330,7 +330,7 @@
   <string name="conversation_graph_empty_draft">先发送一条消息，再为本对话生成云图。</string>
   <string name="conversation_graph_sync_failed">同步失败，点击“同步检索”重试。</string>
   <string name="conversation_graph_sync_busy">对话仍在执行，请等回复完成后再同步或引用节点。</string>
-  <string name="conversation_graph_local_summary">按消息顺序由中心向外排星点；关系线默认隐藏，点选知识点后展开。本地生成，不调用模型。</string>
+  <string name="conversation_graph_local_summary">按消息顺序由中心向外排星点；点选知识点可查看原始消息来源和更正关系。本地生成，不调用模型。</string>
   <string name="conversation_graph_memory_summary">长期记忆按章节顺序排星点；点选后查看正文与章节关系，不额外调用模型。</string>
   <string name="conversation_graph_memory_empty">MEMORY.md 还没有图谱主题；可在记忆页添加标题或 [[主题]] 链接。</string>
   <string name="conversation_graph_omitted">当前视图隐藏 %1$d 个节点，可搜索或筛选查看。</string>
@@ -350,6 +350,11 @@
   <string name="conversation_graph_category_requirement">要求</string>
   <string name="conversation_graph_category_conclusion">结论</string>
   <string name="conversation_graph_category_experience">经验</string>
+  <string name="conversation_graph_category_correction">更正</string>
+  <string name="conversation_graph_source_record">来源：%1$s消息 · 第 %2$d 条</string>
+  <string name="conversation_graph_source_user">用户</string>
+  <string name="conversation_graph_source_assistant">助手</string>
+  <string name="conversation_graph_source_tool">工具结果</string>
   <string name="conversation_graph_zoom_in">放大</string>
   <string name="conversation_graph_zoom_out">缩小</string>
   <string name="conversation_graph_reset_view">重置视图</string>

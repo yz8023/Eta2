@@ -330,7 +330,7 @@
   <string name="conversation_graph_empty_draft">先傳送一則訊息，再為本對話產生雲圖。</string>
   <string name="conversation_graph_sync_failed">同步失敗，點選「同步檢索」重試。</string>
   <string name="conversation_graph_sync_busy">對話仍在執行，請等回覆完成後再同步或引用節點。</string>
-  <string name="conversation_graph_local_summary">依訊息順序由中心向外排列星點；關係線預設隱藏，點選知識點後展開。本機生成，不呼叫模型。</string>
+  <string name="conversation_graph_local_summary">依訊息順序由中心向外排列星點；點選知識點可查看原始訊息來源與更正關係。本機生成，不呼叫模型。</string>
   <string name="conversation_graph_memory_summary">長期記憶依章節順序排列星點；點選後查看正文與章節關係，不額外呼叫模型。</string>
   <string name="conversation_graph_memory_empty">MEMORY.md 還沒有圖譜主題；可在記憶頁新增標題或 [[主題]] 連結。</string>
   <string name="conversation_graph_omitted">目前檢視隱藏 %1$d 個節點，可搜尋或篩選查看。</string>
@@ -350,6 +350,11 @@
   <string name="conversation_graph_category_requirement">要求</string>
   <string name="conversation_graph_category_conclusion">結論</string>
   <string name="conversation_graph_category_experience">經驗</string>
+  <string name="conversation_graph_category_correction">更正</string>
+  <string name="conversation_graph_source_record">來源：%1$s訊息 · 第 %2$d 則</string>
+  <string name="conversation_graph_source_user">使用者</string>
+  <string name="conversation_graph_source_assistant">助理</string>
+  <string name="conversation_graph_source_tool">工具結果</string>
   <string name="conversation_graph_zoom_in">放大</string>
   <string name="conversation_graph_zoom_out">縮小</string>
   <string name="conversation_graph_reset_view">重設視圖</string>

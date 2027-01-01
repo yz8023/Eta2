@@ -62,7 +62,9 @@ import io.github.mangi.eta.ui.state.WorkspaceEntry
 import io.github.mangi.eta.ui.state.WorkspaceFilePreview
 import io.github.mangi.eta.ui.state.WorkspaceFileStore
 import kotlinx.coroutines.CancellationException
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import top.yukonga.miuix.kmp.basic.BasicComponent
 import top.yukonga.miuix.kmp.basic.BasicComponentDefaults
 import top.yukonga.miuix.kmp.basic.Card
@@ -95,8 +97,31 @@ internal fun WorkspaceScreen(
     var areas by remember { mutableStateOf<List<WorkspaceAreaOption>>(emptyList()) }
     var selectedAreaId by rememberSaveable(conversationId, activeProjectId) { mutableStateOf("") }
     LaunchedEffect(context.applicationContext, conversationId, activeProjectId) {
-        areas = WorkspaceAreaRepository.list(context, conversationId, activeProjectId)
-        selectedAreaId = areas.firstOrNull()?.id.orEmpty()
+        val initialAreas = WorkspaceAreaRepository.list(
+            context = context,
+            conversationId = conversationId,
+            activeProjectId = activeProjectId,
+            awaitRoot = false,
+        )
+        areas = initialAreas
+        selectedAreaId = initialAreas.firstOrNull()?.id.orEmpty()
+        if (!RootAccess.isGranted) {
+            val initialSelection = selectedAreaId
+            withContext(Dispatchers.IO) {
+                RootAccess.awaitOrRetryIfPreviouslyGranted(context.applicationContext)
+            }
+            val refreshedAreas = WorkspaceAreaRepository.list(
+                context = context,
+                conversationId = conversationId,
+                activeProjectId = activeProjectId,
+                awaitRoot = false,
+            )
+            val selectedStillExists = refreshedAreas.any { it.id == selectedAreaId }
+            areas = refreshedAreas
+            if (selectedAreaId == initialSelection || !selectedStillExists) {
+                selectedAreaId = refreshedAreas.firstOrNull()?.id.orEmpty()
+            }
+        }
     }
     val activeArea = areas.firstOrNull { it.id == selectedAreaId } ?: areas.firstOrNull()
     val store = remember(context.applicationContext, activeArea?.path) {
@@ -105,6 +130,9 @@ internal fun WorkspaceScreen(
             rootPath = activeArea?.path,
             createRootIfMissing = activeArea?.id == "eta-workspace",
         )
+    }
+    val directoryCache = remember(activeArea?.id) {
+        linkedMapOf<String, List<WorkspaceEntry>>()
     }
     var path by rememberSaveable(activeArea?.id) { mutableStateOf("") }
     var pendingExport by rememberSaveable { mutableStateOf<String?>(null) }
@@ -181,19 +209,23 @@ internal fun WorkspaceScreen(
             isPreviewLoading = false
         }
     }
-    LaunchedEffect(path, activeArea?.id) {
-        entries = null
-        listError = null
-    }
     LaunchedEffect(path, revision, activeArea?.id) {
         if (activeArea == null) return@LaunchedEffect
+        entries = directoryCache[path]
+        listError = null
         try {
-            entries = store.list(path)
+            val loaded = store.list(path)
+            entries = loaded
+            directoryCache[path] = loaded
+            while (directoryCache.size > MAX_CACHED_WORKSPACE_DIRECTORIES) {
+                val eldest = directoryCache.keys.firstOrNull { it != path } ?: break
+                directoryCache.remove(eldest)
+            }
             listError = null
         } catch (cancelled: CancellationException) {
             throw cancelled
         } catch (failure: Exception) {
-            entries = emptyList()
+            if (entries == null) entries = emptyList()
             listError = workspaceFailureText(resources, activeArea, failure)
         }
     }
@@ -498,6 +530,8 @@ internal fun WorkspaceScreen(
 }
 
 private data class WorkspaceMessage(val text: String, val isError: Boolean)
+
+private const val MAX_CACHED_WORKSPACE_DIRECTORIES = 8
 
 @Composable
 private fun WorkspaceAreaChip(

@@ -7,6 +7,7 @@ import io.github.mangi.eta.agent.model.provider.AgentModelFailure
 import io.github.mangi.eta.agent.model.provider.AgentProviderClient
 import io.github.mangi.eta.agent.runtime.AgentRunController
 import io.github.mangi.eta.agent.runtime.AgentTokenUsage
+import io.github.mangi.eta.agent.runtime.ipc.AgentEvent
 import io.github.mangi.eta.core.AppStrings
 import org.json.JSONArray
 import org.json.JSONTokener
@@ -22,6 +23,7 @@ internal class AgentContextCompactor(
     private val messageProjector: ((List<AgentMessage>) -> List<AgentMessage>)? = null,
     private val enableCacheReuse: Boolean = false,
     private val subagentsDigestProvider: (() -> String)? = null,
+    private val onProgress: (String) -> Unit = {},
     private val summaryRetry: io.github.mangi.eta.agent.model.provider.AgentModelRetry =
         AgentContextSummarizer.defaultRetry(),
 ) {
@@ -108,6 +110,7 @@ internal class AgentContextCompactor(
             null
         }
 
+        onProgress(AgentEvent.ContextCompaction.PHASE_SUMMARIZING)
         val summaryResult = AgentContextSummarizer(
             config = config,
             provider = provider,

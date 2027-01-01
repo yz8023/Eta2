@@ -134,11 +134,11 @@ internal class AgentRunMessageProjector(
         is AgentEvent.HostedToolFinished -> finishHostedTool(runId, event, messages)
         is AgentEvent.ContextCompaction -> {
             val id = "assistant-$runId-compaction-${event.operationId}"
-            val running = event.phase == AgentEvent.ContextCompaction.PHASE_STARTED
+            val running = event.isRunning
             val outcome = when (event.phase) {
-                AgentEvent.ContextCompaction.PHASE_STARTED -> null
                 AgentEvent.ContextCompaction.PHASE_COMPLETED -> CompactionOutcome.Succeeded
-                else -> CompactionOutcome.Failed
+                AgentEvent.ContextCompaction.PHASE_FAILED -> CompactionOutcome.Failed
+                else -> null
             }
             messages.filterNot { it.id == id } + SystemNoticeMessageUi(
                 id = id,

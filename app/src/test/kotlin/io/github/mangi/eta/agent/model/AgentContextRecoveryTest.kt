@@ -39,14 +39,16 @@ class AgentContextRecoveryTest {
     )
 
     @Test
-    fun unknownWindowStillRunsButNeverAutoCompacts() {
+    fun unknownWindowUsesConservativeEstimateForAutoCompaction() {
         for (window in listOf(null, 0, -1)) {
             var summaries = 0
+            val events = mutableListOf<AgentEvent>()
             val result = AgentModelClient.complete(
                 config.copy(contextWindow = window),
                 "继续",
                 AgentModelClient.ToolExecutor { error("不应执行工具") },
-                history = history(),
+                history = history(longChars = 20_000),
+                onEvent = events::add,
                 provider = provider { request, emit ->
                     if (request.purpose == ProviderRequestPurpose.COMPACTION) {
                         summaries++
@@ -58,7 +60,10 @@ class AgentContextRecoveryTest {
                 },
             )
             assertEquals("完成", result.content)
-            assertEquals(0, summaries)
+            assertEquals(1, summaries)
+            val started = events.filterIsInstance<AgentEvent.ContextCompaction>()
+                .single { it.phase == AgentEvent.ContextCompaction.PHASE_STARTED }
+            assertTrue(started.tokensBefore!! >= 12_000)
         }
     }
 
@@ -188,6 +193,30 @@ class AgentContextRecoveryTest {
         session.compact()
         assertEquals(1, summaries)
         assertNotNull(session.snapshot())
+    }
+
+    @Test
+    fun roundLimitCountsOnlyTurnsAfterTheLastSuccessfulCompaction() {
+        val messages = messages()
+        var summaries = 0
+        val session = AgentContextSession(
+            config.copy(autoCompactionRoundLimit = 1),
+            messages,
+            1,
+            "operation",
+            provider { _, _ ->
+                summaries++
+                response("历史已完成。")
+            },
+            AgentRunController(),
+            {},
+            {},
+        )
+
+        session.compact()
+        session.compact()
+
+        assertEquals(1, summaries)
     }
 
     @Test

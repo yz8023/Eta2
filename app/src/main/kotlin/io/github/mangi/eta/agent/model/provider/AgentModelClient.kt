@@ -442,7 +442,7 @@ internal object AgentModelClient {
         val effectiveReasoningEffort: ReasoningEffort
             get() = reasoningEffort ?: ReasoningEffort.fromLegacy(thinkingEnabled)
 
-        /** 未知窗口不阻断对话：只关闭依赖窗口的自动压缩，手动压缩与服务商溢出错误照常可用。 */
+        /** 未知窗口不阻断对话；自动压缩会使用保守的本地窗口估算，手动压缩与溢出自救仍可用。 */
         val knownContextWindow: Int?
             get() = contextWindow?.takeIf { it > 0 }
 

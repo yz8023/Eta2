@@ -22,6 +22,7 @@ import java.nio.file.Files
 import java.nio.file.Path
 import java.nio.file.SimpleFileVisitor
 import java.nio.file.attribute.BasicFileAttributes
+import java.util.LinkedHashMap
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.currentCoroutineContext
@@ -45,6 +46,11 @@ internal class WorkspaceFileStore(
     private val appContext = context.applicationContext
     private val root = (rootPath?.let(::File) ?: TerminalPrivateStorage.workspace(appContext.filesDir))
         .absoluteFile
+    private val previewCache = object : LinkedHashMap<String, CachedWorkspacePreview>(16, 0.75f, true) {
+        override fun removeEldestEntry(
+            eldest: MutableMap.MutableEntry<String, CachedWorkspacePreview>?,
+        ): Boolean = size > PREVIEW_CACHE_ENTRIES
+    }
     val rootPath: String get() = root.absolutePath
 
     suspend fun list(path: String): List<WorkspaceEntry> = withContext(Dispatchers.IO) {
@@ -246,7 +252,7 @@ internal class WorkspaceFileStore(
                 val file = File(source)
                 if (file.isFile && file.canRead()) {
                     file.inputStream().buffered().use { input ->
-                        val buffer = ByteArray(64 * 1024)
+                        val buffer = ByteArray(COPY_CHUNK_BYTES)
                         while (true) {
                             ensureActive()
                             val count = input.read(buffer)
@@ -292,24 +298,49 @@ internal class WorkspaceFileStore(
         val source = resolve(backend, path, resolveRoot(backend))
         val stat = backend.stat(source)
         check(stat.kind == FileToolKind.FILE) { "WORKSPACE_NOT_FILE" }
+        synchronized(previewCache) {
+            previewCache[source]?.takeIf { it.revision == stat.revision }?.let {
+                return@withContext it.preview
+            }
+        }
 
         val byteLimit = minOf(stat.sizeBytes, PREVIEW_MAX_BYTES.toLong()).toInt()
         val output = ByteArrayOutputStream(byteLimit)
         var offset = 0L
-        while (offset < byteLimit) {
-            ensureActive()
-            val requested = minOf(PREVIEW_CHUNK_BYTES.toLong(), byteLimit - offset).toInt()
-            val chunk = backend.readBytes(source, offset, requested)
-            if (chunk.isEmpty()) break
-            output.write(chunk)
-            offset += chunk.size
+        val sourceFile = File(source)
+        if (sourceFile.isFile && sourceFile.canRead()) {
+            sourceFile.inputStream().buffered().use { input ->
+                val buffer = ByteArray(PREVIEW_CHUNK_BYTES)
+                while (offset < byteLimit) {
+                    ensureActive()
+                    val requested = minOf(buffer.size.toLong(), byteLimit - offset).toInt()
+                    val count = input.read(buffer, 0, requested)
+                    if (count < 0) break
+                    output.write(buffer, 0, count)
+                    offset += count
+                }
+            }
+        } else {
+            while (offset < byteLimit) {
+                ensureActive()
+                val requested = minOf(PREVIEW_CHUNK_BYTES.toLong(), byteLimit - offset).toInt()
+                val chunk = backend.readBytes(source, offset, requested)
+                if (chunk.isEmpty()) break
+                output.write(chunk)
+                offset += chunk.size
+            }
         }
         val bytes = output.toByteArray()
-        WorkspaceFilePreview(
+        val preview = WorkspaceFilePreview(
             text = decodeTextPreview(bytes, truncated = stat.sizeBytes > bytes.size),
             sizeBytes = stat.sizeBytes,
             truncated = stat.sizeBytes > bytes.size,
         )
+        check(backend.stat(source).revision == stat.revision) { "WORKSPACE_FILE_CHANGED" }
+        synchronized(previewCache) {
+            previewCache[source] = CachedWorkspacePreview(stat.revision, preview)
+        }
+        preview
     }
 
     /**
@@ -352,16 +383,32 @@ internal class WorkspaceFileStore(
         var completed = false
         try {
             destination.outputStream().buffered().use { output ->
-                var offset = 0L
-                while (offset < stat.sizeBytes) {
-                    ensureActive()
-                    val requested = minOf(COPY_CHUNK_BYTES.toLong(), stat.sizeBytes - offset).toInt()
-                    val bytes = backend.readBytes(source, offset, requested)
-                    check(bytes.isNotEmpty()) { "WORKSPACE_FILE_CHANGED" }
-                    output.write(bytes)
-                    offset += bytes.size
+                var copiedBytes = 0L
+                if (sourceFile.isFile && sourceFile.canRead()) {
+                    sourceFile.inputStream().buffered().use { input ->
+                        val buffer = ByteArray(COPY_CHUNK_BYTES)
+                        while (true) {
+                            ensureActive()
+                            val count = input.read(buffer)
+                            if (count < 0) break
+                            check(count.toLong() <= stat.sizeBytes - copiedBytes) {
+                                "WORKSPACE_FILE_CHANGED"
+                            }
+                            output.write(buffer, 0, count)
+                            copiedBytes += count
+                        }
+                    }
+                } else {
+                    while (copiedBytes < stat.sizeBytes) {
+                        ensureActive()
+                        val requested = minOf(COPY_CHUNK_BYTES.toLong(), stat.sizeBytes - copiedBytes).toInt()
+                        val bytes = backend.readBytes(source, copiedBytes, requested)
+                        check(bytes.isNotEmpty() && bytes.size <= requested) { "WORKSPACE_FILE_CHANGED" }
+                        output.write(bytes)
+                        copiedBytes += bytes.size
+                    }
                 }
-                check(offset == stat.sizeBytes) { "WORKSPACE_FILE_CHANGED" }
+                check(copiedBytes == stat.sizeBytes) { "WORKSPACE_FILE_CHANGED" }
             }
             check(backend.stat(source).revision == stat.revision) { "WORKSPACE_FILE_CHANGED" }
             completed = true
@@ -412,6 +459,11 @@ internal class WorkspaceFileStore(
         }
     }
 
+    private data class CachedWorkspacePreview(
+        val revision: String,
+        val preview: WorkspaceFilePreview,
+    )
+
     private fun isInsideDeclaredFileProviderPath(file: File): Boolean {
         val candidate = runCatching { file.canonicalFile.toPath() }.getOrNull() ?: return false
         val declaredRoots = listOf(
@@ -441,8 +493,9 @@ internal class WorkspaceFileStore(
             "target",
         )
         const val PREVIEW_MAX_BYTES = 128 * 1024
-        const val PREVIEW_CHUNK_BYTES = 16 * 1024
-        const val COPY_CHUNK_BYTES = 16 * 1024
+        const val PREVIEW_CHUNK_BYTES = 128 * 1024
+        const val COPY_CHUNK_BYTES = 256 * 1024
+        const val PREVIEW_CACHE_ENTRIES = 8
         const val EXTERNAL_OPEN_CACHE_DIRECTORY = "workspace_open"
         const val EXTERNAL_OPEN_CACHE_TTL_MS = 2L * 24 * 60 * 60 * 1000
         const val CACHE_SPACE_RESERVE_BYTES = 4L * 1024 * 1024
@@ -450,6 +503,9 @@ internal class WorkspaceFileStore(
 }
 
 private fun workspaceBackend(root: File): FileToolBackend {
+    if (root.isDirectory && root.canRead() && root.canExecute()) {
+        return LocalFileToolBackend(root)
+    }
     if (!RootAccess.isGranted) return LocalFileToolBackend(root)
     val supervisor = ShellProcessSupervisor()
     return ShellFileToolBackend("android", "root", root.path, root.path) { command, input, limit ->

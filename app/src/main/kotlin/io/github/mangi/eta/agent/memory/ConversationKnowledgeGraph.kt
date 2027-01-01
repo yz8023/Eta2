@@ -8,7 +8,8 @@ internal enum class ConversationKnowledgeCategory(val wireValue: String) {
     MEMORY("memory"),
     REQUIREMENT("requirement"),
     CONCLUSION("conclusion"),
-    EXPERIENCE("experience");
+    EXPERIENCE("experience"),
+    CORRECTION("correction");
 
     val contextLabel: String
         get() = when (this) {
@@ -16,6 +17,7 @@ internal enum class ConversationKnowledgeCategory(val wireValue: String) {
             REQUIREMENT -> "要求"
             CONCLUSION -> "结论"
             EXPERIENCE -> "经验"
+            CORRECTION -> "更正"
         }
 
     companion object {
@@ -29,10 +31,15 @@ internal enum class ConversationKnowledgeGraphScope {
     LONG_TERM_MEMORY,
 }
 
-internal enum class ConversationGraphSourceKind {
-    USER,
-    ASSISTANT,
-    EXPERIENCE,
+internal enum class ConversationGraphSourceKind(val wireValue: String) {
+    USER("user"),
+    ASSISTANT("assistant"),
+    EXPERIENCE("experience");
+
+    companion object {
+        fun fromWire(value: String): ConversationGraphSourceKind? =
+            entries.firstOrNull { it.wireValue == value }
+    }
 }
 
 internal enum class ConversationKnowledgeEdgeProvenance(val wireValue: String) {
@@ -65,6 +72,7 @@ internal data class ConversationKnowledgeNode(
     val messageId: String,
     val order: Int,
     val topics: List<String> = emptyList(),
+    val sourceKind: ConversationGraphSourceKind? = null,
 )
 
 internal data class ConversationKnowledgeEdge(
@@ -96,6 +104,24 @@ internal object ConversationKnowledgeGraphBuilder {
     const val MAX_SELECTED_CONTEXT_CHARS = 8_000
     const val MAX_TOPICS_PER_NODE = 10
     private val memoryMarkers = listOf("记住", "记忆", "偏好", "以后", "我通常", "习惯", "长期", "不要再", "始终")
+    private val correctionMarkers = listOf(
+        "更正为",
+        "更正成",
+        "前面说错",
+        "之前说错",
+        "上一条说错",
+        "之前说的改为",
+        "之前说的改成",
+        "前面提到的改为",
+        "前面提到的改成",
+        "刚才那句不对",
+        "前面描述不准确",
+        "之前描述不准确",
+        "修正为",
+        "刚才说错",
+        "我说错了",
+        "更正",
+    )
     private val experienceMarkers = listOf("问题", "原因", "根因", "修复", "验证", "报错", "失败", "经验", "错误", "测试", "解决")
     private val markdownPrefix = Regex("""^\s{0,3}(?:#{1,6}\s*|[-*+]\s+|\d+[.)]\s+)""")
     private val hanRuns = Regex("""\p{IsHan}{2,}""")
@@ -130,22 +156,24 @@ internal object ConversationKnowledgeGraphBuilder {
                 val body = cleanBody(message.content.take(MAX_SOURCE_BODY_CHARS))
                     .take(MAX_NODE_BODY_CHARS)
                 if (body.isBlank()) return@mapNotNull null
-                val category = when (message.kind) {
-                    ConversationGraphSourceKind.USER ->
+                val category = when {
+                    message.kind == ConversationGraphSourceKind.USER &&
+                        correctionMarkers.any(body::contains) -> ConversationKnowledgeCategory.CORRECTION
+                    message.kind == ConversationGraphSourceKind.USER ->
                         if (memoryMarkers.any(body::contains)) {
                             ConversationKnowledgeCategory.MEMORY
                         } else {
                             ConversationKnowledgeCategory.REQUIREMENT
                         }
 
-                    ConversationGraphSourceKind.ASSISTANT ->
+                    message.kind == ConversationGraphSourceKind.ASSISTANT ->
                         if (experienceMarkers.any(body::contains)) {
                             ConversationKnowledgeCategory.EXPERIENCE
                         } else {
                             ConversationKnowledgeCategory.CONCLUSION
                         }
 
-                    ConversationGraphSourceKind.EXPERIENCE -> ConversationKnowledgeCategory.EXPERIENCE
+                    else -> ConversationKnowledgeCategory.EXPERIENCE
                 }
                 val title = titleFrom(body)
                 if (title.isBlank()) return@mapNotNull null
@@ -157,6 +185,7 @@ internal object ConversationKnowledgeGraphBuilder {
                     messageId = message.id,
                     order = message.order,
                     topics = extractTopics(body).take(MAX_TOPICS_PER_NODE),
+                    sourceKind = message.kind,
                 )
             }
         val nodes = candidates.takeLast(MAX_NODES)
@@ -251,6 +280,33 @@ internal object ConversationKnowledgeGraphBuilder {
                                     directed = true,
                                 ),
                                 strength = 100,
+                                orderDistance = kotlin.math.abs(left.order - right.order),
+                            ),
+                        )
+                        continue
+                    }
+
+                    val sharedCorrectionTopics = leftProfile.terms.intersect(rightProfile.terms)
+                        .filter {
+                            (entityFrequency[it] ?: 0) <= commonTopicLimit &&
+                                (topicFrequency[it] ?: 0) <= commonTopicLimit
+                        }
+                        .sortedWith(compareByDescending<String> { it.length }.thenBy { it })
+                    if (
+                        right.category == ConversationKnowledgeCategory.CORRECTION &&
+                        sharedCorrectionTopics.isNotEmpty()
+                    ) {
+                        add(
+                            CandidateEdge(
+                                edge = ConversationKnowledgeEdge(
+                                    fromId = left.id,
+                                    toId = right.id,
+                                    relation = "后续更正",
+                                    evidence = sharedCorrectionTopics.take(MAX_EDGE_EVIDENCE),
+                                    provenance = ConversationKnowledgeEdgeProvenance.INFERRED,
+                                    directed = true,
+                                ),
+                                strength = 85 + sharedCorrectionTopics.size,
                                 orderDistance = kotlin.math.abs(left.order - right.order),
                             ),
                         )
@@ -417,7 +473,7 @@ internal object ConversationKnowledgeGraphBuilder {
 }
 
 internal object ConversationKnowledgeGraphCodec {
-    const val CURRENT_VERSION = 2
+    const val CURRENT_VERSION = 3
 
     fun encode(graph: ConversationKnowledgeGraph): String = JSONObject()
         .put("version", CURRENT_VERSION)
@@ -435,6 +491,7 @@ internal object ConversationKnowledgeGraphCodec {
                         .put("body", node.body)
                         .put("messageId", node.messageId)
                         .put("order", node.order)
+                        .put("sourceKind", node.sourceKind?.wireValue.orEmpty())
                         .put("topics", JSONArray().apply { node.topics.forEach { put(it) } }),
                 )
             }
@@ -489,6 +546,7 @@ internal object ConversationKnowledgeGraphCodec {
                         messageId = messageId,
                         order = value.optInt("order"),
                         topics = topics,
+                        sourceKind = ConversationGraphSourceKind.fromWire(value.optString("sourceKind")),
                     ),
                 )
             }
@@ -496,7 +554,7 @@ internal object ConversationKnowledgeGraphCodec {
         val nodeIds = nodes.mapTo(mutableSetOf(), ConversationKnowledgeNode::id)
         // v1 only stored the chronological neighbor chain. Keep its nodes visible,
         // but force a user-requested resync before showing or applying those fake links.
-        val edgesJson = if (version >= CURRENT_VERSION) root.optJSONArray("edges") ?: JSONArray() else JSONArray()
+        val edgesJson = if (version >= 2) root.optJSONArray("edges") ?: JSONArray() else JSONArray()
         if (edgesJson.length() > ConversationKnowledgeGraphBuilder.MAX_EDGES) return null
         val edges = buildList {
             for (index in 0 until edgesJson.length()) {

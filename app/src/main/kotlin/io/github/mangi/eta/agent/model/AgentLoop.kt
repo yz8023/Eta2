@@ -182,7 +182,7 @@ internal class AgentLoop(
             availableToolNames = roundTools.mapTo(mutableSetOf()) { it.name }
             publishTranscript()
             if (purpose.allowsTools) {
-                if (config.autoCompactionEnabled && config.knownContextWindow != null) {
+                if (config.autoCompactionEnabled) {
                     val estimatedRequestMessages = AssistantScreenContextProjection.project(
                         roleplayContext?.projectMessages(messages) ?: messages.toList(),
                     )

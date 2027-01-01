@@ -2792,13 +2792,15 @@ internal class AgentAppState(
             conversationId = conversationId,
             limit = ConversationKnowledgeGraphBuilder.MAX_SOURCE_MESSAGES,
         )
+        val sourceStartIndex = (totalMessageCount - messages.size).coerceAtLeast(0)
         val graphMessages = messages.mapIndexedNotNull { index, message ->
+            val sourceOrder = sourceStartIndex + index
             when (message) {
                 is UserMessageUi -> ConversationGraphSourceMessage(
                     id = message.id,
                     kind = ConversationGraphSourceKind.USER,
                     content = message.content,
-                    order = index,
+                    order = sourceOrder,
                 )
                 is AgentMessageUi -> if (message.isStreaming) {
                     null
@@ -2807,7 +2809,7 @@ internal class AgentAppState(
                         id = message.id,
                         kind = ConversationGraphSourceKind.ASSISTANT,
                         content = message.content,
-                        order = index,
+                        order = sourceOrder,
                     )
                 }
                 is ToolActivityMessageUi -> if (
@@ -2818,7 +2820,7 @@ internal class AgentAppState(
                         id = message.id,
                         kind = ConversationGraphSourceKind.EXPERIENCE,
                         content = "${message.toolName}: ${message.resultSummary}",
-                        order = index,
+                        order = sourceOrder,
                     )
                 } else {
                     null

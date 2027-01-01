@@ -26,7 +26,10 @@ internal class AgentContextSession(
     private val summaryRetry: io.github.mangi.eta.agent.model.provider.AgentModelRetry =
         AgentContextSummarizer.defaultRetry(),
 ) {
+    // A manually added model may omit its context limit. Keep auto compaction active with a
+    // conservative estimate; a user-specified/catalogued limit always takes precedence.
     private val contextWindow = config.knownContextWindow
+        ?: UNKNOWN_CONTEXT_WINDOW_TOKENS.takeIf { config.autoCompactionEnabled }
     private var inputTokens: Int? = null
     private var compacted = false
     private var consumedSupplementCount = 0
@@ -38,6 +41,10 @@ internal class AgentContextSession(
             is AgentMessage.ToolResult,
             -> 0
         }
+    }
+    /** Raw user turns since the most recent successful compact, excluding archived summaries. */
+    private var uncompactedUserTurns = messages.drop(systemCount).count {
+        it is AgentMessage.User && !it.isTransientObservation
     }
     private var committedSnapshot: AgentContextSnapshot? = null
 
@@ -54,6 +61,7 @@ internal class AgentContextSession(
     fun userAppended() {
         consumedUserTurns++
         consumedSupplementCount++
+        uncompactedUserTurns++
     }
 
     private fun publishSnapshot(candidate: List<AgentMessage> = messages) {
@@ -85,10 +93,15 @@ internal class AgentContextSession(
             return
         }
         val roundLimit = config.autoCompactionRoundLimit
-        val roundTriggered = roundLimit > 0 && consumedUserTurns >= roundLimit
+        val roundTriggered = roundLimit > 0 && uncompactedUserTurns >= roundLimit
         val tokenTriggered = contextWindow != null && before != null &&
             before >= contextWindow * TRIGGER_RATIO
-        if (!force && (!config.autoCompactionEnabled || (!roundTriggered && !tokenTriggered))) {
+        if (!force && (
+                !config.autoCompactionEnabled ||
+                    (!roundTriggered && !tokenTriggered) ||
+                    !hasCompactableHistory()
+                )
+        ) {
             try {
                 publishSnapshot()
             } catch (failure: Exception) {
@@ -119,6 +132,15 @@ internal class AgentContextSession(
                 messageProjector = messageProjector,
                 enableCacheReuse = enableCacheReuse,
                 subagentsDigestProvider = subagentsDigestProvider,
+                onProgress = { phase ->
+                    onEvent(
+                        AgentEvent.ContextCompaction(
+                            operationId = operation,
+                            phase = phase,
+                            tokensBefore = before,
+                        ),
+                    )
+                },
                 summaryRetry = summaryRetry,
             ).compactWithOutcome(
                 messages,
@@ -127,6 +149,13 @@ internal class AgentContextSession(
             )
             val candidate = outcome.messages
             runController.throwIfCancelled()
+            onEvent(
+                AgentEvent.ContextCompaction(
+                    operationId = operation,
+                    phase = AgentEvent.ContextCompaction.PHASE_SAVING,
+                    tokensBefore = before,
+                ),
+            )
             val wasCompacted = compacted
             compacted = true
             try {
@@ -137,6 +166,9 @@ internal class AgentContextSession(
             }
             messages.clear()
             messages.addAll(candidate)
+            uncompactedUserTurns = candidate.drop(systemCount).count { message ->
+                message is AgentMessage.User && !message.isTransientObservation
+            }
             inputTokens = null
             onEvent(
                 AgentEvent.ContextCompaction(
@@ -173,7 +205,13 @@ internal class AgentContextSession(
         return AgentConversationCodec.transcript(durable, 0)
     }
 
+    private fun hasCompactableHistory(): Boolean {
+        val history = messages.drop(systemCount)
+        return (1..history.size).any { end -> AgentContextCompactor.canSplit(history, end) }
+    }
+
     private companion object {
+        const val UNKNOWN_CONTEXT_WINDOW_TOKENS = 16_000
         const val TRIGGER_RATIO = 0.75
     }
 }

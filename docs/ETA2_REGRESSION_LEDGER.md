@@ -1487,3 +1487,35 @@ GitHub Actions' clean runner for the authoritative build and verification.
   screen even for virtual requests; keep that exception excluded because it
   conflicts with Eta2's background virtual-display contract.
 
+## Workspace speed, graph evidence, and automatic compaction
+
+- Workspace files that the app UID can read must use the local file backend
+  even when Root is granted; only inaccessible areas should fall back to Root
+  shell. Keep canonical-root checks and backend revision checks.
+- The Workspace screen must show non-Root areas before waiting for a
+  previously-granted Root retry; Root-only areas can be added after the
+  asynchronous retry completes. Do not hold the first Workspace render behind
+  the three-second Root probe window.
+- Preview cache is keyed by resolved path and file revision, capped at eight
+  entries, and stores at most the existing 128 KiB text preview per file.
+  External open and export must stream with bounded buffers, honor coroutine
+  cancellation, and verify that the source revision did not change.
+- Automatic compaction counts raw user turns since the last successful
+  compaction; archived summary turn counts must not retrigger it on every new
+  turn. If model context metadata is missing, use a 16,000-token conservative
+  estimate and the normal 75% threshold (about 12,000 estimated tokens), while
+  still honoring the configured turn limit. Do not auto-compact a history that
+  has no complete safe split; preserve the user's request and let the provider
+  or overflow recovery report the real limit.
+- Compaction progress events for one operation keep one operation ID and move
+  through preparing, summarizing, and saving before a terminal success/failure.
+  The UI shows stage and elapsed time, not a made-up percentage.
+- Knowledge graph schema 3 keeps source role and global message order. Explicit
+  correction wording may add an inferred “later correction” edge when a rare
+  topic overlaps; display it as inferred. Graph sync remains local and must not
+  add a model request, embedding call, or background memory injection.
+- DSH Go comparison and transfer boundaries are in
+  [DSH_GO_TRANSFER_PLAN_2027-01-01.md](DSH_GO_TRANSFER_PLAN_2027-01-01.md).
+  Reuse the staged Workspace/preview and host-abstraction ideas; do not bundle
+  its DSH/Node/Ubuntu runtime into Eta2 or clone its cloud services by default.
+

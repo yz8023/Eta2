@@ -341,7 +341,7 @@
   <string name="conversation_graph_empty_draft">Send a message first to create a conversation graph.</string>
   <string name="conversation_graph_sync_failed">Sync failed. Tap “Sync search” to retry.</string>
   <string name="conversation_graph_sync_busy">The conversation is still running. Sync or use nodes after the reply finishes.</string>
-  <string name="conversation_graph_local_summary">Stars follow message order from the center outward. Links stay hidden until you select a point; built locally without a model call.</string>
+  <string name="conversation_graph_local_summary">Stars follow message order from the center outward. Select a point to inspect its source message and correction links. Built locally without a model call.</string>
   <string name="conversation_graph_memory_summary">Long-term memory stars follow section order. Select a point to inspect its text and section links; no extra model call.</string>
   <string name="conversation_graph_memory_empty">MEMORY.md has no graph topics yet. Add headings or [[topic]] links in Memory.</string>
   <string name="conversation_graph_omitted">%1$d nodes are hidden in this view. Search or filter to find them.</string>
@@ -361,6 +361,11 @@
   <string name="conversation_graph_category_requirement">Request</string>
   <string name="conversation_graph_category_conclusion">Conclusion</string>
   <string name="conversation_graph_category_experience">Experience</string>
+  <string name="conversation_graph_category_correction">Correction</string>
+  <string name="conversation_graph_source_record">Source: %1$s message · #%2$d</string>
+  <string name="conversation_graph_source_user">user</string>
+  <string name="conversation_graph_source_assistant">assistant</string>
+  <string name="conversation_graph_source_tool">tool result</string>
   <string name="conversation_graph_zoom_in">Zoom in</string>
   <string name="conversation_graph_zoom_out">Zoom out</string>
   <string name="conversation_graph_reset_view">Reset graph view</string>
