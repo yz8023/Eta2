@@ -1539,3 +1539,28 @@ GitHub Actions' clean runner for the authoritative build and verification.
   Reuse the staged Workspace/preview and host-abstraction ideas; do not bundle
   its DSH/Node/Ubuntu runtime into Eta2 or clone its cloud services by default.
 
+## v4.1.40-eta2: rebuilt topic map, Workspace P1, and release evidence
+
+- Tag `v4.1.40-eta2` points to source commit
+  `34fadf7909c2fe434db05eeab6e5f035641cfaf6`; `versionCode=2027010104`.
+- GitHub Actions run
+  [#53177362458](https://github.com/yz8023/Eta2/actions/runs/53177362458)
+  passed lint, the full unit-test suite, Debug/Release APK builds, APK signature
+  and package checks, and Release publication.
+- Published Release:
+  https://github.com/yz8023/Eta2/releases/tag/v4.1.40-eta2
+- Assets: `Eta2-v4.1.40-eta2.apk` (13,212,314 bytes), SHA-256
+  `4b4cf54f0a38d75894f9418ea05178785f1546ef7f391d6b146a3c0b55438eb2`;
+  `Eta2-v4.1.40-eta2-release.zip` (12,525,638 bytes), SHA-256
+  `fafef156582613b86b0bf10cb131e21b271e2f5ed223881c8978b89247179e0b`.
+  Local download verification confirmed ZIP integrity, matching standalone and
+  embedded APK hashes, `SHA256SUMS.txt`, APK signature, package ID, version name
+  and version code.
+- Workspace P1 first batch adds named/grouped local roots with recent-use
+  ordering and non-destructive removal, plus bounded first-page image/PDF
+  previews. Audio/video/ZIP viewers and remote-host/ACP support remain later
+  stages in the transfer plan.
+- This environment has no `adb` device, so on-device visual confirmation of
+  the rebuilt map, compact app rows, and composer layout remains separate from
+  the passing CI evidence.
+
