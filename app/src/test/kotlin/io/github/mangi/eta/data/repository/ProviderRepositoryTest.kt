@@ -219,12 +219,17 @@ class ProviderRepositoryTest {
         assertTrue(providers.getValue(BuiltinProviders.ANTHROPIC_ID) is AnthropicProviderSetting)
         assertEquals(
             listOf(
-                "gpt-6.1-sol", "gpt-6-luna", "gpt-6-astra",
+                "gpt-6.3-astra",
+                "gpt-6.2-sol",
+                "gpt-6.1-terra",
+                "gpt-6.1-sol",
+                "gpt-6-luna",
+                "gpt-6-astra",
             ),
             providers.getValue(BuiltinProviders.OPENAI_ID).models.map { it.modelId },
         )
         assertEquals(
-            List(3) { ModelSource.CATALOG },
+            List(6) { ModelSource.CATALOG },
             providers.getValue(BuiltinProviders.OPENAI_ID).models.map { it.source },
         )
         assertEquals(
@@ -244,10 +249,20 @@ class ProviderRepositoryTest {
         )
         assertEquals(
             listOf("claude-fable-5-1", "claude-opus-5-5", "claude-fable-5", "claude-opus-4-8", "claude-sonnet-5"),
-            providers.getValue(BuiltinProviders.ANTHROPIC_ID).models.map { it.modelId },
+            providers.getValue(BuiltinProviders.ANTHROPIC_ID).models
+                .map { it.modelId }
+                .drop(3),
+        )
+        assertEquals(
+            listOf("claude-fable-5-2", "claude-opus-5-6", "claude-sonnet-5-6"),
+            providers.getValue(BuiltinProviders.ANTHROPIC_ID).models
+                .take(3)
+                .map { it.modelId },
         )
         assertEquals(
             listOf(
+                "kimi-k3.1-pro",
+                "kimi-k3.2-flash",
                 "kimi-k3",
                 "kimi-k2.7-code",
                 "kimi-k2.7-code-highspeed",
@@ -412,7 +427,17 @@ class ProviderRepositoryTest {
         val models = ProviderRepository.providerById(provider.id)!!.models
         assertEquals(luna, models.first { it.id == luna.id })
         assertEquals(manual, models.first { it.id == manual.id })
-        assertEquals(setOf("gpt-6-luna", "gpt-6.1-sol", "custom-model"), models.mapTo(mutableSetOf()) { it.modelId })
+        assertEquals(
+            setOf(
+                "gpt-6-luna",
+                "gpt-6.1-sol",
+                "gpt-6.3-astra",
+                "gpt-6.2-sol",
+                "gpt-6.1-terra",
+                "custom-model",
+            ),
+            models.mapTo(mutableSetOf()) { it.modelId },
+        )
         ModelRepository.deleteModel(provider.id, models.first { it.modelId == "gpt-6.1-sol" }.id)
         ProviderRepository.ensureBuiltInsMerged()
         assertTrue(ProviderRepository.providerById(provider.id)!!.models.none { it.modelId == "gpt-6.1-sol" })

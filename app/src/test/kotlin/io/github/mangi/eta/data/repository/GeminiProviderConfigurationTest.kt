@@ -135,7 +135,7 @@ class GeminiProviderConfigurationTest {
             setOf("gemini-helium", "gemini-4-neon", "gemini-4-hydrogen"),
             stored.mapTo(mutableSetOf()) { it.modelId },
         )
-        assertEquals(7, SettingsDataStore.officialModelCatalogRevision())
+        assertEquals(8, SettingsDataStore.officialModelCatalogRevision())
     }
 
     @Test
@@ -153,7 +153,7 @@ class GeminiProviderConfigurationTest {
         ProviderRepository.ensureBuiltInsMerged()
         val stored = requireNotNull(ProviderRepository.providerById(provider.id)).models
         assertEquals(listOf(customHelium), stored)
-        assertEquals(7, SettingsDataStore.officialModelCatalogRevision())
+        assertEquals(8, SettingsDataStore.officialModelCatalogRevision())
     }
 
     @Test
